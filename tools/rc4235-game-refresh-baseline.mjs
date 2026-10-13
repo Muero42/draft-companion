@@ -1,9 +1,11 @@
+import {beforeReliabilityRuntime,beforeReliabilityAuthority} from './rc4236-android-reliability-baseline.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 export const gameRefreshBinding=()=>JSON.parse(fs.readFileSync(new URL('./fixtures/rc4235/release-binding.json',import.meta.url)));
 export const gameRefreshBlob=text=>{const b=Buffer.from(text.replace(/\r\n/g,'\n'));return crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex')};
 export function beforeGameRefreshRuntime(text){
+  text=beforeReliabilityRuntime(text);
   const f=gameRefreshBinding();
   // Other files and already reconstructed historical layers remain unchanged.
   for(const p of [...f.runtimePatches].reverse()){
@@ -14,6 +16,7 @@ export function beforeGameRefreshRuntime(text){
   return text.replaceAll(f.version,'v11.8.0-rc4.234');
 }
 export function beforeGameRefreshAuthority(d){
+  d=beforeReliabilityAuthority(d);
   if(d['PITTI_CURRENT_STATE.json']?.authority?.source_candidate!=='v11.8.0-rc4.235')return d;
   const copy=structuredClone(d),f=gameRefreshBinding();
   for(const e of [...f.patch].reverse()){

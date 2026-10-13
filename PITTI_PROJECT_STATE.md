@@ -1,3 +1,14 @@
+# RC4.236 local Android reliability repair — 20261013T1917Z-v313
+
+Generation: `20261013T1917Z-v313`
+Handoff generation: `20261013T1917Z-v313`
+
+Local candidate: v11.8.0-rc4.236; parent 309430900c32af7f2ae99b855bdd042aaf166bb7, tree 6e32b4596986dd9f2e66220d807b92112d438c2e.
+Gate: RC4236_LOCAL_ANDROID_RELIABILITY_PUBLICATION_NOT_AUTHORIZED.
+Local rc4.236 Android reliability repair: fair native scheduler yields, truthful pending status, and no late old-context source wakeup. Preserve all evidence, revision, identity and News fail-closed gates. One tested local commit; publication and physical acceptance remain pending.
+Evidence and limits: docs/PITTI_RC4236_ANDROID_RELIABILITY.md.
+Production rc4.235 is the supplied baseline; this candidate has no publication or Android acceptance.
+
 # RC4.235 local game-context revision repair — 20261011T2214Z-v312
 
 Generation: `20261011T2214Z-v312`

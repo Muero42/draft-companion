@@ -2,7 +2,7 @@ import {USER_DRAFT_QB_LIMIT,userDraftStrategyExcluded,safetyPromotionEligiblePol
 import * as SeasonDecision from './season-decision-engine-v1.mjs';
 import {CACHE_KEY as BOONE_TRADE_VALUE_CACHE_KEY,validateBooneTradeValueSnapshot,adaptBooneTradeEvidence,atomicWriteBooneTradeValues} from './boone-trade-values-v1.mjs';
 globalThis.PittiSeasonDecisionV1=SeasonDecision;
-const APP_VERSION='v11.8.0-rc4.235';
+const APP_VERSION='v11.8.0-rc4.236';
 const $=id=>document.getElementById(id);
 const ids=['onlineState','rankingAge','adpCount','qualityMini','seasonLiveStateAge','seasonLiveStateStatus','seasonRankingAge','seasonRankingStatus','apiQuickStatus','qualityStatus','panelSummary','dataSection','draftSection','coachSection','loadExpertsBtn','applyPresetBtn','loadAllRanksBtn','refreshAllBtn','expertDeltaBtn','presetStatus','panelStatus','adpFile','adpStatus','adpHelper','draftInput','slot','topN','snapshotMode','draftMode','replayCutoff','managerMap','stressMode','modeStatus','simulateBtn','simulationStatus','simulationResults','strategyMode','strategyStatus','refreshBtn','copyBtn','shareBtn','autoRefresh','draftStatus','draftSummary','teamSummary','favoritesBlock','coachList','snapshot','emptyCoach','logDecisionBtn','clearLogBtn','mockReview','decisionLog','apiKey','toggleKeyBtn','clearKeyBtn','season','scoring','activePanel','diagnoseBtn','diagnosticCopyBtn','diagnostic','expertSearch','expertsList','savePanelBtn','newPanelBtn','renamePanelBtn','deletePanelBtn','qbPanel','rbPanel','wrPanel','tePanel','backupBtn','restoreFile','decisionEvidenceBtn','decisionEvidenceStatus','clearDraftDataBtn','researchCacheStatus','watcherSyncStatus','rosterStatus','rosterSummary','rosterList','rosterBenchStatus','rosterBenchList','rosterFaStatus','rosterFaList','tradeStatus','tradeList','waiverStatus','waiverList','seasonActionStatus','seasonActionList','fpHandoff','fpOpenBtn','fpSetupBtn','fpImportFile','fpStatus','queueBtn','mockViewBtn','liveViewBtn','livePreviewCutoff','livePreviewBtn','livePreviewExitBtn','livePreviewStatus','liveLockStatus','expertProfile','analysisExpertProfile','analysisExpertAuditStatus','expertV3AuditBtn','expertV3AuditStatus','liveManagerModeControl','liveManagerGrid','liveManagerApply','liveManagerModeStatus'];
 const els=Object.fromEntries(ids.map(id=>[id,$(id)]));
@@ -2215,6 +2215,8 @@ async function runSeasonSurface(label,render,statusEl,listEl){
   const trace=typeof seasonRenderPassCurrent==='function'?seasonRenderPassCurrent.diagnostic:null;
   const stage=({'Aufstellung':'lineup','FA-vs-Roster':'fa','Trades':'trade','Waiver/FA':'waiver','Action Board':'action'})[label];
   trace?.record('STAGE_START',{stage});
+  if(statusEl){statusEl.className='notice';statusEl.textContent=label+' wird berechnet · noch kein Ergebnis, keine Aktion freigegeben.';}
+  if((stage==='fa'||stage==='trade')&&els.waiverStatus){els.waiverStatus.className='notice';els.waiverStatus.textContent=stage==='fa'?'Waiver/FA wird berechnet · noch kein Ergebnis, keine Aktion freigegeben.':'Trades werden berechnet · Waiver-Prüfung noch nicht abgeschlossen; keine Aktion freigegeben.';}
   try{await render();trace?.record('STAGE_DONE',{stage});return{ok:true,label}}
   catch(e){
     trace?.record('STAGE_ERROR',{stage,reason:e?.message==='SEASON_RENDER_SUPERSEDED'?'SUPERSEDED':'UNEXPECTED_ERROR',errorType:e?.name});
@@ -2232,7 +2234,12 @@ function blockSeasonDependentSurface(label,reason,statusEl,listEl){
 const SEASON_LIVE_REFRESH_MS=240000,SEASON_LIVE_RETRY_MS=60000,SEASON_PLAYERS_MAX_AGE_MS=6*60*60*1000;
 
 const SEASON_DIRECTORY_CACHE='pitti-player-directory-v1',SEASON_DIRECTORY_URL='/api/season-players',SEASON_DIRECTORY_BYTES=2*1024*1024;
-function seasonUiYield(){return new Promise(resolve=>setTimeout(resolve,0));}
+function seasonUiYield(){
+  // Native continuations avoid nested-timer clamping; periodically yield to the
+  // timer queue too, so refresh/cancellation and input timers cannot starve.
+  if(typeof globalThis.scheduler?.yield==='function'&&Date.now()-(seasonUiYield.timerAt||0)<16)return globalThis.scheduler.yield();
+  return new Promise(resolve=>setTimeout(()=>{seasonUiYield.timerAt=Date.now();resolve();},0));
+}
 function seasonDirectoryFresh(snapshot,now=Date.now()){return snapshot?.schema==='pitti.players.v1'&&Number.isFinite(snapshot.fetchedAt)&&snapshot.fetchedAt<=now&&now-snapshot.fetchedAt<SEASON_PLAYERS_MAX_AGE_MS&&snapshot.players&&typeof snapshot.players==='object'&&!Array.isArray(snapshot.players);}
 async function seasonDirectoryDecode(response){
   if(!response?.ok)throw Error('PLAYER_DIRECTORY_HTTP');
@@ -5336,7 +5343,7 @@ async function refreshSeasonDecisionSources(season,{force=false}={}){
     }
     if(lastDraftContext?.season!==season)return;
     for(const position of api.POSITIONS){const directory=canonicalSeasonExperts(source,position,context).map(e=>({...e,currentRankVerified:learning.snapshots.some(s=>s.season===context.season&&s.week===context.week&&s.position===position&&s.expertId===String(e.id)&&s.expertName===e.name&&snapshotFresh(s,position))}));learning.panels[position]=api.adaptivePanel({...context,position,directory,ledger:learning.ledger,completedWeeks:completed,previous:oldPanels[position]});}
-    learning.snapshots=learning.snapshots.filter(s=>s.season===context.season&&s.week>=context.week-2);learning.ledger=learning.ledger.filter(r=>r.season===context.season).slice(-2000);seasonDecisionPersistLearning();seasonAcquisitionPersist(context);await prepareSeasonDecisionEvidence(season);queueSeasonRerender(false,'decision-sources');
+    learning.snapshots=learning.snapshots.filter(s=>s.season===context.season&&s.week>=context.week-2);learning.ledger=learning.ledger.filter(r=>r.season===context.season).slice(-2000);seasonDecisionPersistLearning();seasonAcquisitionPersist(context);await prepareSeasonDecisionEvidence(season);if(lastDraftContext?.season!==season)return;queueSeasonRerender(false,'decision-sources');
   }catch{seasonDecisionRetryAt=Date.now()+15*60000;}})();seasonDecisionSourceFlight=flight;try{await flight;}finally{if(seasonDecisionSourceFlight===flight)seasonDecisionSourceFlight=null;}
 }
 async function prepareSeasonDecisionEvidence(season){
