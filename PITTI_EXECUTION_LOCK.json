@@ -585,7 +585,7 @@
   "failClosedRecovery": "PR207 Production trade-rationale physical PASS is current: neutral \"Roster-Fit verbessert\" physically observed on the concrete Pickens-for-Bowers offer; unsupported RB-need claim absent; Boone 251/251 and no-auto-send preserved. Broad ECR, selected PITTI Panel and full game-context were not reaccepted; Team Total remains fail-closed. Library mirror remains stale; never claim a newer Library generation persisted unless files.list proves it.",
   "authorityContinuation": {
     "status": "LOCAL_UNPUBLISHED",
-    "branch": "codex/android-decision-reliability",
+    "branch": "codex/p0-advisory-output",
     "current_gate": "RC4236_LOCAL_ANDROID_RELIABILITY_PUBLICATION_NOT_AUTHORIZED",
     "physical_executable": false,
     "canonical_main": "309430900c32af7f2ae99b855bdd042aaf166bb7",
@@ -597,7 +597,7 @@
   },
   "runtimeCandidate": {
     "version": "v11.8.0-rc4.236",
-    "branch": "codex/android-decision-reliability",
+    "branch": "codex/p0-advisory-output",
     "base": "309430900c32af7f2ae99b855bdd042aaf166bb7",
     "canonical_base": "309430900c32af7f2ae99b855bdd042aaf166bb7",
     "status": "LOCAL_UNPUBLISHED",
@@ -609,7 +609,7 @@
     "exact_head_ci": "NOT_RUN",
     "cloud_validation": "NOT_RUN",
     "parser_carry_forward_applies": false,
-    "scope": "ANDROID_RELIABILITY_REPAIR_ONLY",
+    "scope": "ANDROID_RELIABILITY_PLUS_LOCAL_P0_ADVISORY_NOT_INSTALLABLE",
     "published": false,
     "merged": false,
     "deployed": false,
@@ -624,5 +624,14 @@
     "news_bridge_implemented": true,
     "news_source_activated": false,
     "background_push_proven": false
+  },
+  "p0_advisory": {
+    "status": "P0_LOCAL_VERIFIED_WITH_TARGETED_STRICT_COUNTERCHECKS_NOT_INSTALLABLE",
+    "base_head": "a83f7a8d43fb22ac813be8a67d27daf7be69e226",
+    "branch": "codex/p0-advisory-output",
+    "release_identity": "v11.8.0-rc4.236 LOCAL DERIVATIVE; not the original preview bytes; not installable",
+    "report": "docs/PITTI_P0_ADVISORY_IMPLEMENTATION.md",
+    "publication_authorized": false,
+    "next_gate": "EXACT_LOCAL_P0_REVIEW_AND_SEPARATE_RELEASE_IDENTITY_PREPARATION"
   }
 }

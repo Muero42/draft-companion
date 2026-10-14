@@ -3704,7 +3704,7 @@ function seasonFaWork(rows,rankedAvailable){return(function*(){
 function seasonTradeOfferWork(mine,opponent,target){return(function*(){
   // Six live skill assets per side before expansion: at most 126 evaluations per target.
   const pool=rows=>rows.filter(x=>x.seasonStatus==='ACTIVE'&&['QB','RB','WR','TE'].includes(x.p.pos)).sort((a,b)=>opponent.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===a.p.pos).length-opponent.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===b.p.pos).length||mine.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===b.p.pos).length-mine.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===a.p.pos).length).slice(0,6);
-  const sells=pool(mine),seconds=pool(opponent).filter(x=>String(x.p.id)!==String(target.p.id)).slice(0,5),offers=[];
+  const sells=pool(mine),seconds=pool(opponent).filter(x=>String(x.p.id)!==String(target.p.id)).slice(0,5),offers=[],advisories=[];
   const funnel={evaluations:0,legal:0,scored:0,evidence:0,utility:0,acceptance:0,credible:0,combined:0,admitted:0,withoutCredible:0,rankingOnly:0,packages:[],topSuppressed:[]};
   const oppNeeds=['RB','WR','TE','QB'].map(pos=>({pos,count:opponent.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===pos).length}));
   let units=0;
@@ -3716,11 +3716,12 @@ function seasonTradeOfferWork(mine,opponent,target){return(function*(){
       if(!['CAPACITY_BLOCKED','STRUCTURAL_BLOCKED','TEMPORAL_STATE_UNVERIFIED','DRAFT_PREFERENCE_UNRESOLVED'].includes(decision.status))funnel.legal++;
       if(Number.isFinite(decision.ourUtility)){funnel.scored++;const utility=decision.ourUtility>.5,acceptance=decision.acceptance?.score>=18,credible=decision.credible===true;funnel.utility+=!utility;funnel.acceptance+=!acceptance;funnel.credible+=!credible;funnel.combined+=!utility||!acceptance||!credible;funnel.admitted+=decision.actionable;funnel.withoutCredible+=utility&&acceptance;funnel.rankingOnly+=utility;if(utility&&!decision.actionable)funnel.topSuppressed.push({give:gives.map(x=>x.p.id),get:gets.map(x=>x.p.id),utility:decision.ourUtility,acceptance:decision.acceptance?.score,credible,reason:decision.status});}else funnel.evidence++;
       if(decision.actionable)offers.push({give:gives[0],gives,gets,fairness:decision.fairnessPct,opponentUtility:decision.opponentGain,ourCost:decision.ourGain,acceptance:decision.acceptance,decision});
+      else if(decision.status==='ACCEPTANCE_UNSUPPORTED'&&decision.ourUtility>.5){advisories.push({gives,gets,decision,mine,opponent,context:lastDraftContext});advisories.sort((a,b)=>b.decision.ourUtility-a.decision.ourUtility);advisories.length=Math.min(advisories.length,3);}
       if(++units%4===0)yield;
     }
   }
   offers.sort((a,b)=>(b.acceptance?.score??0)-(a.acceptance?.score??0)||(b.decision.ourUtility??0)-(a.decision.ourUtility??0)||a.fairness-b.fairness||a.gives.map(x=>x.p.id).join().localeCompare(b.gives.map(x=>x.p.id).join()));
-  funnel.topSuppressed.sort((a,b)=>b.utility-a.utility);funnel.topSuppressed=funnel.topSuppressed.slice(0,3);return{oppNeeds,offers:offers.slice(0,12),evaluated:units,funnel};
+  funnel.topSuppressed.sort((a,b)=>b.utility-a.utility);funnel.topSuppressed=funnel.topSuppressed.slice(0,3);return{oppNeeds,offers:offers.slice(0,12),advisories,evaluated:units,funnel};
 })();}
 function seasonTradeTargetPool(roster,mine,live){
   // Six targets: current market leaders plus evidence-backed position coverage.
@@ -3773,7 +3774,7 @@ function renderRosterFaAudit(rows,rankedAvailable,draftComplete,opts={render:tru
     els.rosterFaList.innerHTML='<div class="notice warn"><b>FA-POOL LIVE, RANKINGS NOCH NICHT BEREIT</b> · Ownership-Sync ist gültig; Bewertung wird nach Ranking-Hydration automatisch neu gerechnet.</div>';
     return;
   }
-  const surfaced=pairs.filter(x=>x.action!=='HOLD').slice(0,5);lastPostDraftPairs=pairs.slice(0,20);
+  const surfaced=pairs.filter(x=>x.action!=='HOLD').slice(0,5);lastPostDraftPairs=pairs.slice(0,20);lastPostDraftPairs.advisoryContext=lastDraftContext;
   if(!opts.render){if(els.rosterFaStatus){els.rosterFaStatus.style.display='none';}if(els.rosterFaList){els.rosterFaList.style.display='none';els.rosterFaList.innerHTML='';}return;}
   const panelAge=Number(store.get('v7_lastRankingUpdate',0)),adpAge=Number(adpMeta.updated||0);
   const provenance=`Panel ${panelAge?new Date(panelAge).toLocaleString('de-DE'):'Zeit unbekannt'} · Sleeper-ADP ${adpAge?new Date(adpAge).toLocaleString('de-DE'):'Zeit unbekannt'} · Research Cache append-only`;
@@ -3920,10 +3921,48 @@ function renderWaiverWorkspace(draftComplete){
     const provenance=[x.structural?.reason,h.rosSource?`ROS ${h.rosSource.sourceId} · ${new Date(h.rosSource.publishedAt).toLocaleString('de-DE')}`:'ROS nicht verfügbar',`Live-State ${new Date(lastDraftContext.season.generated_at).toLocaleTimeString('de-DE')}`].filter(Boolean).join(' · ');
     return `<article class="coach waiver-decision-card"><div class="coach-head"><div><h3>${i+1}. ${action}: ADD ${esc(x.fa.p.name)} / DROP ${esc(x.drop.p.name)}</h3><div class="tiny">${x.fa.p.pos} ${x.fa.p.team} für ${x.drop.p.pos} ${x.drop.p.team} · ${urgency} · Confidence ${x.confidence}%</div></div><div class="score">${x.score.toFixed(1)}</div></div><div class="tiny"><b>Horizont:</b> ${horizon}</div><div class="tiny"><b>FAAB:</b> ${faab}</div><div class="tiny"><b>Stärkste Konkurrenz:</b> ${rivals||'nicht belastbar verfügbar'}</div><div class="tiny"><b>Warum:</b> ${esc(provenance)}</div><div class="tiny"><b>Invalidator:</b> ${esc(invalidator)}</div><div class="tiny">Keine automatische Transaktion.</div></article>`;
   }).join('');
-  const skill=cards||'<div class="notice ok"><b>SKILL-POSITION HOLD</b> · Kein evidenzgestützter ADD/DROP-Swap. Fehlende Daten werden nicht durch Draft-Ranks oder Scheingenauigkeit ersetzt.</div>';
+  const advisory=seasonWaiverAdvisoryHtml(lastPostDraftPairs),scored=lastPostDraftPairs.filter(x=>Number.isFinite(x.structural?.utility)).length;
+  els.waiverStatus.textContent+=` Gespeicherte Vergleichsauswahl: ${lastPostDraftPairs.length} Paare, ${scored} mit berechnetem strukturellem Nutzen; keine vollständige Marktsuche.`;
+  const skill=(cards||'')+advisory||'<div class="notice warn"><b>KEINE BEURTEILBARE OPTION</b> · '+(lastPostDraftPairs.length?(scored?`${scored} Paare mit berechnetem Nutzen; keine aktuell zugelassene oder beratend belegte Option. Fehlende Zusatzbelege und nichtpositiver Nutzen sind keine identischen Ergebnisse.`:'Vergleichspaare vorhanden, aber struktureller Nutzen mangels erforderlicher Evidenz oder Legalität nicht berechenbar. Kein negatives Spielerurteil.'):'Kein Vergleichspaar vorhanden: Live-FA-Pool, aktuelle Relevanzbelege und legale aktive Drop-Optionen prüfen.')+'</div>';
   els.waiverList.innerHTML='<div class="coach-section-title">JETZT ENTSCHEIDEN · SKILL-POSITIONEN</div>'+skill+renderQbOpportunityBoard()+renderSpecialTeamsBoard();
 }
 
+// Advisory presentation never changes the original action or admission result.
+// Revalidate the bounded shortlist through the existing decision gates at display time.
+function seasonAdvisoryIdentity(rows,context){
+  return context===lastDraftContext&&seasonLiveAuthority(context?.season)&&rows.length>0&&new Set(rows.map(x=>String(x?.p?.id))).size===rows.length&&rows.every(x=>x?.p?.id&&x.p.name&&context.players?.[String(x.p.id)]?.position===x.p.pos);
+}
+function seasonAdvisoryEvidenceHtml(records){
+  return records.map(r=>`${esc(r.sourceId||'Quelle unbekannt')} · ${esc(r.sourceUrl||'')} · gültig bis ${esc(new Date(r.expiresAt).toLocaleString('de-DE'))}`).join('<br>');
+}
+function seasonWaiverAdvisoryHtml(pairs){
+  const c=lastDraftContext,rows=c?.seasonRows;
+  if(pairs.advisoryContext!==c||!Array.isArray(rows))return '';
+  const cards=[];
+  for(const x of pairs.filter(x=>x.action==='HOLD'&&x.suppressionReason==='NON_POSITIVE_COMPOSITE_SCORE'&&x.structural?.utility>0).slice(0,3)){
+    if(!seasonAdvisoryIdentity([x.fa,x.drop],c))continue;
+    const d=seasonAcquisitionDecision(x.drop,x.fa,rows,c.season),relevance=seasonWaiverRelevance(x.fa,x.drop,c.season);
+    const evidence=[x.fa,x.drop].map(y=>seasonWeeklyMetric(y.p,'projected_points',c.season));
+    if(!d.legal||!Number.isFinite(d.utility)||d.utility<=0||!relevance.available||evidence.some(r=>r.status!=='VERIFIED'))continue;
+    cards.push(`<article class="coach advisory-card"><h3>WATCH · ${esc(x.fa.p.name)} im Vergleich zu ${esc(x.drop.p.name)}</h3><div class="tiny"><b>Evidenz:</b> aktuelle Wochenprojektionen; Einzel-Expertenabdeckung daraus nicht ableitbar.</div><div class="tiny"><b>Beratungsnutzen:</b> +${d.utility.toFixed(1)} nach Kapazitäts-/Bye-Kosten · ${esc(d.reason)}</div><div class="tiny"><b>Freigabe: HOLD · nicht ausführbar.</b> Der zusätzliche Gesamtscore hat diesen Tausch nicht zugelassen (${esc(x.suppressionReason||'ADMISSION_HOLD')}). Kein ADD/DROP-Auftrag, kein FAAB-Gebot.</div><div class="tiny"><b>Nächster Prüfpunkt:</b> aktuelle Rollen-/Ranking-Evidenz und Wochenprojektionen erneut vergleichen; Gegner-FAAB und Gesamtbewertung müssen eine Freigabe separat tragen.</div><div class="tiny">${seasonAdvisoryEvidenceHtml(evidence)}</div></article>`);
+  }
+  return cards.join('');
+}
+function seasonTradeAdvisoryHtml(targets){
+  const c=lastDraftContext,cards=[],seen=new Set();let inspected=0;
+  for(const t of targets)for(const offer of t.advisories||[]){
+    if(cards.length>=3||inspected>=6)return cards.join('');
+    const rows=[...offer.gives,...offer.gets],key=offer.gives.map(x=>x.p.id).sort().join(',')+'>'+offer.gets.map(x=>x.p.id).sort().join(',');
+    if(seen.has(key)||offer.context!==c||!seasonAdvisoryIdentity(rows,c))continue;seen.add(key);inspected++;
+    const d=seasonTradeDecision(offer.mine,offer.opponent,offer.gives,offer.gets,c.season);
+    if(d.actionable||d.status!=='ACCEPTANCE_UNSUPPORTED'||!Number.isFinite(d.ourUtility)||d.ourUtility<=.5)continue;
+    const evidence=rows.map(x=>seasonWeeklyMetric(x.p,'trade_value',c.season));
+    if(evidence.some(r=>r.status!=='VERIFIED'))continue;
+    const reason=[!d.credible?'Gegner-Nutzen nicht ausreichend belegt':null,d.acceptance?.score<18?'Gegner-Plausibilität unter der Zulassungsschwelle':null].filter(Boolean).join(' · ');
+    cards.push(`<article class="coach advisory-card"><h3>WATCH · ${esc(offer.gets.map(x=>x.p.name).join(' + '))}</h3><div class="tiny">Vergleich: ${esc(offer.gives.map(x=>x.p.name).join(' + '))} an ${esc(t.manager?.manager_name||'Roster '+t.slot)}</div><div class="tiny"><b>Evidenz:</b> aktuelle Wochenprojektionen und gemeinsame Marktwertedition.</div><div class="tiny"><b>Beratungsnutzen:</b> PITTI +${d.ourUtility.toFixed(1)} Nutzenindex; Gegner-Wochenänderung ${d.opponentGain.toFixed(1)} Punkte. Keine ROS-Prognose oder Annahmewahrscheinlichkeit.</div><div class="tiny"><b>Freigabe: HOLD · nicht ausführbar.</b> ${esc(reason)} (ACCEPTANCE_UNSUPPORTED).</div><div class="tiny"><b>Nächster Prüfpunkt:</b> Gegner-Lineup oder Marktpreis muss den beidseitigen Fit verbessern; Paket danach vollständig neu bewerten. Kein Versand.</div><div class="tiny">${seasonAdvisoryEvidenceHtml(evidence)}</div></article>`);
+  }
+  return cards.join('');
+}
 function renderSeasonActionBoard(draftComplete){
   if(!els.seasonActionStatus||!els.seasonActionList)return;
   if(!draftComplete){els.seasonActionStatus.className='notice';els.seasonActionStatus.textContent='Action Board wird nach Draftabschluss aktiv.';els.seasonActionList.innerHTML='';return;}
@@ -4098,7 +4137,8 @@ function renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}
     const divergence=d.opportunities.map(o=>o.kind+' '+o.player+': '+o.reason).join(' · ');
     const invalidator='Neue Weekly-/Rollen-Evidence, Boone-Ausgabe, Ownership, Bye oder Kapazität; vor Versand vollständig neu verifizieren.';
     return `<article class="coach trade-offer-card"><div class="coach-head"><div><h3>${i+1}. ${esc(category)} · GET ${esc(offer.gets.map(x=>x.p.name).join(' + '))}</h3><div class="tiny">GIVE ${esc(offer.gives.map(x=>x.p.name).join(' + '))} · an ${esc(managerLabel)}${faab}</div></div><div class="score">${esc(d.acceptance.label)}</div></div><div class="tiny"><b>PITTI BENEFIT:</b> Weekly ${sign(d.ourGain)} Pkt · Bench-Replacement ${sign(d.benchGain)} Pkt · Nutzenindex ${d.ourUtility.toFixed(1)} (Bench-Gewicht 0,25; keine ROS-Projektion erfunden)</div><div class="tiny"><b>MARKET PRICE:</b> GIVE ${d.giveValue.toFixed(1)} / GET ${d.getValue.toFixed(1)} Boone · ${esc(d.marketClass)} · Abweichung ${d.fairnessPct.toFixed(1)}%</div><div class="tiny"><b>OPPONENT FIT:</b> Weekly ${sign(d.opponentGain)} Pkt · ${esc(needs||'keine zusätzliche Positionstiefe')}${d.opponentGain<=0?' · PITTI bewertet seine Startaufstellung als gleich oder schwächer; explorativ.':''}</div><div class="tiny"><b>ACCEPTANCE PLAUSIBILITY:</b> ${esc(d.acceptance.label)} · ausdrücklich heuristisch, unkalibriert · Confidence ${esc(d.managerEvidence.confidence)}</div><div class="tiny"><b>WHY THEY MIGHT ACCEPT:</b> ${esc(d.acceptance.reason)} Verifizierte Positionszugänge: ${d.managerEvidence.currentAcquisitions} im partiellen Transaktions-Snapshot W${esc(d.managerEvidence.transactionRound)}; keine vollständige Saisonhistorie. Draft-Evidence ${esc(d.managerEvidence.historicalMapping)}; nur bei exakter Owner-Zuordnung geschrumpft, kein Beweis für Bereitschaft.</div><div class="tiny"><b>WHY WE WANT IT:</b> Verifizierter Lineup-/Bench-Nutzen · ${esc(divergence||'keine verifizierte Buy-low/Sell-high-Divergenz')}</div><div class="tiny"><b>Fallback:</b> Weitere Pakete erst nach erneuter Evidenzprüfung.</div><div class="tiny"><b>INVALIDATOR:</b> ${esc(invalidator)}</div><div class="tiny">Kein Angebot automatisch senden.</div></article>`;
-  }).join(''):'<div class="notice ok"><b>TRADE HOLD</b> · Kein legales Paket mit positivem verifiziertem PITTI-Nutzen und ausreichender Gegner-Plausibilität. Fehlende Evidence bleibt fail-closed.</div>';
+  }).join(''):'<div class="notice warn"><b>TRADE HOLD · FREIGABE GESPERRT</b> · '+(lastSeasonTradeFunnel.evaluations?`${lastSeasonTradeFunnel.evaluations} Pakete geprüft, ${lastSeasonTradeFunnel.scored} vollständig bewertet; keines zugelassen. Fehlende Evidenz und nicht ausreichender Nutzen sind getrennte Gründe.`:'Kein Paket erzeugt; Live-Kader und aktuelle Marktwerte für die Zielauswahl prüfen. Keine Aussage über die Qualität möglicher Trades.')+'</div>';
+  els.tradeList.innerHTML+=seasonTradeAdvisoryHtml(targets);
 }
 
 // Season evidence boundary: only explicitly verified, time-bounded observations.

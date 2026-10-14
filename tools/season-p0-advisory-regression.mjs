@@ -1,0 +1,51 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+// Reuse the established decision fixture boundary; all decision/legality functions are real.
+// Provider records and names below are simulations, not current player recommendations.
+const original=fs.readFileSync('tools/season-decision-engine-regression.mjs','utf8');
+const boot=original.slice(original.indexOf('const app='),original.indexOf('let assertions='));
+const {sandbox:b,cache,season,player,record,liveRosters,functionSource}=new Function('fs','vm','assert',boot+'\nreturn {sandbox,cache,season,player,record,liveRosters,functionSource};')(fs,vm,assert);
+for(const n of ['seasonWaiverRelevance','seasonTradeOfferWork','seasonDrainWorkSync','seasonAdvisoryIdentity','seasonAdvisoryEvidenceHtml','seasonWaiverAdvisoryHtml','seasonTradeAdvisoryHtml','renderWaiverWorkspace','renderTradeWorkspace'])vm.runInContext(functionSource(n),b);
+b.esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+b.actionableResearchEvents=()=>[];b.lastPostDraftPairs=[];b.renderQbOpportunityBoard=()=>'';b.renderSpecialTeamsBoard=()=>'';
+b.els={waiverStatus:{},waiverList:{},tradeStatus:{},tradeList:{}};b.validateBooneTradeValueSnapshot=()=>({ok:false});
+const mine=[player('qb','QB'),player('rb','RB'),player('downs','WR'),player('te','TE'),player('wr2','WR'),player('rb2','RB')];
+const opp=[player('oqb','QB'),player('orb','RB'),player('target','WR'),player('ote','TE'),player('owr2','WR'),player('orb2','RB')];
+mine[2].p.name='Josh Downs (Simulation)';opp[2].p.name='Opponent WR (Simulation)';
+const all=[...mine,...opp];
+season.league.roster_positions=['QB','RB','WR','WR','TE','FLEX','WRRB_FLEX','BN','BN','BN','BN','BN','BN'];
+liveRosters(mine,opp);b.lastDraftContext.seasonRows=mine;b.lastDraftContext.players=Object.fromEntries(all.map(x=>[x.p.id,{position:x.p.pos}]));
+const records=all.flatMap(p=>[record(p,'projected_points',p===mine[2]?5:p===opp[2]?15:12),record(p,'trade_value',20)]);
+cache.set('v190_seasonEvidence',records);
+const decision=b.seasonTradeDecision(mine,opp,[mine[2]],[opp[2]],season);
+assert.equal(decision.actionable,false);assert.equal(decision.status,'ACCEPTANCE_UNSUPPORTED');assert(decision.ourUtility>0);
+const generated=b.seasonDrainWorkSync(b.seasonTradeOfferWork(mine,opp,opp[2]));
+assert(generated.advisories.length>0);assert(generated.advisories.every(x=>!x.decision.actionable));
+const target={...generated,slot:2,manager:{manager_name:'Opponent (Simulation)'},x:opp[2]};
+// The unchanged admission filter hid these exact computed packages before P0.
+assert(generated.advisories.every(a=>!generated.offers.some(o=>o.gives===a.gives&&o.gets===a.gets)));
+b.renderTradeWorkspace([],{},1,10,true,{targets:[{...target,offers:[]}]});
+assert.match(b.els.tradeList.innerHTML,/WATCH/);assert.match(b.els.tradeList.innerHTML,/ACCEPTANCE_UNSUPPORTED/);assert.match(b.els.tradeList.innerHTML,/nicht ausführbar/);assert.doesNotMatch(b.els.tradeList.innerHTML,/<button|onclick|Annahme.*%/);
+const visible=b.els.tradeList.innerHTML;
+const saved=b.lastDraftContext;b.lastDraftContext={...saved};assert.equal(b.seasonTradeAdvisoryHtml([target]),'');b.lastDraftContext=saved;
+const savedPos=b.lastDraftContext.players.target.position;b.lastDraftContext.players.target.position='QB';assert.equal(b.seasonTradeAdvisoryHtml([{...target,advisories:[{gives:[mine[2]],gets:[opp[2]],mine,opponent:opp,context:saved}]}]),'');b.lastDraftContext.players.target.position=savedPos;
+cache.set('v190_seasonEvidence',records.map(r=>({...r,expiresAt:1})));assert.equal(b.seasonTradeAdvisoryHtml([target]),'');
+cache.set('v190_seasonEvidence',records.concat({...records[0],value:999}));assert.equal(b.seasonTradeAdvisoryHtml([target]),'');
+cache.set('v190_seasonEvidence',records);const priorTime=season.generated_at;season.generated_at=1;assert.equal(b.seasonTradeAdvisoryHtml([target]),'');season.generated_at=priorTime;
+// FA: actual structural comparison is positive while an additional composite admission is HOLD.
+const fa=player('freeWR','WR');fa.p.name='Available WR (Simulation)';b.lastDraftContext.players.freeWR={position:'WR'};
+const faRecords=[...records,record(fa,'projected_points',20),record(fa,'broad_weekly_ecr_rank',10)];cache.set('v190_seasonEvidence',faRecords);
+const structural=b.seasonAcquisitionDecision(mine[2],fa,mine,season);assert(structural.legal&&structural.utility>0);
+const pair={fa,drop:mine[2],structural,action:'HOLD',suppressionReason:'NON_POSITIVE_COMPOSITE_SCORE'};
+const pairs=[pair];pairs.advisoryContext=saved;b.lastPostDraftPairs=pairs;
+b.renderWaiverWorkspace(true);assert.match(b.els.waiverList.innerHTML,/Josh Downs/);assert.match(b.els.waiverList.innerHTML,/WATCH/);assert.match(b.els.waiverList.innerHTML,/NON_POSITIVE_COMPOSITE_SCORE/);assert.equal(pair.action,'HOLD');
+const faVisible=b.els.waiverList.innerHTML;
+mine[2].seasonStatus='RESERVE';assert.equal(b.seasonWaiverAdvisoryHtml(pairs),'');mine[2].seasonStatus='ACTIVE';
+cache.set('v190_seasonEvidence',faRecords.map(r=>({...r,expiresAt:1})));assert.equal(b.seasonWaiverAdvisoryHtml(pairs),'');cache.set('v190_seasonEvidence',faRecords);
+season.ownership.freeWR={roster_id:2};assert.equal(b.seasonWaiverAdvisoryHtml(pairs),'');delete season.ownership.freeWR;
+b.lastPostDraftPairs=[];b.renderWaiverWorkspace(true);assert.match(b.els.waiverList.innerHTML,/Kein Vergleichspaar/);
+b.renderTradeWorkspace([],{},1,10,true,{targets:[]});assert.match(b.els.tradeList.innerHTML,/Kein Paket erzeugt/);
+assert.match(visible,/Pakete geprüft/);
+console.log('P0_ADVISORY_PASS real generator -> suppressed package -> visible non-executable WATCH; stale/conflict/context/identity/IR/ownership/empty negative cases; simulated fixtures');
+if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify({simulation:true,before:'Trade offers exclude ACCEPTANCE_UNSUPPORTED; Waiver excludes HOLD',trade:visible,waiver:faVisible,actionable:decision.actionable},null,2));

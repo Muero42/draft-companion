@@ -50,7 +50,7 @@ const shapes=new Set();const real=sandbox.seasonTradeDecision; sandbox.seasonTra
 sandbox.seasonUiYield=async()=>{sandbox.seasonRenderRevision++};await assert.rejects(sandbox.seasonRunWork(sandbox.seasonTradeOfferWork(mine,opp,opp[2])),/SUPERSEDED/);
 
 // Real rendered asymmetric card exposes separate axes and never invents generic positional needs.
-reset();sandbox.els={tradeStatus:{},tradeList:{innerHTML:''}};sandbox.validateBooneTradeValueSnapshot=()=>({ok:false});vm.runInContext(functionSource('renderTradeWorkspace'),sandbox);
+reset();sandbox.els={tradeStatus:{},tradeList:{innerHTML:''}};sandbox.validateBooneTradeValueSnapshot=()=>({ok:false});vm.runInContext(functionSource('renderTradeWorkspace'),sandbox);vm.runInContext(functionSource('seasonTradeAdvisoryHtml'),sandbox);
 const cardDecision=sandbox.seasonTradeDecision(mine,opp,[mine[2]],[opp[2]],season);const offer={gives:[mine[2]],gets:[opp[2]],decision:cardDecision,acceptance:cardDecision.acceptance};
 sandbox.renderTradeWorkspace([],{},1,10,true,{targets:[{slot:2,manager:{manager_name:'Fixture opponent',faab_remaining:37},oppNeeds:[{pos:'TE',need:8}],offers:[offer]}]});
 const html=sandbox.els.tradeList.innerHTML;assert(html.includes('EXPLORATORY / AGGRESSIVE OFFER')&&html.includes('gleich oder schwächer'));assert(!html.includes('TRADE HOLD'));assert(html.includes('LOW')&&!html.includes('27%'));assert(!html.includes('TE 0'));assert(html.includes('Fixture opponent')&&html.includes('FAAB 37'),'retain live manager/FAAB context');
