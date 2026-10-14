@@ -8,7 +8,7 @@
   "branch": "codex/android-decision-reliability",
   "runtimeBlobs": {
     "index.html": "ebe7cf7dcac3c0e2ede149c031788a393add2bc2",
-    "app.js": "a80d51467a76704d5bfb3458205b9a8d6bfb4f73",
+    "app.js": "212f6c4a7fcc32c639258de9619662d692a3d726",
     "season-decision-engine-v1.mjs": "74e905636ad702561ed78f15e1a94ab27f4461ad",
     "decision-policy.js": "d2e2f58b020e3c5c3f4c42c717677a4e81f0833a",
     "weekly-evidence-v2.js": "13e3d1b94e978c2f63baa4cf1d2f1ca8c251f414",
@@ -50,7 +50,7 @@
     {
       "name": "seasonUiYield",
       "old": "function seasonUiYield(){return new Promise(resolve=>setTimeout(resolve,0));}",
-      "value": "function seasonUiYield(){\n  // Native continuations avoid nested-timer clamping; periodically yield to the\n  // timer queue too, so refresh/cancellation and input timers cannot starve.\n  if(typeof globalThis.scheduler?.yield==='function'&&Date.now()-(seasonUiYield.timerAt||0)<16)return globalThis.scheduler.yield();\n  return new Promise(resolve=>setTimeout(()=>{seasonUiYield.timerAt=Date.now();resolve();},0));\n}"
+      "value": "function seasonUiYield(){\n  // Native continuations avoid nested-timer clamping; periodically yield to the\n  // timer queue too, so refresh/cancellation and input timers cannot starve.\n  const clock=globalThis.performance,now=typeof clock?.now==='function'?clock.now():NaN;\n  if(typeof globalThis.scheduler?.yield==='function'&&Number.isFinite(now)&&Number.isFinite(seasonUiYield.timerAt)&&now>=seasonUiYield.timerAt&&now-seasonUiYield.timerAt<16)return globalThis.scheduler.yield();\n  return new Promise(resolve=>setTimeout(()=>{seasonUiYield.timerAt=typeof clock?.now==='function'?clock.now():NaN;resolve();},0));\n}"
     },
     {
       "name": "runSeasonSurface",

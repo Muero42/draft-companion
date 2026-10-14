@@ -2237,8 +2237,9 @@ const SEASON_DIRECTORY_CACHE='pitti-player-directory-v1',SEASON_DIRECTORY_URL='/
 function seasonUiYield(){
   // Native continuations avoid nested-timer clamping; periodically yield to the
   // timer queue too, so refresh/cancellation and input timers cannot starve.
-  if(typeof globalThis.scheduler?.yield==='function'&&Date.now()-(seasonUiYield.timerAt||0)<16)return globalThis.scheduler.yield();
-  return new Promise(resolve=>setTimeout(()=>{seasonUiYield.timerAt=Date.now();resolve();},0));
+  const clock=globalThis.performance,now=typeof clock?.now==='function'?clock.now():NaN;
+  if(typeof globalThis.scheduler?.yield==='function'&&Number.isFinite(now)&&Number.isFinite(seasonUiYield.timerAt)&&now>=seasonUiYield.timerAt&&now-seasonUiYield.timerAt<16)return globalThis.scheduler.yield();
+  return new Promise(resolve=>setTimeout(()=>{seasonUiYield.timerAt=typeof clock?.now==='function'?clock.now():NaN;resolve();},0));
 }
 function seasonDirectoryFresh(snapshot,now=Date.now()){return snapshot?.schema==='pitti.players.v1'&&Number.isFinite(snapshot.fetchedAt)&&snapshot.fetchedAt<=now&&now-snapshot.fetchedAt<SEASON_PLAYERS_MAX_AGE_MS&&snapshot.players&&typeof snapshot.players==='object'&&!Array.isArray(snapshot.players);}
 async function seasonDirectoryDecode(response){

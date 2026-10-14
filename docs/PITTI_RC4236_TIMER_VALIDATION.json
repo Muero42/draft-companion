@@ -1,0 +1,1881 @@
+{
+  "schema": "pitti.local-validation-receipt.v1",
+  "version": "v11.8.0-rc4.236",
+  "generation": "20261013T1917Z-v313",
+  "parent": "2123df204a27709a68129bdae7568c9b8b5cae26",
+  "parentTree": "03855a460d1b434fe12d682168acf6505e09c89e",
+  "branch": "codex/android-decision-reliability",
+  "scope": "LOCAL_TIMER_FAIRNESS_CORRECTION_NO_PUBLICATION_OR_DEVICE_ACCEPTANCE",
+  "historicalReceipt": "PITTI_RC4236_LOCAL_VALIDATION.json applies only to parent 2123df20, not these corrected bytes",
+  "strict": {
+    "command": "node tools/strict-suite.mjs .rc4236-timer-strict.json",
+    "runs": 1,
+    "passed": 350,
+    "total": 350,
+    "failures": [],
+    "rawResultsSha256": "8cb467f23ada3a1971ee88c6bdbed1fce28f1c6ace513e36fe8661e7b3b57946",
+    "results": [
+      {
+        "name": "tools/release-contract-v2.mjs",
+        "status": "PASS",
+        "output": "release-contract-v2 static invariants PASS\n"
+      },
+      {
+        "name": "tools/runtime-startup-contract.mjs",
+        "status": "PASS",
+        "output": "RUNTIME_STARTUP_CONTRACT_PASS v11.8.0-rc4.236\n"
+      },
+      {
+        "name": "tools/live-presentation-behavior.mjs",
+        "status": "PASS",
+        "output": "[\n  {\n    \"name\": \"Jahmyr Gibbs\",\n    \"signal\": \"LOSS HOCH\",\n    \"plus\": \"+ Effizienz-Upside\",\n    \"minus\": \"− Kaum Value-Puffer: Panel ≈ ADP\",\n    \"keyword\": \"UPSIDE\",\n    \"header\": \" ↑ · Effizienz-Upside\",\n    \"experts\": \"DS #1 · Del Don #1 · Pat #2 · Mariano #1\"\n  },\n  {\n    \"name\": \"Bijan Robinson\",\n    \"signal\": \"LOSS HOCH\",\n    \"plus\": \"+ Expertenkonsens Top-5 (#1–#2)\",\n    \"minus\": \"− Kaum Value-Puffer: Panel ≈ ADP\",\n    \"keyword\": \"\",\n    \"header\": \"\",\n    \"experts\": \"DS #2 · Del Don #2 · Pat #1 · Mariano #2\"\n  },\n  {\n    \"name\": \"Ja'Marr Chase\",\n    \"signal\": \"LOSS HOCH\",\n    \"plus\": \"+ Expertenkonsens Top-5 (#3–#4)\",\n    \"minus\": \"− Kaum Value-Puffer: Panel ≈ ADP\",\n    \"keyword\": \"\",\n    \"header\": \"\",\n    \"experts\": \"DS #4 · Del Don #3 · Pat #4 · Mariano #3 · Boone #4\"\n  },\n  {\n    \"name\": \"Parker Washington\",\n    \"signal\": \"WAIT\",\n    \"plus\": \"+ Rollen-/Umfeld-Upside\",\n    \"minus\": \"− Expertenstreuung #49–#72\",\n    \"keyword\": \"STARKE UPSIDE · WAIT · VALUE\",\n    \"header\": \" ↑↑ · WR2 mit WR1-Upside\",\n    \"experts\": \"DS #72 · Del Don #64 · Pat #58 · Mariano #56 · Boone #49\"\n  }\n]\nLIVE_PRESENTATION_BEHAVIOR_PASS\n"
+      },
+      {
+        "name": "tools/season-bootstrap-runtime-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_BOOTSTRAP_RUNTIME_REGRESSION_PASS rc4.236\nSEASON_STARTUP_PRIORITY_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/season-interaction-e2e-gate.mjs",
+        "status": "PASS",
+        "output": "SEASON_INTERACTION_E2E_GATE_PASS v11.8.0-rc4.236 automatic-only\n"
+      },
+      {
+        "name": "tools/season-startup-resilience-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_STARTUP_RESILIENCE_PASS v11.8.0-rc4.236\n"
+      },
+      {
+        "name": "tools/season-realshape-startup-e2e.mjs",
+        "status": "PASS",
+        "output": "SEASON_REALSHAPE_STARTUP_E2E_PASS v11.8.0-rc4.236 roster+experts fail-open\n"
+      },
+      {
+        "name": "tools/season-expert-phase-policy-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_EXPERT_PHASE_POLICY_PASS configuration and Runtime coupled\n"
+      },
+      {
+        "name": "tools/season-lineup-waiver-routing-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_LINEUP_WAIVER_ROUTING_PASS\n"
+      },
+      {
+        "name": "tools/season-waiver-surface-ir-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WAIVER_SURFACE_IR_PASS\n"
+      },
+      {
+        "name": "tools/season-automatic-refresh-contract.mjs",
+        "status": "PASS",
+        "output": "SEASON_AUTOMATIC_REFRESH_CONTRACT_PASS v11.8.0-rc4.236\n"
+      },
+      {
+        "name": "tools/season-workspace-navigation-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WORKSPACE_NAVIGATION_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/rc478-oos-policy.mjs",
+        "status": "PASS",
+        "output": "RC478_OOS_POLICY_PASS draft=1398395487467368448 picks=129,132,149\n(node:44636) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/timmu/Documents/PITTI-Codex/decision-policy.js is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to \\\\?\\C:\\Users\\timmu\\Documents\\PITTI-Codex\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+      },
+      {
+        "name": "tools/pitti_guardrail_check.mjs",
+        "status": "PASS",
+        "output": "PITTI_GUARDRAILS_PASS lock_sha256=472601ce02d063fb07ef0b4d5592ad6738ce820f9ca1e8fa7d44173d3f63870c app=v11.8.0-rc4.236 gate=RC4236_LOCAL_ANDROID_RELIABILITY_PUBLICATION_NOT_AUTHORIZED\n"
+      },
+      {
+        "name": "tools/rc482-draft-critical.mjs",
+        "status": "PASS",
+        "output": "RC482_DRAFT_CRITICAL_PASS\n"
+      },
+      {
+        "name": "tools/rc483-draft-critical.mjs",
+        "status": "PASS",
+        "output": "RC483_DRAFT_CRITICAL_PASS\n"
+      },
+      {
+        "name": "tools/rc484-draft-critical.mjs",
+        "status": "PASS",
+        "output": "RC484_DRAFT_CRITICAL_PASS\n"
+      },
+      {
+        "name": "tools/rc485-draft-critical.mjs",
+        "status": "PASS",
+        "output": "RC485_DRAFT_CRITICAL_PASS\n"
+      },
+      {
+        "name": "tools/rc486-draft-critical.mjs",
+        "status": "PASS",
+        "output": "RC486_EXPERT_V3_EXPORT_HOTFIX_PASS\n"
+      },
+      {
+        "name": "tools/rc487-draft-critical.mjs",
+        "status": "PASS",
+        "output": "RC487_COMPACT_EXPERT_V3_TRANSFER_PASS\n"
+      },
+      {
+        "name": "tools/rc488-draft-critical.mjs",
+        "status": "PASS",
+        "output": "RC488_EXPERT_V3_POSITIONAL_PASS\n"
+      },
+      {
+        "name": "tools/rc489-draft-critical.mjs",
+        "status": "PASS",
+        "output": "RC489_LIVE_EXPERT_V3_AND_TOP10_PASS\n"
+      },
+      {
+        "name": "tools/rc490-draft-critical.mjs",
+        "status": "PASS",
+        "output": "RC490_PANEL_SELECTION_AND_EARLY_INFO_PASS\n"
+      },
+      {
+        "name": "tools/rc491-return-calibration.mjs",
+        "status": "PASS",
+        "output": "RC491_EARLY_RETURN_CALIBRATION_PASS\n"
+      },
+      {
+        "name": "tools/rc496-draft-critical.mjs",
+        "status": "PASS",
+        "output": "RC496_DRAFT_CRITICAL_PASS\n"
+      },
+      {
+        "name": "tools/rc4146-tier-payload-e2e.mjs",
+        "status": "PASS",
+        "output": "rc4.146 legacy payload contract superseded by rc4.148+ panel-tier path PASS\n"
+      },
+      {
+        "name": "tools/rc4147-expert-directory-montgomery.mjs",
+        "status": "PASS",
+        "output": "rc4.147 documented expert directory + Montgomery text contract PASS\n"
+      },
+      {
+        "name": "tools/rc4148-tier-from-v4-panel.mjs",
+        "status": "PASS",
+        "output": "rc4.148+ v4 derived tier contract PASS\n"
+      },
+      {
+        "name": "tools/rc4149-partial-v4-tier.mjs",
+        "status": "PASS",
+        "output": "rc4.149+ partial-coverage v4 tier contract PASS\n"
+      },
+      {
+        "name": "tools/rc4150-global-v4-tier.mjs",
+        "status": "PASS",
+        "output": "rc4.150 global cross-position v4 tier contract PASS\n"
+      },
+      {
+        "name": "tools/rc4151-live-controls-speed.mjs",
+        "status": "PASS",
+        "output": "rc4.151 live controls/speed/evidence contract PASS\n"
+      },
+      {
+        "name": "tools/rc4152-live-manager-grid.mjs",
+        "status": "PASS",
+        "output": "rc4.152 nine-manager live grid/direct-Coach contract PASS\n"
+      },
+      {
+        "name": "tools/rc4153-expert-display-order.mjs",
+        "status": "PASS",
+        "output": "rc4.157+ actual live-surface expert matrix PASS\n"
+      },
+      {
+        "name": "tools/v4-embedded-coverage.mjs",
+        "status": "PASS",
+        "output": "V4_EMBEDDED_COVERAGE_PASS {\"QB\":{\"need\":24,\"sourceCounts\":{\"Pat Fitzmaurice\":42,\"Justin Boone\":36,\"Dalton Del Don\":34,\"Nick Mariano\":38,\"Todd D Clark\":37},\"completeIntersection\":31},\"RB\":{\"need\":60,\"sourceCounts\":{\"Pat Fitzmaurice\":95,\"Nick Mariano\":95,\"Dalton Del Don\":89,\"Ryan Weisse\":105},\"completeIntersection\":84},\"WR\":{\"need\":70,\"sourceCounts\":{\"Pat Fitzmaurice\":105,\"Nick Mariano\":138,\"Dalton Del Don\":98,\"Justin Boone\":107},\"completeIntersection\":93},\"TE\":{\"need\":24,\"sourceCounts\":{\"Pat Fitzmaurice\":54,\"Justin Boone\":34,\"Dalton Del Don\":35,\"Wolf of Roto Street\":36},\"completeIntersection\":30}}\n"
+      },
+      {
+        "name": "tools/v3-v4-same-state-diagnostic.mjs",
+        "status": "PASS",
+        "output": "V3_V4_SAME_STATE_DIAGNOSTIC {\"QB\":{\"n\":31,\"largest\":[{\"name\":\"Sam Darnold\",\"v3\":173.25,\"v4\":154.7,\"delta\":-18.55},{\"name\":\"Bryce Young\",\"v3\":191.7,\"v4\":176.8,\"delta\":-14.9},{\"name\":\"Aaron Rodgers\",\"v3\":233.27,\"v4\":244.6,\"delta\":11.33},{\"name\":\"Kyler Murray\",\"v3\":101.5,\"v4\":110.8,\"delta\":9.3},{\"name\":\"C.J. Stroud\",\"v3\":172.7,\"v4\":164,\"delta\":-8.7},{\"name\":\"Michael Penix Jr.\",\"v3\":306.6,\"v4\":298.4,\"delta\":-8.2},{\"name\":\"Tua Tagovailoa\",\"v3\":270.93,\"v4\":279,\"delta\":8.07},{\"name\":\"Malik Willis\",\"v3\":135.85,\"v4\":130,\"delta\":-5.85}],\"watch\":[{\"name\":\"Aaron Rodgers\",\"v3\":233.27,\"v4\":244.6,\"delta\":11.33},{\"name\":\"Geno Smith\",\"v3\":245.67,\"v4\":243.4,\"delta\":-2.27},{\"name\":\"Drake Maye\",\"v3\":59.55,\"v4\":57.8,\"delta\":-1.75},{\"name\":\"Jared Goff\",\"v3\":112.9,\"v4\":114.4,\"delta\":1.5}]},\"RB\":{\"n\":84,\"largest\":[{\"name\":\"Alvin Kamara\",\"v3\":182.45,\"v4\":159.5,\"delta\":-22.95},{\"name\":\"Jonah Coleman\",\"v3\":168.4,\"v4\":148.75,\"delta\":-19.65},{\"name\":\"Isiah Pacheco\",\"v3\":187.85,\"v4\":168.5,\"delta\":-19.35},{\"name\":\"Najee Harris\",\"v3\":219.2,\"v4\":236.5,\"delta\":17.3},{\"name\":\"Mike Washington\",\"v3\":148.6,\"v4\":131.75,\"delta\":-16.85},{\"name\":\"Brian Robinson\",\"v3\":173.9,\"v4\":160.25,\"delta\":-13.65},{\"name\":\"Isaiah Davis\",\"v3\":256.73,\"v4\":243.5,\"delta\":-13.23},{\"name\":\"Tyler Allgeier\",\"v3\":163.25,\"v4\":150.25,\"delta\":-13}],\"watch\":[{\"name\":\"Tyjae Spears\",\"v3\":137.2,\"v4\":134,\"delta\":-3.2},{\"name\":\"Kenneth Walker\",\"v3\":15.35,\"v4\":18,\"delta\":2.65},{\"name\":\"Tank Bigsby\",\"v3\":143.6,\"v4\":144.5,\"delta\":0.9},{\"name\":\"Javonte Williams\",\"v3\":31.05,\"v4\":30.25,\"delta\":-0.8},{\"name\":\"James Cook\",\"v3\":8.9,\"v4\":9.5,\"delta\":0.6},{\"name\":\"Breece Hall\",\"v3\":39.4,\"v4\":39.5,\"delta\":0.1}]},\"WR\":{\"n\":93,\"largest\":[{\"name\":\"Adonai Mitchell\",\"v3\":190.6,\"v4\":157.25,\"delta\":-33.35},{\"name\":\"Jalen Coker\",\"v3\":146.55,\"v4\":115.5,\"delta\":-31.05},{\"name\":\"Denzel Boston\",\"v3\":161.45,\"v4\":131.75,\"delta\":-29.7},{\"name\":\"Wan'Dale Robinson\",\"v3\":129.95,\"v4\":105.25,\"delta\":-24.7},{\"name\":\"Tre Tucker\",\"v3\":183.35,\"v4\":159.5,\"delta\":-23.85},{\"name\":\"Tory Horton\",\"v3\":317.93,\"v4\":294.5,\"delta\":-23.43},{\"name\":\"De'Zhaun Stribling\",\"v3\":139.75,\"v4\":116.5,\"delta\":-23.25},{\"name\":\"Jordyn Tyson\",\"v3\":146.35,\"v4\":127.25,\"delta\":-19.1}],\"watch\":[{\"name\":\"Parker Washington\",\"v3\":61.2,\"v4\":56.75,\"delta\":-4.45},{\"name\":\"Jaylen Waddle\",\"v3\":38.97,\"v4\":35.75,\"delta\":-3.22},{\"name\":\"Tee Higgins\",\"v3\":33.21,\"v4\":35,\"delta\":1.79},{\"name\":\"Zay Flowers\",\"v3\":30.09,\"v4\":29.25,\"delta\":-0.84},{\"name\":\"Garrett Wilson\",\"v3\":38.15,\"v4\":38.5,\"delta\":0.35},{\"name\":\"Chris Olave\",\"v3\":24.47,\"v4\":24.75,\"delta\":0.28}]},\"TE\":{\"n\":30,\"largest\":[{\"name\":\"Juwan Johnson\",\"v3\":154.5,\"v4\":134.75,\"delta\":-19.75},{\"name\":\"Dallas Goedert\",\"v3\":136.5,\"v4\":120,\"delta\":-16.5},{\"name\":\"Isaiah Likely\",\"v3\":137.65,\"v4\":121.25,\"delta\":-16.4},{\"name\":\"Dalton Kincaid\",\"v3\":118.99,\"v4\":104.25,\"delta\":-14.74},{\"name\":\"Kenyon Sadiq\",\"v3\":225.4,\"v4\":211,\"delta\":-14.4},{\"name\":\"Hunter Henry\",\"v3\":171.45,\"v4\":157.25,\"delta\":-14.2},{\"name\":\"Jake Ferguson\",\"v3\":158.65,\"v4\":151.75,\"delta\":-6.9},{\"name\":\"Sam LaPorta\",\"v3\":69.85,\"v4\":76.25,\"delta\":6.4}],\"watch\":[{\"name\":\"Colston Loveland\",\"v3\":33.16,\"v4\":33,\"delta\":-0.16}]}}\n"
+      },
+      {
+        "name": "tools/season-decision-engine-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_DECISION_ENGINE_PASS 45 behavioral assertions\n"
+      },
+      {
+        "name": "tools/season-waiver-trade-v1-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WAIVER_TRADE_V1_PASS: nine-team market, fail-closed FAAB, mobile actions and concrete trades\n"
+      },
+      {
+        "name": "tools/boone-trade-value-runtime-regression.mjs",
+        "status": "PASS",
+        "output": "BOONE_TRADE_VALUE_RUNTIME_REGRESSION_PASS: production endpoint, parsing, mapping, freshness and negative coverage\n"
+      },
+      {
+        "name": "tools/permission-contract-regression.mjs",
+        "status": "PASS",
+        "output": "PERMISSION_CONTRACT_PASS positive + 2 negatives\n"
+      },
+      {
+        "name": "tools/takeover-authority-regression.mjs",
+        "status": "PASS",
+        "output": "TAKEOVER_REGRESSION_PASS positive + 9 negatives\n"
+      },
+      {
+        "name": "tools/postmerge-authority-regression.mjs",
+        "status": "PASS",
+        "output": "CURRENT_ALIAS_REGRESSION_PASS 31 negatives; physical/history and historical document positives\nPOSTMERGE_AUTHORITY_REGRESSION_PASS generation=v297 mutations=70 external=6\nRC4226_RUNTIME_SCOPE_PASS manifest18, adaptive module added, unrelated runtime unchanged; historical rc4223/224/225 retained\nRC4222_CANDIDATE_GUARDRAIL_PASS\nRC4222_MAIN_GUARDRAIL_PASS\nRC4216_CONTINUATION_PASS authority-first physical prerequisite positive + 10 negatives\nSELF_REFERENCE_SAFE_PASS dynamic future candidate head\n"
+      },
+      {
+        "name": "tools/season-adversarial-review-regression.mjs",
+        "status": "PASS",
+        "output": "PASS explicit lineup context survives another loaded league\nPASS initial weekly strip uses supplied week rather than old context\nPASS no mandatory DST in geometry means no future DST drop\nPASS unowned drop cannot authorize a FA acquisition\nPASS full roster must account for future DST slot without sacrificing sole RB\nPASS free active slot avoids fictitious second drop\nPASS protected future drops cannot manufacture a CLEAR ADD\nPASS explicit conflict survives another valid record\nPASS conflicting weather cannot pick first row\nPASS canonical game-context cache feeds opponent without depending on legacy watcher rows\nPASS filtered opponent roster cannot bypass live capacity\nPASS duplicate assets cannot create phantom trade value\nPASS bilateral 2:1 and 1:2 require actual space on receiving roster\nPASS different value charts from same provider are incomparable\nPASS reserve passed as extra cannot enter lineup\nPASS confirmation upgrade and conflicting update retain separate cache identities\nPASS conflicting role graph cannot select first confirmation\nPASS old event republished today cannot activate\nPASS beat and official reports with timestamp disagreement dedupe\nPASS async FA render failure clears dependent actions and preserves trade lane\nPASS missing or expired directory blocks acquisition and trade despite fresh live rosters\nADVERSARIAL_REVIEW 21/21\n"
+      },
+      {
+        "name": "tools/cloud-foundation-regression.mjs",
+        "status": "PASS",
+        "output": "PASS authorized canonical manual bootstrap\nPASS repository API root has no trailing slash\nPASS wrong expected SHA\nPASS empty scope\nPASS missing authorization\nPASS wrong actor\nPASS deployment attempt\nPASS source CI is not device acceptance\nPASS automatic trigger\nPASS unbounded attempts\nPASS dirty checkout\nPASS scoped workbranch diff\nPASS out-of-scope diff\nPASS main write target\nPASS path traversal\nPASS casefold collision\nPASS existing-file collision rejected in either Git ordering\nPASS hidden and Windows-reserved paths rejected\nPASS controller self modification\nPASS candidate cannot forge derived handoff seal\nPASS valid exact-head CI\nPASS stale CI\nPASS newer failed run invalidates green\nPASS old review\nPASS duplicated topics cannot fake complete review\nPASS new main invalidates review\nPASS new commit invalidates all PASS\nPASS no general merge approval\nPASS explicit fresh approval is head, PR and main bound\nPASS stale approval rejected\nPASS private key material blocked\nPASS protected main, cloud App cannot update\nPASS real GitHub default-branch and parameterless strict update representation\nPASS least-privilege redaction fails closed even when historical IDs are unchanged\nPASS client-supplied version metadata cannot substitute for visible bypass actors\nPASS owner-attested timestamps cannot substitute for visible bypass actors\nPASS delete and recreate cannot substitute a fresh metadata identity\nPASS rollback-shaped live metadata cannot substitute for visible bypass actors\nPASS extra redacted main ruleset fails closed\nPASS stale owner attestation fields cannot substitute for visible bypass actors\nPASS default token fails closed when canonical default is not main\nPASS update rule explicitly allowing fetch-and-merge is rejected\nPASS unprotected main blocks publisher\nPASS human approval deadlock is rejected\nPASS code owner review deadlock is rejected\nPASS last push approval deadlock is rejected\nPASS omitted bypass actors are unknown, not empty\nPASS App bypass blocks publisher\nPASS skipped required job cannot pass CI\nPASS legacy inactive rc461-live-surface-v3.yml\nPASS legacy inactive rc462-decision-ui.yml\nPASS legacy inactive rc463-mock-live-parity.yml\nPASS legacy main writer negative\nPASS cloud browser default is portable\nPASS real controller captures scoped patch\nPASS real schema payload is rebound and applies a trusted derived seal\nPASS real fresh checkout applies same tree\nPASS real validated handoff preserves isolated receipt and rejects stale binding\nPASS real dirty publisher checkout rejected\nPASS real request artifact tampering rejected\nPASS real patch corruption rejected\nPASS real apply rejects forged gitlink mode\nPASS real out-of-scope capture rejected\nCLOUD_FOUNDATION_REGRESSION_PASS 63 cases\n"
+      },
+      {
+        "name": "tools/release-completeness-guard.mjs",
+        "status": "PASS",
+        "output": "RELEASE_GUARD_PASS v11.8.0-rc4.236\n"
+      },
+      {
+        "name": "tools/rc4158-expert-delta-refresh.mjs",
+        "status": "PASS",
+        "output": "PASS rc4.158 expert delta refresh contract\n"
+      },
+      {
+        "name": "tools/season-fa-ownership-regression.mjs",
+        "status": "PASS",
+        "output": "PASS season FA ownership pool independent of ranking hydration\n"
+      },
+      {
+        "name": "tools/week1-waiver-market-regression.mjs",
+        "status": "PASS",
+        "output": "week1 waiver market regression PASS\n"
+      },
+      {
+        "name": "tools/live-trade-roster-identity-regression.mjs",
+        "status": "PASS",
+        "output": "live trade roster identity regression PASS\n"
+      },
+      {
+        "name": "tools/season-bootstrap-render-order-regression.mjs",
+        "status": "PASS",
+        "output": "season-first bootstrap regression PASS\n"
+      },
+      {
+        "name": "tools/season-mobile-bootstrap-transport-regression.mjs",
+        "status": "PASS",
+        "output": "season-first mobile bootstrap transport regression PASS\n"
+      },
+      {
+        "name": "Draft_Companion_Position_Path_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": "PASS position-path panel-positional-first regression\n"
+      },
+      {
+        "name": "Draft_Companion_Player_Quality_Expert_Health_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": "PASS player-quality monotonicity + expert-pool health semantics\nPASS rc4.11 strict expert-health + fallback-priority semantics\n"
+      },
+      {
+        "name": "Draft_Companion_Return_Geometry_Market_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": "PASS {\n  Bijan: 1.2,\n  Gibbs: 2,\n  Chase: 6.2,\n  Puka: 12.5,\n  JSN: 33.9,\n  Amon: 40,\n  Cook: 54.1,\n  JT: 36.7,\n  Jeanty: 78.6\n}\n"
+      },
+      {
+        "name": "Draft_Companion_Scarcity_Double_Count_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": "PASS scarcity single-channel: tier geometry diagnostic, replacement scarcity scored once\n"
+      },
+      {
+        "name": "Draft_Companion_Alternative_Scarcity_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": "PASS alternative scarcity / positional replacement ordering\nPASS late 7-WR saturation vs RB5 marginal utility\n"
+      },
+      {
+        "name": "Draft_Companion_Dress_Rehearsal_Regression_2026-08-14.js",
+        "status": "PASS",
+        "output": "PASS rc4.13 dress-rehearsal hardening\n"
+      },
+      {
+        "name": "tools/live-league-state-regression.mjs",
+        "status": "PASS",
+        "output": "live league state regression PASS\n"
+      },
+      {
+        "name": "tools/live-trade-manager-faab-regression.mjs",
+        "status": "PASS",
+        "output": "live trade manager/FAAB regression PASS\n"
+      },
+      {
+        "name": "tools/postmerge-authority-contract.mjs",
+        "status": "PASS",
+        "output": "POSTMERGE_AUTHORITY_PASS generation=20261008T1818Z-v307 source=v11.8.0-rc4.236 production=v11.8.0-rc4.230 canonical merged/deployed receipt; physical PENDING\n"
+      },
+      {
+        "name": "tools/season-android-binding-regression.mjs",
+        "status": "PASS",
+        "output": "ANDROID_BINDING_PASS: 18 runtime files, exact parent/authority inversion, 36 negative cases; no inherited Production acceptance.\n"
+      },
+      {
+        "name": "tools/season-android-reliability-regression.mjs",
+        "status": "PASS",
+        "output": "rc4235: post-prepare replacement render = true\ncandidate: post-prepare replacement render = false\nANDROID_RELIABILITY_PASS scheduler/fallback, truthful progress, domain HOLD, cancellation and reproduced stale-source wakeup\n"
+      },
+      {
+        "name": "tools/season-boone-production-parity-regression.mjs",
+        "status": "PASS",
+        "output": "BOONE_PRODUCTION_PARITY_PASS 20 equal decisions; strict evidence negatives; 17 runtime files; cache adapter parity; deliberate RC4220 model\n"
+      },
+      {
+        "name": "tools/season-boone-week-discovery-regression.mjs",
+        "status": "PASS",
+        "output": "BOONE_WEEK_DISCOVERY_REGRESSION_PASS: bounded author/news/validated-seed chain weeks 2/3/4; strict negatives, classifications, native values and request bounds; synthetic only\n"
+      },
+      {
+        "name": "tools/season-bootstrap-diagnostic-binding-regression.mjs",
+        "status": "PASS",
+        "output": "BOOTSTRAP_DIAGNOSTIC_BINDING_PASS: 18 runtime files, exact parent/authority inversion, 35 negative cases; no inherited Production acceptance.\n"
+      },
+      {
+        "name": "tools/season-decision-lifecycle-regression.mjs",
+        "status": "PASS",
+        "output": "DIAGNOSIS_REPRODUCED: released cold/warm expiry clears board without replacement pass or expiry timer.\nBOOTSTRAP_DIAGNOSTIC_PASS: eight cold/warm early, late, quota and success cases; sanitized failure, no premature completion.\nDECISION_LIFECYCLE_PASS: actual runtime; 12 cold/warm cases, six bounded-expiry/recovery cases, burst coalescing/max concurrency 1; context/revision and cache rejection. Domain scoring stubbed; no Android acceptance claim.\n"
+      },
+      {
+        "name": "tools/season-decision-quality-regression.mjs",
+        "status": "PASS",
+        "output": "RC4217_QB_FAAB_FAIL_CLOSED_PASS missing structural/rank, incomplete market/budget, verified QB penalties\nRC4216_DECISION_QUALITY_PASS waiver relevance/composite, DST acquisition/identity/chronology/ownership/ranking/dedup/compact horizons/skill isolation\n"
+      },
+      {
+        "name": "tools/season-dst-k-stream-regression.mjs",
+        "status": "PASS",
+        "output": "season D/ST + K stream regression PASS\n"
+      },
+      {
+        "name": "tools/season-dst-production-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_DST_PRODUCTION_PASS: shipped Week 4/5/6 planner, binding/freshness, ownership, protected capacity, thresholds, optional context isolation\n"
+      },
+      {
+        "name": "tools/season-fp-proxy-resilience-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_FP_PROXY_RESILIENCE_PASS: ranks fail fast, projections retry once, 429/backoff and unrelated APIs preserved\n"
+      },
+      {
+        "name": "tools/season-game-context-worker-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_GAME_CONTEXT_WORKER_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/season-game-refresh-binding-regression.mjs",
+        "status": "PASS",
+        "output": "GAME_REFRESH_BINDING_PASS: 18 runtime files, exact parent/authority inversion, 35 negative cases; no inherited Production acceptance.\n"
+      },
+      {
+        "name": "tools/season-game-refresh-revision-regression.mjs",
+        "status": "PASS",
+        "output": "GAME_REFRESH_REPRODUCED rc4234: identical background response requests another full pass.\nGAME_REFRESH_REVISION_PASS: identical/slow/repeated/navigation; changed state/odds/weather/source/failures; context, concurrent live update, expiry retry; no phantom authorization or TTL extension.\n"
+      },
+      {
+        "name": "tools/season-lineup-evidence-status-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_LINEUP_EVIDENCE_STATUS_PASS\n"
+      },
+      {
+        "name": "tools/season-lineup-start-sit-v2-regression.mjs",
+        "status": "PASS",
+        "output": "season lineup start-sit v2 regression PASS\n"
+      },
+      {
+        "name": "tools/season-live-refresh-regression.mjs",
+        "status": "PASS",
+        "output": "RC4215_LIVE_REFRESH_PASS: strict TTL, coherent single-flight, failure/expiry, resume/manual/timer, six-hour directory bound, persisted identity/fallback, nonblocking archive\n"
+      },
+      {
+        "name": "tools/season-matchup-evidence-layer-regression.mjs",
+        "status": "PASS",
+        "output": "season matchup / Vegas / weather evidence layer regression PASS\n"
+      },
+      {
+        "name": "tools/season-package-manifest-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_PACKAGE_MANIFEST_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/season-player-directory-regression.mjs",
+        "status": "PASS",
+        "output": "RC4218_DIRECTORY_STARTUP_PASS cache/TTL/cooperative shell/compact transport/fail-closed/server fields\n(node:17020) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/timmu/Documents/PITTI-Codex/_worker.js is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to \\\\?\\C:\\Users\\timmu\\Documents\\PITTI-Codex\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+      },
+      {
+        "name": "tools/season-rank-date-precision-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_RANK_DATE_PRECISION_PASS: W3 previous-date ranks, stale rejection, 488 projections, identity isolation and bounded shape diagnostics\nPHYSICAL_SHAPE_TIME_STABLE_PASS default, Oct-05, Nov-10 UTC anchors; 1585 records each\n"
+      },
+      {
+        "name": "tools/season-ranking-freshness-regression.mjs",
+        "status": "PASS",
+        "output": "season ranking freshness regression PASS\n"
+      },
+      {
+        "name": "tools/season-rb-storage-evidence-regression.mjs",
+        "status": "PASS",
+        "output": "RC4214_RB_STORAGE_PASS: isolated row containment, identity, strict contamination, minimal cache recovery, fallback, atomicity, four-position read-back, secret-safe sizes\n"
+      },
+      {
+        "name": "tools/season-rc4219-adversarial-regression.mjs",
+        "status": "PASS",
+        "output": "RC4219_PASS_REVISION_CANCEL_PASS: six invalidations after completed FA prevent stale Waiver publication\nRC4219_BOOTSTRAP_CANCEL_PASS: no dependent publication, busy/watchdog cleanup, exactly one deferred followup\nRC4219_REAL_SCORER_PARITY_PASS: actual rc4.218 timer blocked; actual repaired scorer yields; identical scores/order/ties/protected drops/actions and missing-evidence outcomes; production JSON.parse reuse\nRC4219_REAL_TRADE_PARITY_PASS: current synchronous vs cooperative actual bilateral decisions and package sorting\n"
+      },
+      {
+        "name": "tools/season-rc4220-adversarial-regression.mjs",
+        "status": "PASS",
+        "output": "RC4220_ADVERSARIAL_PASS: noise/neutral/true/stale divergence; exact owner+player mapping, duplicate/missing/changed identities; current-round scope; both-direction market monotonicity; adjacent 50% admission; extreme suppression.\n"
+      },
+      {
+        "name": "tools/season-rc4220-trade-model-regression.mjs",
+        "status": "PASS",
+        "output": "RC4220_TRADE_MODEL_PASS: actual rc4219 asymmetric rejection; RC4220 LOW exploratory admission; live need; history cannot rescue unfairness; BUY_LOW/SELL_HIGH; bilateral preservation; bench utility; evidence negatives; bounded four package shapes; sync/cooperative parity; cancellation.\n"
+      },
+      {
+        "name": "tools/season-rc4221-search-space-regression.mjs",
+        "status": "PASS",
+        "output": "RC4221_SEARCH_SPACE_PASS: former WR exclusion reproduced; market leaders and evidence-backed positional coverage; six targets;126/target;6804 league bound; stale/IR/zero unavailable fail closed\n"
+      },
+      {
+        "name": "tools/season-rc4222-data-completeness-regression.mjs",
+        "status": "PASS",
+        "output": "RC4222_DATA_COMPLETENESS_PASS: six-position fallback, per-player rejection, injury separation, scoreboard/summary/Open-Meteo/DOME and location proof, odds sign/event/time, partial isolation, safe export, stale funnel and coalesced/cancelled UI acquisition\n(node:10688) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/timmu/Documents/PITTI-Codex/_worker.js is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to \\\\?\\C:\\Users\\timmu\\Documents\\PITTI-Codex\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+      },
+      {
+        "name": "tools/season-rc4223-eligibility-regression.mjs",
+        "status": "PASS",
+        "output": "RC4223_ELIGIBILITY_REGRESSION_PASS: real full-week context, exact kickoff, fixed locked starter, locked bench, OUT with/without numeric points, Questionable, IR, missing projection, stale/no context, Broad fallback and locked display\n"
+      },
+      {
+        "name": "tools/season-rc4223-persistence-lock-regression.mjs",
+        "status": "PASS",
+        "output": "RC4223_PERSISTENCE_LOCK_REGRESSION_PASS {\"normalCharacters\":1601843,\"compactCharacters\":109389,\"persistMs\":15.31150000000001,\"reloadMs\":0.8007999999999953}\n"
+      },
+      {
+        "name": "tools/season-rc4223-tottenham-regression.mjs",
+        "status": "PASS",
+        "output": "RC4223_TOTTENHAM_REGRESSION_PASS: measured public response, exact 30-minute boundary, unchanged event/venue binding, safe reason codes and fail-closed HTTP/coordinate/time/unit/numeric negatives\n(node:48008) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/timmu/Documents/PITTI-Codex/_worker.js is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to \\\\?\\C:\\Users\\timmu\\Documents\\PITTI-Codex\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+      },
+      {
+        "name": "tools/season-rc4224-roster-presentation-regression.mjs",
+        "status": "PASS",
+        "output": "RC4224_ROSTER_PRESENTATION_PASS actual identity/freshness/null/zero/bench; compact labels; DOME; signals; OUT/Q/IR; LOCKED/LIVE/FINAL; projection delta tolerance; verified defender boundary; no fabricated matchup/provider jargon\n"
+      },
+      {
+        "name": "tools/season-rc4225-roster-refinement-regression.mjs",
+        "status": "PASS",
+        "output": "RC4225_REFINEMENT_PASS sets/slot-only/personnel/negative/locks; full-width identity; OUT/IR/PUP/Q/DOME; weather; rank; critical health; qualified current-week team WR fallback/fail-closed/no defender invention; shared cache/backoff/stale context/GET-only bounded endpoint\n"
+      },
+      {
+        "name": "tools/season-rc4226-adaptive-decision-regression.mjs",
+        "status": "PASS",
+        "output": "RC4226_ADAPTIVE_DECISION_PASS phase/channel/ledger/immutable-lock/shrinkage/bounded-weight/coverage/challenger/usage/no-leakage/no-TD-spike/news/correlation/uncertainty/lineup-lock/raw-projection/compact-UI/Draft-only-arrow\n"
+      },
+      {
+        "name": "tools/season-rc4226-runtime-regression.mjs",
+        "status": "PASS",
+        "output": "RC4226_RUNTIME_PASS one shared source flight, eighteen exact paced expert/position requests, zero invented history, cooperative yielding, compact learning roundtrip, stale-context rejection, whole-batch 429 backoff, storage failure isolation\n"
+      },
+      {
+        "name": "tools/season-rc4226-sources-regression.mjs",
+        "status": "PASS",
+        "output": "RC4226_SOURCES_PASS bounded/current CSV, unique GSIS/Sleeper binding, completed-only HALF actuals, published in-season prior vs unverified current accuracy timestamp, exact singleton individual-rank proof, real-shaped Pickens/Downs HOLD, GET-only\n(node:50032) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/timmu/Documents/PITTI-Codex/_worker.js is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to \\\\?\\C:\\Users\\timmu\\Documents\\PITTI-Codex\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+      },
+      {
+        "name": "tools/season-rc4227-acquisition-audit-regression.mjs",
+        "status": "PASS",
+        "output": "RC4227_ACQUISITION_AUDIT_PASS strict rejection reasons, exact directory ambiguity, ten bounded serial probes, shared flight, six-position mapping, secret-safe output, hard-stop/backoff, missing credential, missing expert serialization\n"
+      },
+      {
+        "name": "tools/season-rc4227-normal-acquisition-regression.mjs",
+        "status": "PASS",
+        "output": "RC4227_NORMAL_ACQUISITION_PASS shared exact directory in both cold orders, ambiguity fail-closed, structural secret-safe diagnostics, six unchanged normal projection requests, no nested-array acceptance\n"
+      },
+      {
+        "name": "tools/season-rc4227-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": "RC4227_RELEASE_BINDING_PASS version/cache/manifest; 18-file exact runtime parity; byte-identical product logic; historical Production unchanged; unpublished publication-ready; one generation increment; overclaim negatives\n"
+      },
+      {
+        "name": "tools/season-rc4228-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": "RC4228_RELEASE_BINDING_PASS 18 exact version-normalized functional blobs; rc228 cache/manifest; Production rc227; unpublished diagnostic only; six overclaim negatives\n"
+      },
+      {
+        "name": "tools/season-rc4228-route-diagnostic-regression.mjs",
+        "status": "PASS",
+        "output": "RC4228_ROUTE_DIAGNOSTIC_PASS explicit-only one documented route; unchanged normal traffic; strict identity/context/chronology/depth/mapping; backoff; secret allowlist; immutable historical runtime\n"
+      },
+      {
+        "name": "tools/season-rc4229-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": "RC4229_RELEASE_BINDING_PASS 18 exact functional blobs; v305; Production rc228 PR231 merged; unpublished rc229; exact inverse core authority; AUTO unchanged; six overclaim negatives\nRC4229_NO_GIT_REEXTRACT_AUTHORITY_PASS strict seal; candidate preflight; immutable fixture provenance\n"
+      },
+      {
+        "name": "tools/season-rc4229-shape-diagnostic-regression.mjs",
+        "status": "PASS",
+        "output": "RC4229_SHAPE_DIAGNOSTIC_PASS nested documented dimensions; string context; four outcomes; no adapter/consumption; secret safety; two-request/concurrency/backoff; unchanged normal traffic and singleton; exact baseline reconstruction\n"
+      },
+      {
+        "name": "tools/season-rc4230-acquisition-contract-regression.mjs",
+        "status": "PASS",
+        "output": "RC4230_CONSENSUS_FILTER_PASS 40 cases; real 67-row fallback; exact/absent/contradiction; two-request budget; secret safety; diagnostic only\nRC4230_REAL_PARENT_REPLAY_PASS 26 cases; 2026-10-08; 67 mapped QB rows; all broad filter variants NEGATIVE; exact parent request/proxy parity\nRC4230_COPY_SEQUENCE_PASS initial/success/pending/failure/latest/repeated/clipboard-race; no acquisition on copy\nRC4230_ACQUISITION_CONTRACT_PASS 143 table cases; directory raw-conflict; transport/cardinality/backoff; nested fail-closed; chronology; secrets; exact18-runtime-inverse; copy no request\n"
+      },
+      {
+        "name": "tools/season-rc4230-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": "RC4230_ONE_TIME_CARRY_FORWARD_PASS pinned parent/evidence/parser; negative route-unusable only; exact-head cloud still required\nRC4230_PRODUCTION_IDENTITY_PASS independent semantic tuple; 28 cross-release negatives\nRC4230_POSTMERGE_PASS 44 negatives; exact18 canonical blobs; v307; v306 reconstructed; physical unproven\nRC4230_AUTHORITY_RECONCILIATION_PASS 52 negatives; 18 exact published runtime blobs; v306 retained; merge unauthorized\nRC4230_RELEASE_BINDING_PASS 18 exact functional blobs; v306; Production rc229 PR232; published unmerged rc230; exact-head receipt and one-time evidence satisfied; successor cloud required; 11 overclaim negatives; no-Git guardrail/seal PASS\n"
+      },
+      {
+        "name": "tools/season-rc4231-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": "RC4231_RELEASE_BINDING_PASS: 18 runtime blobs, four deliberate differences (three version-only), exact historical inverse, 44 authority negatives; local/unpublished/no carry-forward.\n"
+      },
+      {
+        "name": "tools/season-rc4232-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": "RC4232_RELEASE_BINDING_PASS: 18 runtime blobs, four deliberate differences (three version-only), exact historical inverse, 44 authority negatives; local/unpublished/no carry-forward.\n"
+      },
+      {
+        "name": "tools/season-render-diagnostic-regression.mjs",
+        "status": "PASS",
+        "output": "RENDER_DIAGNOSTIC_PASS completion/error/preflight/domain failure; context/revision/expiry/retry limit; 64-entry bound, secret safety, detached export, no requests/writes; navigation correlation.\n"
+      },
+      {
+        "name": "tools/season-residual-interaction-regression.mjs",
+        "status": "PASS",
+        "output": "RC4219_RESPONSIVENESS_PASS: 12000 candidates, 2400 FA scores, 6804 bounded full-renderer trade packages; sentinel inside ranking/scoring; identical complete ranking; per-step cache invalidation; supersession/expiry fail closed; five completion lanes coalesce 2 runs/max concurrency 1.\n"
+      },
+      {
+        "name": "tools/season-retrieval-waiver-regression.mjs",
+        "status": "PASS",
+        "output": "RC4215_RETRIEVAL_WAIVER_PASS real chronology + nine-opponent market + distinct safe provenance\n"
+      },
+      {
+        "name": "tools/season-selected-weekly-acquisition-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_SELECTED_WEEKLY_ACQUISITION_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/season-selected-weekly-panel-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_SELECTED_WEEKLY_PANEL_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/season-service-worker-cache-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_SERVICE_WORKER_CACHE_PASS: bounded runtime, API bypass, scoped migration, backups, offline, quota and atomic installation\n"
+      },
+      {
+        "name": "tools/season-startsit-weekly-context-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_STARTSIT_WEEKLY_CONTEXT_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/season-startup-execution-watchdog-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_STARTUP_EXECUTION_WATCHDOG_PASS v11.8.0-rc4.236\n"
+      },
+      {
+        "name": "tools/season-timer-fairness-regression.mjs",
+        "status": "PASS",
+        "output": "blocked parent: backward-clock timer checkpoints=1\ncandidate: backward-clock timer checkpoints=6\nTIMER_FAIRNESS_PASS 12 jump/native/context/revision scenarios; missing/invalid clock fallback; deadline abort; long-unit next-yield checkpoint\n"
+      },
+      {
+        "name": "tools/season-trade-boone-source-contract-regression.mjs",
+        "status": "PASS",
+        "output": "TRADE_BOONE_SOURCE_CONTRACT_PASS: source boundary, native scale, context, malformed/duplicate/coverage/expiry negatives, core guards, bilateral utility and gap; PEAKED_SOURCE_CONTRACT_NOT_VERIFIED\n"
+      },
+      {
+        "name": "tools/season-trade-team-needs-v2-regression.mjs",
+        "status": "PASS",
+        "output": "season trade team-needs v2 regression PASS\n"
+      },
+      {
+        "name": "tools/season-waiver-team-needs-v3-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WAIVER_TEAM_NEEDS_V3_PASS\n"
+      },
+      {
+        "name": "tools/season-watcher-feed-v2-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WATCHER_FEED_V2_PASS\n"
+      },
+      {
+        "name": "tools/season-watcher-news-binding-regression.mjs",
+        "status": "PASS",
+        "output": "WATCHER_NEWS_BINDING_PASS: 18 runtime files, exact parent/authority inversion, 37 negative cases; no inherited Production acceptance.\n"
+      },
+      {
+        "name": "tools/season-watcher-news-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WATCHER_NEWS_PASS\n"
+      },
+      {
+        "name": "tools/season-week-context-timeout-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WEEK_CONTEXT_TIMEOUT_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/season-week-rollover-e2e.mjs",
+        "status": "PASS",
+        "output": "SEASON_WEEK_ROLLOVER_E2E_PASS: Sleeper 3 -> 4, persistence, Start/Sit, ADD/DROP, stale rejection, optional-lane isolation\n"
+      },
+      {
+        "name": "tools/season-weekly-lane-isolation-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WEEKLY_LANE_ISOLATION_PASS\n"
+      },
+      {
+        "name": "tools/season-weekly-metadata-quota-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WEEKLY_METADATA_QUOTA_REGRESSION_PASS\nWeekly Evidence auxiliary metadata could not be persisted; committed snapshot remains authoritative pitti.weekly-evidence.v2.lastAttempt Error [QuotaExceededError]: quota full\n    at Object.set (file:///C:/Users/timmu/Documents/PITTI-Codex/tools/season-weekly-metadata-quota-regression.mjs:21:117)\n    at persistSeasonWeeklyMetadata (evalmachine.<anonymous>:63:13)\n    at Object.refreshSeasonRankings (evalmachine.<anonymous>:115:9)\n    at async file:///C:/Users/timmu/Documents/PITTI-Codex/tools/season-weekly-metadata-quota-regression.mjs:57:14\nWeekly Evidence Retry-After metadata could not be persisted; verified projection publication continues Error [QuotaExceededError]: quota full\n    at Object.set (file:///C:/Users/timmu/Documents/PITTI-Codex/tools/season-weekly-metadata-quota-regression.mjs:21:117)\n    at persistSeasonProjectionRetryAfter (evalmachine.<anonymous>:59:13)\n    at Object.refreshSeasonRankings (evalmachine.<anonymous>:127:5)\n    at async file:///C:/Users/timmu/Documents/PITTI-Codex/tools/season-weekly-metadata-quota-regression.mjs:57:14\nWeekly Evidence auxiliary metadata could not be persisted; committed snapshot remains authoritative pitti.weekly-evidence.v2.lastSuccess Error [QuotaExceededError]: quota full\n    at Object.set (file:///C:/Users/timmu/Documents/PITTI-Codex/tools/season-weekly-metadata-quota-regression.mjs:21:117)\n    at persistSeasonWeeklyMetadata (evalmachine.<anonymous>:63:13)\n    at Object.refreshSeasonRankings (evalmachine.<anonymous>:151:5)\n    at async file:///C:/Users/timmu/Documents/PITTI-Codex/tools/season-weekly-metadata-quota-regression.mjs:57:14\nWeekly Evidence auxiliary metadata could not be persisted; committed snapshot remains authoritative pitti.weekly-evidence.v2.lastSuccess Error [QuotaExceededError]: quota full\n    at Object.set (file:///C:/Users/timmu/Documents/PITTI-Codex/tools/season-weekly-metadata-quota-regression.mjs:21:117)\n    at persistSeasonWeeklyMetadata (evalmachine.<anonymous>:63:13)\n    at Object.refreshSeasonRankings (evalmachine.<anonymous>:160:7)\n    at async file:///C:/Users/timmu/Documents/PITTI-Codex/tools/season-weekly-metadata-quota-regression.mjs:57:14\n"
+      },
+      {
+        "name": "tools/season-weekly-persisted-snapshot-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WEEKLY_PERSISTED_SNAPSHOT_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/season-weekly-projection-diagnostic-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WEEKLY_PROJECTION_DIAGNOSTIC_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/season-weekly-rank-retry-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WEEKLY_RANK_RETRY_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/season-weekly-retry-partial-ui-regression.mjs",
+        "status": "PASS",
+        "output": "SEASON_WEEKLY_RETRY_PARTIAL_UI_REGRESSION_PASS\n"
+      },
+      {
+        "name": "tools/week1-dst-current-baseline-regression.mjs",
+        "status": "PASS",
+        "output": "WEEK1_DST_TEMPORAL_BASELINE_REGRESSION_PASS\n"
+      },
+      {
+        "name": "season-parallel-contract-regression.mjs",
+        "status": "PASS",
+        "output": "season-parallel-contract-regression: PASS\n"
+      },
+      {
+        "name": "tools/emergency-queue-contract.mjs",
+        "status": "PASS",
+        "output": "EMERGENCY_QUEUE_CONTRACT_PASS\n"
+      },
+      {
+        "name": "Draft_Companion_IR_Stash_And_Fetch_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": "PASS version\nPASS bounded fetch\nPASS no second full player fetch\nPASS one IR slot modeled\nPASS PUP free-slot late tiebreak\nPASS PUP injury penalty waived only late/free slot\nPASS IR still materially penalized\n"
+      },
+      {
+        "name": "tools/weekly-evidence-v2-regression.mjs",
+        "status": "PASS",
+        "output": "WEEKLY_EVIDENCE_V2_REGRESSION_PASS\n"
+      },
+      {
+        "name": "backup self-test",
+        "status": "PASS",
+        "output": "PITTI_V45_BACKUP_AUDIT_SELF_TEST_PASS\n"
+      },
+      {
+        "name": "cloud foundation regression",
+        "status": "PASS",
+        "output": "PASS authorized canonical manual bootstrap\nPASS repository API root has no trailing slash\nPASS wrong expected SHA\nPASS empty scope\nPASS missing authorization\nPASS wrong actor\nPASS deployment attempt\nPASS source CI is not device acceptance\nPASS automatic trigger\nPASS unbounded attempts\nPASS dirty checkout\nPASS scoped workbranch diff\nPASS out-of-scope diff\nPASS main write target\nPASS path traversal\nPASS casefold collision\nPASS existing-file collision rejected in either Git ordering\nPASS hidden and Windows-reserved paths rejected\nPASS controller self modification\nPASS candidate cannot forge derived handoff seal\nPASS valid exact-head CI\nPASS stale CI\nPASS newer failed run invalidates green\nPASS old review\nPASS duplicated topics cannot fake complete review\nPASS new main invalidates review\nPASS new commit invalidates all PASS\nPASS no general merge approval\nPASS explicit fresh approval is head, PR and main bound\nPASS stale approval rejected\nPASS private key material blocked\nPASS protected main, cloud App cannot update\nPASS real GitHub default-branch and parameterless strict update representation\nPASS least-privilege redaction fails closed even when historical IDs are unchanged\nPASS client-supplied version metadata cannot substitute for visible bypass actors\nPASS owner-attested timestamps cannot substitute for visible bypass actors\nPASS delete and recreate cannot substitute a fresh metadata identity\nPASS rollback-shaped live metadata cannot substitute for visible bypass actors\nPASS extra redacted main ruleset fails closed\nPASS stale owner attestation fields cannot substitute for visible bypass actors\nPASS default token fails closed when canonical default is not main\nPASS update rule explicitly allowing fetch-and-merge is rejected\nPASS unprotected main blocks publisher\nPASS human approval deadlock is rejected\nPASS code owner review deadlock is rejected\nPASS last push approval deadlock is rejected\nPASS omitted bypass actors are unknown, not empty\nPASS App bypass blocks publisher\nPASS skipped required job cannot pass CI\nPASS legacy inactive rc461-live-surface-v3.yml\nPASS legacy inactive rc462-decision-ui.yml\nPASS legacy inactive rc463-mock-live-parity.yml\nPASS legacy main writer negative\nPASS cloud browser default is portable\nPASS real controller captures scoped patch\nPASS real schema payload is rebound and applies a trusted derived seal\nPASS real fresh checkout applies same tree\nPASS real validated handoff preserves isolated receipt and rejects stale binding\nPASS real dirty publisher checkout rejected\nPASS real request artifact tampering rejected\nPASS real patch corruption rejected\nPASS real apply rejects forged gitlink mode\nPASS real out-of-scope capture rejected\nCLOUD_FOUNDATION_REGRESSION_PASS 63 cases\n"
+      },
+      {
+        "name": "cloud security regression",
+        "status": "PASS",
+        "output": "PASS installation contract accepts reviewed bootstrap and LF/CRLF\nPASS installation contract rejects removed bootstrap\nPASS installation contract rejects substituted bootstrap\nPASS installation contract rejects ignored failure\nPASS installation contract rejects early exit\nPASS installation contract rejects missing Chromium\nPASS installation contract rejects missing dependencies\nPASS installation contract rejects missing security probe\nPASS installation contract rejects conditional install\nPASS installation contract rejects continue on error\nPASS installation contract rejects unsafe shell\nPASS installation contract rejects removed time bound\nPASS installation contract rejects inherited bypass and wrong order\nPASS installation contract rejects bootstrap weakening even with expected command text retained\nPASS APT fallback preserves suites, components, signatures and unrelated sources\nPASS APT bounds reject partial updates without weakening authentication\nPASS APT success still installs mandatory bubblewrap without fallback\nPASS APT timeout gets exactly one full HTTPS update and install retry\nPASS APT package acquisition failure also requires successful fresh update and install\nPASS APT fallback failure or unsupported source blocks validation\nPASS cloud installation keeps mandatory isolation, pinned install and Chromium in fail-fast order\nPASS each Codex action is the final explicit job step\nPASS model transfers only schema-bound payload\nPASS validator has empty network and read-only trust mounts\nPASS publisher uses atomic new-ref API and no git push\nPASS apply and publish repeat index-mode guard\nPASS review refuses pre-existing model output\nPASS trusted job reconstructs binding before accepting review payload\nPASS least-privilege protection never requests administration-only ruleset history\nPASS redacted bypass actors cannot be replaced by pinned or attested ruleset metadata\nPASS all executable third-party actions are immutable pins\nINFO namespace probe skipped: isolated validation or required Linux host controls unavailable\nCLOUD_SECURITY_REGRESSION_PASS 31 cases\nAPT primary attempt failed (exit 124); attempting one official HTTPS mirror fallback\nAPT primary attempt failed (exit 100); attempting one official HTTPS mirror fallback\nAPT primary attempt failed (exit 100); attempting one official HTTPS mirror fallback\nAPT primary attempt failed (exit 100); attempting one official HTTPS mirror fallback\nAPT primary attempt failed (exit 124); attempting one official HTTPS mirror fallback\nAPT primary attempt failed (exit 100); attempting one official HTTPS mirror fallback\n"
+      },
+      {
+        "name": "cloud workflow contract",
+        "status": "PASS",
+        "output": "CLOUD_WORKFLOW_SYNTAX_PASS 12 YAML documents\n"
+      },
+      {
+        "name": "--check app.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check decision-policy.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check Draft_Companion_Alternative_Scarcity_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check Draft_Companion_Dress_Rehearsal_Regression_2026-08-14.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check Draft_Companion_IR_Stash_And_Fetch_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check Draft_Companion_Player_Quality_Expert_Health_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check Draft_Companion_Position_Path_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check Draft_Companion_Return_Geometry_Market_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check Draft_Companion_Scarcity_Double_Count_Regression_2026-08-13.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check dst-k-season-stream.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check expert-board-export.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check expert-v2-board.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check expert-v3-board.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check game-context-v1.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check lineup-start-sit-v2.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check live-surface-v3.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check live-surface.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check RC4_41_RESEARCH_CACHE_QUOTA_REGRESSION.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check RC4_42_RANKING_STORAGE_QUOTA_REGRESSION.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check RC4_61_LIVE_SURFACE_REGRESSION.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check season-evidence-layer.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check sw.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check trade-team-needs-v2.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check weekly-evidence-v2.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check _worker.js",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/analyze-current-decision-evidence.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/analyze-decision-evidence.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/apply-rc461-live-surface-v3.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/apply-rc462-decision-ui.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/audit-v45-backup.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/boone-trade-value-live-audit.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/boone-trade-value-runtime-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/cloud-apt-bootstrap.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/cloud-contract.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/cloud-foundation-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/cloud-install-contract.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/cloud-isolated-validation.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/cloud-run.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/cloud-security-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/cloud-validate.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/cloud-workflow-check.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/emergency-queue-contract.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/handoff-seal-reseal.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/live-league-state-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/live-presentation-behavior.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/live-trade-manager-faab-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/live-trade-roster-identity-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/package-reextract.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/permission-contract-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/pitti_guardrail_check.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/postmerge-authority-contract.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/postmerge-authority-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/pre-draft-freshness-gate.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4100-turn-portfolio.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4104-roster-portfolio.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4106-embedded-individuals.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4111-storage-quota.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4112-mariano-source.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4113-configured-expert-identity.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4114-positional-expert-aggregation.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4115-v5-hybrid.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4117-release-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4122-v45-runtime-contract.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4127-expert-membership-contract.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4130-active-fixture-quota.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4143-tier-position-contract.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4144-tier-render-independence.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4145-tier-known-id-e2e.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4146-tier-payload-e2e.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4147-expert-directory-montgomery.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4148-tier-from-v4-panel.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4149-partial-v4-tier.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4150-global-v4-tier.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4151-live-controls-speed.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4152-live-manager-grid.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4153-expert-display-order.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4158-expert-delta-refresh.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4182-hydration-rootcause.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4224-authority.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4225-authority.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4226-authority.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4227-authority.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4228-authority.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4228-diagnostic-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4229-authority.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4229-diagnostic-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4229-release-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4230-authority.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4230-diagnostic-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4230-postmerge-authority.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4230-release-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4231-release-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4232-release-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4233-news-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4234-bootstrap-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4235-game-refresh-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc4236-android-reliability-baseline.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc478-oos-policy.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc482-draft-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc483-draft-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc484-draft-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc485-draft-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc486-draft-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc487-draft-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc488-draft-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc489-draft-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc490-draft-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc491-return-calibration.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc496-draft-critical.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc497-microfix.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc498-evidence-polarity.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc499-normal-cut.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/rc499-wr-saturation.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/release-completeness-guard.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/release-contract-v2.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/runtime-files.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/runtime-startup-contract.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-adversarial-review-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-android-binding-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-android-reliability-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-android-yield-profile.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-automatic-refresh-contract.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-boone-production-parity-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-boone-week-discovery-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-bootstrap-diagnostic-binding-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-bootstrap-render-order-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-bootstrap-runtime-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-browser-review.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-decision-engine-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-decision-lifecycle-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-decision-quality-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-dst-k-stream-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-dst-production-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-expert-phase-policy-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-fa-ownership-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-fp-proxy-resilience-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-game-context-worker-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-game-refresh-binding-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-game-refresh-revision-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-interaction-e2e-gate.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-lineup-evidence-status-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-lineup-start-sit-v2-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-lineup-waiver-routing-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-live-refresh-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-matchup-evidence-layer-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-mobile-bootstrap-transport-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-package-manifest-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-player-directory-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rank-date-precision-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-ranking-freshness-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rb-storage-evidence-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4219-adversarial-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4220-adversarial-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4220-trade-model-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4221-search-space-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4222-data-completeness-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4223-eligibility-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4223-persistence-lock-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4223-tottenham-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4224-roster-presentation-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4225-roster-refinement-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4226-adaptive-decision-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4226-runtime-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4226-sources-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4227-acquisition-audit-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4227-normal-acquisition-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4227-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4228-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4228-route-diagnostic-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4229-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4229-shape-diagnostic-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4230-acquisition-contract-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4230-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4231-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-rc4232-release-binding-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-realshape-startup-e2e.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-render-diagnostic-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-residual-interaction-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-retrieval-waiver-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-selected-weekly-acquisition-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-selected-weekly-panel-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-service-worker-cache-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-startsit-weekly-context-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-startup-execution-watchdog-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-startup-resilience-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-timer-fairness-browser.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-timer-fairness-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-trade-boone-source-contract-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-trade-team-needs-v2-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-waiver-surface-ir-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-waiver-team-needs-v3-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-waiver-trade-v1-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-watcher-feed-v2-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-watcher-news-binding-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-watcher-news-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-week-context-timeout-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-week-rollover-e2e.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-weekly-lane-isolation-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-weekly-metadata-quota-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-weekly-persisted-snapshot-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-weekly-projection-diagnostic-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-weekly-rank-retry-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-weekly-retry-partial-ui-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/season-workspace-navigation-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/stage-pages-runtime.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/strict-suite.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/takeover-authority-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/takeover-authority.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/v3-v4-same-state-diagnostic.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/v4-embedded-coverage.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/week1-dst-current-baseline-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/week1-waiver-market-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      },
+      {
+        "name": "--check tools/weekly-evidence-v2-regression.mjs",
+        "status": "PASS",
+        "output": ""
+      }
+    ]
+  },
+  "runtimeBlobs": {
+    "index.html": "ebe7cf7dcac3c0e2ede149c031788a393add2bc2",
+    "app.js": "212f6c4a7fcc32c639258de9619662d692a3d726",
+    "season-decision-engine-v1.mjs": "74e905636ad702561ed78f15e1a94ab27f4461ad",
+    "decision-policy.js": "d2e2f58b020e3c5c3f4c42c717677a4e81f0833a",
+    "weekly-evidence-v2.js": "13e3d1b94e978c2f63baa4cf1d2f1ca8c251f414",
+    "lineup-start-sit-v2.js": "bb9f7b08a6eb895f42f34abf8c2eb074a581a0e6",
+    "game-context-v1.js": "e3101c8cb6213b48d1a4032c31bf0ffa2ae3689e",
+    "boone-trade-values-v1.mjs": "0f517562a594f8362fa64e024a53e378d377cbac",
+    "styles.css": "19b36d1fad8d67d28e8f01a8440015b73202d667",
+    "manifest.webmanifest": "743de76bb934b14cfff97f4a02867d45cdb73956",
+    "sw.js": "1a56493c019e6ad231dc4e296f973f90417dad4e",
+    "_worker.js": "93205052cce488f99083e0bf7f27ad6bc75f4be3",
+    "icon.svg": "14c9ef925901ed72ed38f30a512157e2d8c67f51",
+    "live-surface-v3.js": "23e0e2d34da2f392d1448cf0ef2de3282d6dc6f8",
+    "live-surface-v3.css": "800dfa60dc708196306642a145633086934a323a",
+    "expert-board-export.js": "86f9ab6deac3729328ae3506d6d04f940b733e90",
+    "expert-v2-board.js": "6920163c56e93306f9ab49ae7619ade724703830",
+    "expert-v3-board.js": "b8e869f5384e5dc2a0f353e632ecfabf7958debd"
+  },
+  "package": {
+    "version": "v11.8.0-rc4.236",
+    "files": 18,
+    "sha256": "fc7d942b2a032830aa617e51b090795ebfd48e5dab4e95a9a89415a28e863d03",
+    "status": "PACKAGED_ONLY_NOT_DEPLOYED",
+    "byteParity": "18/18",
+    "reextractedChecks": [
+      "release-contract-v2 PASS",
+      "live-presentation-behavior PASS",
+      "runtime-startup-contract PASS"
+    ],
+    "temporaryArtifactRemovedAfterVerification": true
+  },
+  "counterprobe": {
+    "command": "node tools/season-timer-fairness-browser.mjs",
+    "kind": "REAL_CHROMIUM_TASK_QUEUE_SEPARATE_FROM_DETERMINISTIC_VM_NOT_EXTERNAL_REVIEW",
+    "blockedParent": {
+      "jumpMs": -60000,
+      "continuations": 43379,
+      "dueTimerFiredDuring180ms": false
+    },
+    "candidateBack": {
+      "jumpMs": -60000,
+      "dueTimerMs": 16
+    },
+    "candidateForward": {
+      "jumpMs": 60000,
+      "dueTimerMs": 16.1
+    },
+    "fallback": {
+      "nativeScheduler": false,
+      "dueTimerMs": 0.1
+    },
+    "longUnit": {
+      "synchronousMs": 100,
+      "timerFiredDuringUnit": false,
+      "timerFiredAfterYield": true,
+      "totalMs": 101.3
+    }
+  },
+  "deterministic": {
+    "command": "node tools/season-timer-fairness-regression.mjs",
+    "scenarios": 12,
+    "coverage": [
+      "backward and forward wall clock",
+      "native and timer fallback",
+      "due task delivery",
+      "revision cancellation",
+      "context replacement",
+      "generator cleanup",
+      "missing/invalid monotonic clock",
+      "wall-clock evidence expiry unchanged",
+      "checkpoint following long unit"
+    ],
+    "backwardClockReproduction": {
+      "parentTimerCheckpoints": 1,
+      "candidateTimerCheckpoints": 6
+    }
+  },
+  "performance": {
+    "scope": "300 actual lineup solver calls; identical synthetic inputs; mobile viewport CPU4; no Android or full FA/Trade claim",
+    "checksum": 52470.00000000028,
+    "versusRc4235": {
+      "baselineMs": 7238.6,
+      "candidateMs": 1581.8
+    },
+    "versusBlockedRc4236": {
+      "baselineMs": 567.8,
+      "candidateMs": 537.2
+    },
+    "finding": "Gain retained; direct comparison does not show additional scheduling cost; timings vary between runs"
+  },
+  "review": {
+    "runtimeBehaviorChanged": [
+      "seasonUiYield"
+    ],
+    "evidenceAuthorizationNews": "Unchanged",
+    "remainingRisk": "No hard 16ms latency guarantee: synchronous work units, browser suspension, timer throttling and OS scheduling remain nonpreemptible",
+    "android": "NOT_TESTED",
+    "publication": "NOT_AUTHORIZED"
+  },
+  "testedFilesSha256": {
+    "PITTI_HANDOFF_SEAL.json": "74786937f33e59c6c8ee11be6273dac8dc5348ea20cc6f3d2064e9a55b976d1f",
+    "app.js": "91748087c42c526f702da78bda16c8c1cabc36f023601bcb151528f44d97b17c",
+    "docs/PITTI_RC4236_TIMER_FAIRNESS.md": "9a88da2d2b52c92d9fdd03f6f7c73cfe2492138750308a0d6ff5861e80decd61",
+    "tools/fixtures/rc4236/release-binding.json": "f7204df73478844244362a857a359e9ba322b6e3d8c9d4c80298d497a9e9bcbc",
+    "tools/season-android-reliability-regression.mjs": "864145ca99a2cae71c95c10e3c143952c48c3d04222304bd0f40af87059d7f6f",
+    "tools/season-timer-fairness-browser.mjs": "9ee31d6c33684e558ae40fab93f1c73b2d52a4b3809f510accaefa5689138e1e",
+    "tools/season-timer-fairness-regression.mjs": "db2836a28c490bea8bd7b143ec448a6f0a6bb900cbc2aff3df156dbbe46ef9f9"
+  },
+  "nextGate": "Exact-commit publication review and explicit authorization; Android acceptance separate"
+}

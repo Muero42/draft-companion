@@ -6,7 +6,7 @@ const app=fs.readFileSync('app.js','utf8').replace(/\r\n/g,'\n');
 const extract=(text,name)=>{const start=text.indexOf('function '+name+'(');assert(start>=0);const end=text.slice(start+1).search(/\n(?:async )?function /);return(text.slice(start-6,start)==='async '?'async ':'')+text.slice(start,end<0?undefined:start+1+end);};
 // The fallback remains an actual task, never a microtask-only pseudo-yield.
 for(const native of [false,true]){
- let timers=0,yields=0,now=1000;const b={Date:{now:()=>now},setTimeout:fn=>{timers++;fn()},scheduler:native?{yield(){assert.equal(this,b.scheduler);yields++;return Promise.resolve()}}:undefined};
+ let timers=0,yields=0,now=1000;const b={Date:{now:()=>now},performance:{now:()=>now},setTimeout:fn=>{timers++;fn()},scheduler:native?{yield(){assert.equal(this,b.scheduler);yields++;return Promise.resolve()}}:undefined};
  vm.createContext(b);vm.runInContext(extract(app,'seasonUiYield'),b);await b.seasonUiYield();await b.seasonUiYield();assert.equal(timers,native?1:2);assert.equal(yields,native?1:0);
  now+=16;await b.seasonUiYield();assert.equal(timers,native?2:3,'fair timer after elapsed frame budget');
 }
