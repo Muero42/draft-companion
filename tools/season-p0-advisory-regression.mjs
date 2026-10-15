@@ -6,7 +6,12 @@ import assert from 'node:assert/strict';
 const original=fs.readFileSync('tools/season-decision-engine-regression.mjs','utf8');
 const boot=original.slice(original.indexOf('const app='),original.indexOf('let assertions='));
 const {sandbox:b,cache,season,player,record,liveRosters,functionSource}=new Function('fs','vm','assert',boot+'\nreturn {sandbox,cache,season,player,record,liveRosters,functionSource};')(fs,vm,assert);
-for(const n of ['seasonWaiverRelevance','seasonTradeOfferWork','seasonDrainWorkSync','seasonAdvisoryIdentity','seasonAdvisoryEvidenceHtml','seasonWaiverAdvisoryHtml','seasonTradeAdvisoryHtml','renderWaiverWorkspace','renderTradeWorkspace'])vm.runInContext(functionSource(n),b);
+for(const n of ['seasonWaiverRelevance','seasonTradeOfferWork','seasonDrainWorkSync','seasonAdvisoryIdentity','seasonAdvisoryEvidenceHtml','seasonWaiverAdvisoryHtml','seasonTradeAdvisoryWork','renderWaiverWorkspace','renderTradeWorkspace'])vm.runInContext(functionSource(n),b);
+vm.runInContext('let seasonUnitEvidence=null;',b);
+vm.runInContext(functionSource('seasonReadUnit'),b);vm.runInContext('async '+functionSource('seasonRunWork'),b);
+b.seasonRenderRevision=0;b.SEASON_PLAYERS_MAX_AGE_MS=86400000;b.SEASON_RANKING_AUTO_MS=86400000;
+b.seasonUiYield=()=>new Promise(r=>setTimeout(r,0));
+const advisory=targets=>b.seasonRunWork(b.seasonTradeAdvisoryWork(targets));
 b.esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 b.actionableResearchEvents=()=>[];b.lastPostDraftPairs=[];b.renderQbOpportunityBoard=()=>'';b.renderSpecialTeamsBoard=()=>'';
 b.els={waiverStatus:{},waiverList:{},tradeStatus:{},tradeList:{}};b.validateBooneTradeValueSnapshot=()=>({ok:false});
@@ -25,14 +30,14 @@ assert(generated.advisories.length>0);assert(generated.advisories.every(x=>!x.de
 const target={...generated,slot:2,manager:{manager_name:'Opponent (Simulation)'},x:opp[2]};
 // The unchanged admission filter hid these exact computed packages before P0.
 assert(generated.advisories.every(a=>!generated.offers.some(o=>o.gives===a.gives&&o.gets===a.gets)));
-b.renderTradeWorkspace([],{},1,10,true,{targets:[{...target,offers:[]}]});
+await b.renderTradeWorkspace([],{},1,10,true,{targets:[{...target,offers:[]}]});
 assert.match(b.els.tradeList.innerHTML,/WATCH/);assert.match(b.els.tradeList.innerHTML,/ACCEPTANCE_UNSUPPORTED/);assert.match(b.els.tradeList.innerHTML,/nicht ausführbar/);assert.doesNotMatch(b.els.tradeList.innerHTML,/<button|onclick|Annahme.*%/);
 const visible=b.els.tradeList.innerHTML;
-const saved=b.lastDraftContext;b.lastDraftContext={...saved};assert.equal(b.seasonTradeAdvisoryHtml([target]),'');b.lastDraftContext=saved;
-const savedPos=b.lastDraftContext.players.target.position;b.lastDraftContext.players.target.position='QB';assert.equal(b.seasonTradeAdvisoryHtml([{...target,advisories:[{gives:[mine[2]],gets:[opp[2]],mine,opponent:opp,context:saved}]}]),'');b.lastDraftContext.players.target.position=savedPos;
-cache.set('v190_seasonEvidence',records.map(r=>({...r,expiresAt:1})));assert.equal(b.seasonTradeAdvisoryHtml([target]),'');
-cache.set('v190_seasonEvidence',records.concat({...records[0],value:999}));assert.equal(b.seasonTradeAdvisoryHtml([target]),'');
-cache.set('v190_seasonEvidence',records);const priorTime=season.generated_at;season.generated_at=1;assert.equal(b.seasonTradeAdvisoryHtml([target]),'');season.generated_at=priorTime;
+const saved=b.lastDraftContext;b.lastDraftContext={...saved};assert.equal(await advisory([target]),'');b.lastDraftContext=saved;
+const savedPos=b.lastDraftContext.players.target.position;b.lastDraftContext.players.target.position='QB';assert.equal(await advisory([{...target,advisories:[{gives:[mine[2]],gets:[opp[2]],mine,opponent:opp,context:saved}]}]),'');b.lastDraftContext.players.target.position=savedPos;
+cache.set('v190_seasonEvidence',records.map(r=>({...r,expiresAt:1})));assert.equal(await advisory([target]),'');
+cache.set('v190_seasonEvidence',records.concat({...records[0],value:999}));assert.equal(await advisory([target]),'');
+cache.set('v190_seasonEvidence',records);const priorTime=season.generated_at;season.generated_at=1;assert.equal(await advisory([target]),'');season.generated_at=priorTime;
 // FA: actual structural comparison is positive while an additional composite admission is HOLD.
 const fa=player('freeWR','WR');fa.p.name='Available WR (Simulation)';b.lastDraftContext.players.freeWR={position:'WR'};
 const faRecords=[...records,record(fa,'projected_points',20),record(fa,'broad_weekly_ecr_rank',10)];cache.set('v190_seasonEvidence',faRecords);
@@ -45,7 +50,7 @@ mine[2].seasonStatus='RESERVE';assert.equal(b.seasonWaiverAdvisoryHtml(pairs),''
 cache.set('v190_seasonEvidence',faRecords.map(r=>({...r,expiresAt:1})));assert.equal(b.seasonWaiverAdvisoryHtml(pairs),'');cache.set('v190_seasonEvidence',faRecords);
 season.ownership.freeWR={roster_id:2};assert.equal(b.seasonWaiverAdvisoryHtml(pairs),'');delete season.ownership.freeWR;
 b.lastPostDraftPairs=[];b.renderWaiverWorkspace(true);assert.match(b.els.waiverList.innerHTML,/Kein Vergleichspaar/);
-b.renderTradeWorkspace([],{},1,10,true,{targets:[]});assert.match(b.els.tradeList.innerHTML,/Kein Paket erzeugt/);
+await b.renderTradeWorkspace([],{},1,10,true,{targets:[]});assert.match(b.els.tradeList.innerHTML,/Kein Paket erzeugt/);
 assert.match(visible,/Pakete geprüft/);
 console.log('P0_ADVISORY_PASS real generator -> suppressed package -> visible non-executable WATCH; stale/conflict/context/identity/IR/ownership/empty negative cases; simulated fixtures');
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify({simulation:true,before:'Trade offers exclude ACCEPTANCE_UNSUPPORTED; Waiver excludes HOLD',trade:visible,waiver:faVisible,actionable:decision.actionable},null,2));

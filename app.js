@@ -3923,7 +3923,10 @@ function renderWaiverWorkspace(draftComplete){
   }).join('');
   const advisory=seasonWaiverAdvisoryHtml(lastPostDraftPairs),scored=lastPostDraftPairs.filter(x=>Number.isFinite(x.structural?.utility)).length;
   els.waiverStatus.textContent+=` Gespeicherte Vergleichsauswahl: ${lastPostDraftPairs.length} Paare, ${scored} mit berechnetem strukturellem Nutzen; keine vollständige Marktsuche.`;
-  const skill=(cards||'')+advisory||'<div class="notice warn"><b>KEINE BEURTEILBARE OPTION</b> · '+(lastPostDraftPairs.length?(scored?`${scored} Paare mit berechnetem Nutzen; keine aktuell zugelassene oder beratend belegte Option. Fehlende Zusatzbelege und nichtpositiver Nutzen sind keine identischen Ergebnisse.`:'Vergleichspaare vorhanden, aber struktureller Nutzen mangels erforderlicher Evidenz oder Legalität nicht berechenbar. Kein negatives Spielerurteil.'):'Kein Vergleichspaar vorhanden: Live-FA-Pool, aktuelle Relevanzbelege und legale aktive Drop-Optionen prüfen.')+'</div>';
+  const nonpositive=lastPostDraftPairs.filter(x=>x.structural?.legal&&Number.isFinite(x.structural.utility)&&x.structural.utility<=0).length;
+  const emptyTitle=!lastPostDraftPairs.length?'KEINE VERGLEICHE ERZEUGT':nonpositive&&nonpositive===scored?'STRATEGIE-HOLD · KEIN POSITIVER NUTZEN':scored?'HOLD · KEINE AKTUELL BESTÄTIGTE WATCH-OPTION':'KEINE BEURTEILBARE OPTION';
+  const emptyReason=!lastPostDraftPairs.length?'Kein Vergleichspaar vorhanden: Live-FA-Pool, aktuelle Relevanzbelege und legale aktive Drop-Optionen prüfen.':`${nonpositive} legale Vergleiche mit berechnetem Nutzen ≤ 0; ${scored-nonpositive} weitere berechnete Vergleiche ohne aktuell bestätigte Freigabe oder WATCH-Ausgabe; ${lastPostDraftPairs.length-scored} Vergleiche mangels erforderlicher Evidenz oder Legalität nicht beurteilbar. Neue Evidenz oder geänderten Kader erneut prüfen. Keine Aktion freigegeben.`;
+  const skill=(cards||'')+advisory||`<div class="notice warn"><b>${emptyTitle}</b> · ${emptyReason}</div>`;
   els.waiverList.innerHTML='<div class="coach-section-title">JETZT ENTSCHEIDEN · SKILL-POSITIONEN</div>'+skill+renderQbOpportunityBoard()+renderSpecialTeamsBoard();
 }
 
@@ -3948,12 +3951,15 @@ function seasonWaiverAdvisoryHtml(pairs){
   }
   return cards.join('');
 }
-function seasonTradeAdvisoryHtml(targets){
+function seasonTradeAdvisoryWork(targets){return(function*(){
   const c=lastDraftContext,cards=[],seen=new Set();let inspected=0;
   for(const t of targets)for(const offer of t.advisories||[]){
     if(cards.length>=3||inspected>=6)return cards.join('');
     const rows=[...offer.gives,...offer.gets],key=offer.gives.map(x=>x.p.id).sort().join(',')+'>'+offer.gets.map(x=>x.p.id).sort().join(',');
     if(seen.has(key)||offer.context!==c||!seasonAdvisoryIdentity(rows,c))continue;seen.add(key);inspected++;
+    // One complete decision per cached work unit; no evidence cache crosses a yield.
+    yield;
+    if(offer.context!==lastDraftContext||!seasonAdvisoryIdentity(rows,c))continue;
     const d=seasonTradeDecision(offer.mine,offer.opponent,offer.gives,offer.gets,c.season);
     if(d.actionable||d.status!=='ACCEPTANCE_UNSUPPORTED'||!Number.isFinite(d.ourUtility)||d.ourUtility<=.5)continue;
     const evidence=rows.map(x=>seasonWeeklyMetric(x.p,'trade_value',c.season));
@@ -3962,7 +3968,7 @@ function seasonTradeAdvisoryHtml(targets){
     cards.push(`<article class="coach advisory-card"><h3>WATCH · ${esc(offer.gets.map(x=>x.p.name).join(' + '))}</h3><div class="tiny">Vergleich: ${esc(offer.gives.map(x=>x.p.name).join(' + '))} an ${esc(t.manager?.manager_name||'Roster '+t.slot)}</div><div class="tiny"><b>Evidenz:</b> aktuelle Wochenprojektionen und gemeinsame Marktwertedition.</div><div class="tiny"><b>Beratungsnutzen:</b> PITTI +${d.ourUtility.toFixed(1)} Nutzenindex; Gegner-Wochenänderung ${d.opponentGain.toFixed(1)} Punkte. Keine ROS-Prognose oder Annahmewahrscheinlichkeit.</div><div class="tiny"><b>Freigabe: HOLD · nicht ausführbar.</b> ${esc(reason)} (ACCEPTANCE_UNSUPPORTED).</div><div class="tiny"><b>Nächster Prüfpunkt:</b> Gegner-Lineup oder Marktpreis muss den beidseitigen Fit verbessern; Paket danach vollständig neu bewerten. Kein Versand.</div><div class="tiny">${seasonAdvisoryEvidenceHtml(evidence)}</div></article>`);
   }
   return cards.join('');
-}
+})();}
 function renderSeasonActionBoard(draftComplete){
   if(!els.seasonActionStatus||!els.seasonActionList)return;
   if(!draftComplete){els.seasonActionStatus.className='notice';els.seasonActionStatus.textContent='Action Board wird nach Draftabschluss aktiv.';els.seasonActionList.innerHTML='';return;}
@@ -4112,7 +4118,18 @@ function tradeRosterNeed(roster,pos){
   return{depth:compatible.length,filled:occupied,edge:m.delta,need:clamp(m.delta/10,0,8)};
 }
 function renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}){
-  if(opts.cooperative&&draftComplete)return seasonRunWork(seasonTradeTargetWork(picks,players,userSlot,teams)).then(targets=>renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,{targets}));
+  if(draftComplete&&!opts.advisoryValidated&&(opts.cooperative||!opts.targets||opts.targets.some(t=>t.advisories?.length))){
+    const c=lastDraftContext,revision=seasonRenderRevision,deadline=seasonDecisionDeadline(c,Date.now());
+    const current=()=>{if(lastDraftContext!==c||seasonRenderRevision!==revision||Date.now()>=deadline)throw Error('SEASON_RENDER_SUPERSEDED');};
+    return (async()=>{
+      const targets=opts.targets||await seasonRunWork(seasonTradeTargetWork(picks,players,userSlot,teams),c,revision);
+      current();
+      const advisoryHtml=await seasonRunWork(seasonTradeAdvisoryWork(targets),c,revision);
+      // A newer render may run between promise resolution and this continuation.
+      current();
+      return renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,{targets,advisoryHtml,advisoryValidated:true});
+    })();
+  }
   // Sleeper roster_id is a league roster identifier, NOT the historical draft slot.
   if(!els.tradeStatus||!els.tradeList)return;
   if(lastDraftContext?.season?.ok&&!seasonLiveAuthority(lastDraftContext.season)){els.tradeStatus.textContent='HOLD · Live-Ownership abgelaufen; Kader neu verifizieren';els.tradeList.innerHTML='';return;}
@@ -4138,7 +4155,7 @@ function renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}
     const invalidator='Neue Weekly-/Rollen-Evidence, Boone-Ausgabe, Ownership, Bye oder Kapazität; vor Versand vollständig neu verifizieren.';
     return `<article class="coach trade-offer-card"><div class="coach-head"><div><h3>${i+1}. ${esc(category)} · GET ${esc(offer.gets.map(x=>x.p.name).join(' + '))}</h3><div class="tiny">GIVE ${esc(offer.gives.map(x=>x.p.name).join(' + '))} · an ${esc(managerLabel)}${faab}</div></div><div class="score">${esc(d.acceptance.label)}</div></div><div class="tiny"><b>PITTI BENEFIT:</b> Weekly ${sign(d.ourGain)} Pkt · Bench-Replacement ${sign(d.benchGain)} Pkt · Nutzenindex ${d.ourUtility.toFixed(1)} (Bench-Gewicht 0,25; keine ROS-Projektion erfunden)</div><div class="tiny"><b>MARKET PRICE:</b> GIVE ${d.giveValue.toFixed(1)} / GET ${d.getValue.toFixed(1)} Boone · ${esc(d.marketClass)} · Abweichung ${d.fairnessPct.toFixed(1)}%</div><div class="tiny"><b>OPPONENT FIT:</b> Weekly ${sign(d.opponentGain)} Pkt · ${esc(needs||'keine zusätzliche Positionstiefe')}${d.opponentGain<=0?' · PITTI bewertet seine Startaufstellung als gleich oder schwächer; explorativ.':''}</div><div class="tiny"><b>ACCEPTANCE PLAUSIBILITY:</b> ${esc(d.acceptance.label)} · ausdrücklich heuristisch, unkalibriert · Confidence ${esc(d.managerEvidence.confidence)}</div><div class="tiny"><b>WHY THEY MIGHT ACCEPT:</b> ${esc(d.acceptance.reason)} Verifizierte Positionszugänge: ${d.managerEvidence.currentAcquisitions} im partiellen Transaktions-Snapshot W${esc(d.managerEvidence.transactionRound)}; keine vollständige Saisonhistorie. Draft-Evidence ${esc(d.managerEvidence.historicalMapping)}; nur bei exakter Owner-Zuordnung geschrumpft, kein Beweis für Bereitschaft.</div><div class="tiny"><b>WHY WE WANT IT:</b> Verifizierter Lineup-/Bench-Nutzen · ${esc(divergence||'keine verifizierte Buy-low/Sell-high-Divergenz')}</div><div class="tiny"><b>Fallback:</b> Weitere Pakete erst nach erneuter Evidenzprüfung.</div><div class="tiny"><b>INVALIDATOR:</b> ${esc(invalidator)}</div><div class="tiny">Kein Angebot automatisch senden.</div></article>`;
   }).join(''):'<div class="notice warn"><b>TRADE HOLD · FREIGABE GESPERRT</b> · '+(lastSeasonTradeFunnel.evaluations?`${lastSeasonTradeFunnel.evaluations} Pakete geprüft, ${lastSeasonTradeFunnel.scored} vollständig bewertet; keines zugelassen. Fehlende Evidenz und nicht ausreichender Nutzen sind getrennte Gründe.`:'Kein Paket erzeugt; Live-Kader und aktuelle Marktwerte für die Zielauswahl prüfen. Keine Aussage über die Qualität möglicher Trades.')+'</div>';
-  els.tradeList.innerHTML+=seasonTradeAdvisoryHtml(targets);
+  els.tradeList.innerHTML+=opts.advisoryHtml||'';
 }
 
 // Season evidence boundary: only explicitly verified, time-bounded observations.
@@ -4932,7 +4949,7 @@ async function refresh(){
       els.rosterList.innerHTML=seasonLineupHtml(seasonRows,season);
       renderRosterBenchAudit(seasonRows,players,current,draftComplete);renderRosterFaAudit(seasonRows,seasonAvailable||[],draftComplete);
     }else{renderRosterWorkspace(mine,players,current,draftComplete);if(draftComplete){lastPostDraftPairs=[];if(els.rosterFaStatus){els.rosterFaStatus.className='notice bad';els.rosterFaStatus.textContent='Season FA Sync FAIL-CLOSED · '+esc(season?.reason||'League-State nicht verfügbar')+' · kein FA/HOLD-Urteil aus Draft-Verfügbarkeit.';}if(els.rosterFaList)els.rosterFaList.innerHTML='<div class="notice bad"><b>FA-POOL NICHT VALIDIERT</b> · Live Sleeper Ownership/FA-Pool muss erfolgreich geladen werden, bevor Add/Drop bewertet wird.</div>';}else renderRosterFaAudit(mine.map(pk=>{const p=pinfo(String(pk.player_id),pk.metadata,players),r=rankFor(p.name,p.pos),a=adpFor(p.name);return{pk,p,r,a}}),rankedAvailable,draftComplete);if(draftComplete&&els.rosterStatus){els.rosterStatus.className='notice warn';els.rosterStatus.textContent='Season Sync FAIL-CLOSED · '+esc(season?.reason||'League-State nicht verfügbar')+' · Draftkader nur historische Baseline; keine FA-Aktion freigegeben.';}}
-    renderTradeWorkspace(picks,players,slot,teams,draftComplete);
+    await renderTradeWorkspace(picks,players,slot,teams,draftComplete);
     renderWaiverWorkspace(draftComplete);
     renderSeasonActionBoard(draftComplete);
     renderMockReview(mine,players);
