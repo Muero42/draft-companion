@@ -4263,12 +4263,12 @@
     "publication_authorized": false
   },
   "p0_advisory": {
-    "status": "P0_P1P2_LOCAL_REPAIR_NOT_INSTALLABLE",
-    "base_head": "0e3608cadbfa4377ead687db29367272b5676ee7",
+    "status": "P0_EVIDENCE_FENCE_LOCAL_REPAIR_NOT_INSTALLABLE",
+    "base_head": "2cf863a7f4b1739df070fb2fc6776908b5a4a241",
     "branch": "codex/p0-advisory-output",
     "release_identity": "v11.8.0-rc4.236 LOCAL DERIVATIVE; not the original preview bytes; not installable",
-    "report": "docs/PITTI_P0_P1P2_REPAIR.md",
+    "report": "docs/PITTI_P0_EVIDENCE_FENCE_REPAIR.md",
     "publication_authorized": false,
-    "next_gate": "INDEPENDENT_EXACT_COMMIT_P1P2_REVIEW"
+    "next_gate": "INDEPENDENT_EXACT_COMMIT_EVIDENCE_FENCE_REVIEW"
   }
 }

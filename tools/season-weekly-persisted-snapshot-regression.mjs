@@ -26,6 +26,7 @@ const fullSnapshot={...projectionSnapshot,snapshotId:'full-before-quota',status:
 const persistedFallback={...projectionSnapshot,snapshotId:'full-before-quota',status:'DEGRADED',persistence:{mode:'LOCAL_STORAGE_PROJECTION_ONLY'},lanes:{...projectionSnapshot.lanes,expertWeeklyRanks:{status:'UNAVAILABLE',reason:'STORAGE_QUOTA_PROJECTION_ONLY'}},panel:{weeklyRank:{status:'UNAVAILABLE'}}};
 let writes=0,rerenders=0,renderedSnapshot=null;
 const api={weeklyRecordChronology:()=>true,CACHE_KEY:'weekly',buildSnapshot:({rankingPayloads})=>Object.keys(rankingPayloads||{}).length?fullSnapshot:projectionSnapshot,atomicWrite(storage,candidate){
+  assert.equal(rerenders,writes+1,'each snapshot write must be fenced before consumers observe it');
   writes++;
   const actual=writes===1?{...projectionSnapshot,refreshStage:candidate.refreshStage}:persistedFallback;
   cache.set(this.CACHE_KEY,actual);
@@ -54,7 +55,7 @@ assert.equal(result.status,'DEGRADED');
 assert.equal(result.count,persistedFallback.records.length);
 assert.equal(result.rankStatus,'UNAVAILABLE');
 assert.equal(cache.get('pitti.weekly-evidence.v2.lastSuccess'),persistedFallback.lastSuccessAt);
-assert.equal(rerenders,1);
+assert.equal(rerenders,3,'two pre-write fences plus existing degraded-fixture recovery');
 assert.equal(renderedSnapshot,persistedFallback,'post-refresh renderer must observe the exact quota fallback returned by atomicWrite');
 assert.match(els.seasonRankingStatus.textContent,new RegExp(`${persistedFallback.records.length} Records`));
 assert.match(els.seasonRankingStatus.textContent,/Ranks UNAVAILABLE/);

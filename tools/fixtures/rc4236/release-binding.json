@@ -8,7 +8,7 @@
   "branch": "codex/android-decision-reliability",
   "runtimeBlobs": {
     "index.html": "ebe7cf7dcac3c0e2ede149c031788a393add2bc2",
-    "app.js": "de4eaea967b95968d6956142e09b9bfa8d199960",
+    "app.js": "8f5a111ee6be37e04e74e30f87d56b80745d04b9",
     "season-decision-engine-v1.mjs": "74e905636ad702561ed78f15e1a94ab27f4461ad",
     "decision-policy.js": "d2e2f58b020e3c5c3f4c42c717677a4e81f0833a",
     "weekly-evidence-v2.js": "13e3d1b94e978c2f63baa4cf1d2f1ca8c251f414",
@@ -85,7 +85,7 @@
     {
       "name": "p0-advisory-4",
       "old": "}\nfunction renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}){\n  if(opts.cooperative&&draftComplete)return seasonRunWork(seasonTradeTargetWork(picks,players,userSlot,teams)).then(targets=>renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,{targets}));\n  // Sleeper roster_id is a league roster identifier, NOT the historical draft slot.\n  if(!els.tradeStatus||!els.tradeList)return;\n",
-      "value": "}\nfunction renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}){\n  if(draftComplete&&!opts.advisoryValidated&&(opts.cooperative||!opts.targets||opts.targets.some(t=>t.advisories?.length))){\n    const c=lastDraftContext,revision=seasonRenderRevision,deadline=seasonDecisionDeadline(c,Date.now());\n    const current=()=>{if(lastDraftContext!==c||seasonRenderRevision!==revision||Date.now()>=deadline)throw Error('SEASON_RENDER_SUPERSEDED');};\n    return (async()=>{\n      const targets=opts.targets||await seasonRunWork(seasonTradeTargetWork(picks,players,userSlot,teams),c,revision);\n      current();\n      const advisoryHtml=await seasonRunWork(seasonTradeAdvisoryWork(targets),c,revision);\n      // A newer render may run between promise resolution and this continuation.\n      current();\n      return renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,{targets,advisoryHtml,advisoryValidated:true});\n    })();\n  }\n  // Sleeper roster_id is a league roster identifier, NOT the historical draft slot.\n  if(!els.tradeStatus||!els.tradeList)return;\n"
+      "value": "}\nfunction renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}){\n  if(draftComplete&&!opts.advisoryValidated&&(opts.cooperative||!opts.targets||opts.targets.some(t=>t.advisories?.length))){\n    const c=lastDraftContext,revision=seasonRenderRevision,deadline=seasonDecisionDeadline(c,Date.now());\n    // IDs can repeat within one millisecond. Bind the exact decoded snapshot,\n    // including missing/conflicting records, rather than trusting its label alone.\n    const weeklyKey=globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',weekly=JSON.stringify(store.get(weeklyKey,null));\n    const current=()=>{if(lastDraftContext!==c||seasonRenderRevision!==revision||Date.now()>=deadline||JSON.stringify(store.get(weeklyKey,null))!==weekly)throw Error('SEASON_RENDER_SUPERSEDED');};\n    return (async()=>{\n      const targets=opts.targets||await seasonRunWork(seasonTradeTargetWork(picks,players,userSlot,teams),c,revision);\n      current();\n      const advisoryHtml=await seasonRunWork(seasonTradeAdvisoryWork(targets),c,revision);\n      // A newer render may run between promise resolution and this continuation.\n      current();\n      return renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,{targets,advisoryHtml,advisoryValidated:true});\n    })();\n  }\n  // Sleeper roster_id is a league roster identifier, NOT the historical draft slot.\n  if(!els.tradeStatus||!els.tradeList)return;\n"
     },
     {
       "name": "p0-advisory-5",
@@ -96,6 +96,21 @@
       "name": "p0-advisory-6",
       "old": "      renderRosterBenchAudit(seasonRows,players,current,draftComplete);renderRosterFaAudit(seasonRows,seasonAvailable||[],draftComplete);\n    }else{renderRosterWorkspace(mine,players,current,draftComplete);if(draftComplete){lastPostDraftPairs=[];if(els.rosterFaStatus){els.rosterFaStatus.className='notice bad';els.rosterFaStatus.textContent='Season FA Sync FAIL-CLOSED · '+esc(season?.reason||'League-State nicht verfügbar')+' · kein FA/HOLD-Urteil aus Draft-Verfügbarkeit.';}if(els.rosterFaList)els.rosterFaList.innerHTML='<div class=\"notice bad\"><b>FA-POOL NICHT VALIDIERT</b> · Live Sleeper Ownership/FA-Pool muss erfolgreich geladen werden, bevor Add/Drop bewertet wird.</div>';}else renderRosterFaAudit(mine.map(pk=>{const p=pinfo(String(pk.player_id),pk.metadata,players),r=rankFor(p.name,p.pos),a=adpFor(p.name);return{pk,p,r,a}}),rankedAvailable,draftComplete);if(draftComplete&&els.rosterStatus){els.rosterStatus.className='notice warn';els.rosterStatus.textContent='Season Sync FAIL-CLOSED · '+esc(season?.reason||'League-State nicht verfügbar')+' · Draftkader nur historische Baseline; keine FA-Aktion freigegeben.';}}\n    renderTradeWorkspace(picks,players,slot,teams,draftComplete);\n    renderWaiverWorkspace(draftComplete);\n    renderSeasonActionBoard(draftComplete);\n",
       "value": "      renderRosterBenchAudit(seasonRows,players,current,draftComplete);renderRosterFaAudit(seasonRows,seasonAvailable||[],draftComplete);\n    }else{renderRosterWorkspace(mine,players,current,draftComplete);if(draftComplete){lastPostDraftPairs=[];if(els.rosterFaStatus){els.rosterFaStatus.className='notice bad';els.rosterFaStatus.textContent='Season FA Sync FAIL-CLOSED · '+esc(season?.reason||'League-State nicht verfügbar')+' · kein FA/HOLD-Urteil aus Draft-Verfügbarkeit.';}if(els.rosterFaList)els.rosterFaList.innerHTML='<div class=\"notice bad\"><b>FA-POOL NICHT VALIDIERT</b> · Live Sleeper Ownership/FA-Pool muss erfolgreich geladen werden, bevor Add/Drop bewertet wird.</div>';}else renderRosterFaAudit(mine.map(pk=>{const p=pinfo(String(pk.player_id),pk.metadata,players),r=rankFor(p.name,p.pos),a=adpFor(p.name);return{pk,p,r,a}}),rankedAvailable,draftComplete);if(draftComplete&&els.rosterStatus){els.rosterStatus.className='notice warn';els.rosterStatus.textContent='Season Sync FAIL-CLOSED · '+esc(season?.reason||'League-State nicht verfügbar')+' · Draftkader nur historische Baseline; keine FA-Aktion freigegeben.';}}\n    await renderTradeWorkspace(picks,players,slot,teams,draftComplete);\n    renderWaiverWorkspace(draftComplete);\n    renderSeasonActionBoard(draftComplete);\n"
+    },
+    {
+      "name": "p0-advisory-7",
+      "old": "    const projectionValidation=api.validateSnapshot?.(projectionSnapshot,{season,week,scoring:els.scoring.value},Date.now())||{ok:true};\n    if(!freshUsable.length||!projectionValidation.ok)throw codedError('PROJECTION_LANE_UNAVAILABLE','Keine frischen verbrauchbaren Weekly Projection Records verfügbar.');\n    persistedProjectionSnapshot=api.atomicWrite(localStorage,{...projectionSnapshot,refreshTrigger:trigger,refreshStage:'PROJECTIONS'});\n    persistedAuthoritativeSnapshot=persistedProjectionSnapshot;\n",
+      "value": "    const projectionValidation=api.validateSnapshot?.(projectionSnapshot,{season,week,scoring:els.scoring.value},Date.now())||{ok:true};\n    if(!freshUsable.length||!projectionValidation.ok)throw codedError('PROJECTION_LANE_UNAVAILABLE','Keine frischen verbrauchbaren Weekly Projection Records verfügbar.');\n    // Fence running work and remove displayed decisions before the new bytes\n    // become observable. The queued runner yields; no consumer runs inside this write.\n    queueSeasonRerender(false,'weekly');\n    persistedProjectionSnapshot=api.atomicWrite(localStorage,{...projectionSnapshot,refreshTrigger:trigger,refreshStage:'PROJECTIONS'});\n    persistedAuthoritativeSnapshot=persistedProjectionSnapshot;\n"
+    },
+    {
+      "name": "p0-advisory-8",
+      "old": "    persistSeasonProjectionRetryAfter([...rankResponses,...selectedAcquisition.requests,...selectedAcquisition.directoryResults],Date.now());\n    const snapshot=api.buildSnapshot({season,week,scoring:els.scoring.value,projectionPayloads:payloads,sleeperProjectionPayload:publicEvidence?.sleeperProjectionPayload,rankingPayloads,selectedRankingPayloads:selectedAcquisition.selectedRankingPayloads,sleeperPlayers:lastDraftContext.players,priorSnapshot:persistedProjectionSnapshot,verifiedAt:Date.now()});\n    const persistedSnapshot=api.atomicWrite(localStorage,{...snapshot,refreshTrigger:trigger});\n    persistedAuthoritativeSnapshot=persistedSnapshot;\n",
+      "value": "    persistSeasonProjectionRetryAfter([...rankResponses,...selectedAcquisition.requests,...selectedAcquisition.directoryResults],Date.now());\n    const snapshot=api.buildSnapshot({season,week,scoring:els.scoring.value,projectionPayloads:payloads,sleeperProjectionPayload:publicEvidence?.sleeperProjectionPayload,rankingPayloads,selectedRankingPayloads:selectedAcquisition.selectedRankingPayloads,sleeperPlayers:lastDraftContext.players,priorSnapshot:persistedProjectionSnapshot,verifiedAt:Date.now()});\n    queueSeasonRerender(false,'weekly');\n    const persistedSnapshot=api.atomicWrite(localStorage,{...snapshot,refreshTrigger:trigger});\n    persistedAuthoritativeSnapshot=persistedSnapshot;\n"
+    },
+    {
+      "name": "p0-advisory-9",
+      "old": "    if(lastDraftContext?.season)lastDraftContext.season.current_nfl_week=week;\n    completionNote=`Weekly Evidence · W${week} · ${persistedSnapshot.records.length} Records · Broad ECR ${persistedSnapshot.lanes.expertWeeklyRanks.status} · PITTI-Panel ${persistedSnapshot.lanes.pittiSelectedWeeklyRanks.status}`;\n    queueSeasonRerender(false,'weekly');\n    if(typeof refreshSeasonDecisionSources==='function'&&lastDraftContext?.season)void refreshSeasonDecisionSources(lastDraftContext.season,{force});\n    return{ok:true,snapshotId:persistedSnapshot.snapshotId,count:persistedSnapshot.records.length,status:persistedSnapshot.status,projectionStatus:persistedSnapshot.lanes.projections.status,rankStatus:persistedSnapshot.lanes.expertWeeklyRanks.status};\n",
+      "value": "    if(lastDraftContext?.season)lastDraftContext.season.current_nfl_week=week;\n    completionNote=`Weekly Evidence · W${week} · ${persistedSnapshot.records.length} Records · Broad ECR ${persistedSnapshot.lanes.expertWeeklyRanks.status} · PITTI-Panel ${persistedSnapshot.lanes.pittiSelectedWeeklyRanks.status}`;\n    if(typeof refreshSeasonDecisionSources==='function'&&lastDraftContext?.season)void refreshSeasonDecisionSources(lastDraftContext.season,{force});\n    return{ok:true,snapshotId:persistedSnapshot.snapshotId,count:persistedSnapshot.records.length,status:persistedSnapshot.status,projectionStatus:persistedSnapshot.lanes.projections.status,rankStatus:persistedSnapshot.lanes.expertWeeklyRanks.status};\n"
     }
   ],
   "patch": [
@@ -893,52 +908,52 @@
       "file": "PITTI_CURRENT_STATE.json",
       "path": "p0_advisory",
       "value": {
-        "status": "P0_P1P2_LOCAL_REPAIR_NOT_INSTALLABLE",
-        "base_head": "0e3608cadbfa4377ead687db29367272b5676ee7",
+        "status": "P0_EVIDENCE_FENCE_LOCAL_REPAIR_NOT_INSTALLABLE",
+        "base_head": "2cf863a7f4b1739df070fb2fc6776908b5a4a241",
         "branch": "codex/p0-advisory-output",
         "release_identity": "v11.8.0-rc4.236 LOCAL DERIVATIVE; not the original preview bytes; not installable",
-        "report": "docs/PITTI_P0_P1P2_REPAIR.md",
+        "report": "docs/PITTI_P0_EVIDENCE_FENCE_REPAIR.md",
         "publication_authorized": false,
-        "next_gate": "INDEPENDENT_EXACT_COMMIT_P1P2_REVIEW"
+        "next_gate": "INDEPENDENT_EXACT_COMMIT_EVIDENCE_FENCE_REVIEW"
       }
     },
     {
       "file": "PITTI_EXECUTION_LOCK.json",
       "path": "p0_advisory",
       "value": {
-        "status": "P0_P1P2_LOCAL_REPAIR_NOT_INSTALLABLE",
-        "base_head": "0e3608cadbfa4377ead687db29367272b5676ee7",
+        "status": "P0_EVIDENCE_FENCE_LOCAL_REPAIR_NOT_INSTALLABLE",
+        "base_head": "2cf863a7f4b1739df070fb2fc6776908b5a4a241",
         "branch": "codex/p0-advisory-output",
         "release_identity": "v11.8.0-rc4.236 LOCAL DERIVATIVE; not the original preview bytes; not installable",
-        "report": "docs/PITTI_P0_P1P2_REPAIR.md",
+        "report": "docs/PITTI_P0_EVIDENCE_FENCE_REPAIR.md",
         "publication_authorized": false,
-        "next_gate": "INDEPENDENT_EXACT_COMMIT_P1P2_REVIEW"
+        "next_gate": "INDEPENDENT_EXACT_COMMIT_EVIDENCE_FENCE_REVIEW"
       }
     },
     {
       "file": "PITTI_COMMAND_CONTRACTS.json",
       "path": "p0_advisory",
       "value": {
-        "status": "P0_P1P2_LOCAL_REPAIR_NOT_INSTALLABLE",
-        "base_head": "0e3608cadbfa4377ead687db29367272b5676ee7",
+        "status": "P0_EVIDENCE_FENCE_LOCAL_REPAIR_NOT_INSTALLABLE",
+        "base_head": "2cf863a7f4b1739df070fb2fc6776908b5a4a241",
         "branch": "codex/p0-advisory-output",
         "release_identity": "v11.8.0-rc4.236 LOCAL DERIVATIVE; not the original preview bytes; not installable",
-        "report": "docs/PITTI_P0_P1P2_REPAIR.md",
+        "report": "docs/PITTI_P0_EVIDENCE_FENCE_REPAIR.md",
         "publication_authorized": false,
-        "next_gate": "INDEPENDENT_EXACT_COMMIT_P1P2_REVIEW"
+        "next_gate": "INDEPENDENT_EXACT_COMMIT_EVIDENCE_FENCE_REVIEW"
       }
     },
     {
       "file": "PITTI_HANDOFF_SEAL.json",
       "path": "p0_advisory",
       "value": {
-        "status": "P0_P1P2_LOCAL_REPAIR_NOT_INSTALLABLE",
-        "base_head": "0e3608cadbfa4377ead687db29367272b5676ee7",
+        "status": "P0_EVIDENCE_FENCE_LOCAL_REPAIR_NOT_INSTALLABLE",
+        "base_head": "2cf863a7f4b1739df070fb2fc6776908b5a4a241",
         "branch": "codex/p0-advisory-output",
         "release_identity": "v11.8.0-rc4.236 LOCAL DERIVATIVE; not the original preview bytes; not installable",
-        "report": "docs/PITTI_P0_P1P2_REPAIR.md",
+        "report": "docs/PITTI_P0_EVIDENCE_FENCE_REPAIR.md",
         "publication_authorized": false,
-        "next_gate": "INDEPENDENT_EXACT_COMMIT_P1P2_REVIEW"
+        "next_gate": "INDEPENDENT_EXACT_COMMIT_EVIDENCE_FENCE_REVIEW"
       }
     }
   ],

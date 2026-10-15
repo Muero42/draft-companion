@@ -4120,7 +4120,10 @@ function tradeRosterNeed(roster,pos){
 function renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}){
   if(draftComplete&&!opts.advisoryValidated&&(opts.cooperative||!opts.targets||opts.targets.some(t=>t.advisories?.length))){
     const c=lastDraftContext,revision=seasonRenderRevision,deadline=seasonDecisionDeadline(c,Date.now());
-    const current=()=>{if(lastDraftContext!==c||seasonRenderRevision!==revision||Date.now()>=deadline)throw Error('SEASON_RENDER_SUPERSEDED');};
+    // IDs can repeat within one millisecond. Bind the exact decoded snapshot,
+    // including missing/conflicting records, rather than trusting its label alone.
+    const weeklyKey=globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',weekly=JSON.stringify(store.get(weeklyKey,null));
+    const current=()=>{if(lastDraftContext!==c||seasonRenderRevision!==revision||Date.now()>=deadline||JSON.stringify(store.get(weeklyKey,null))!==weekly)throw Error('SEASON_RENDER_SUPERSEDED');};
     return (async()=>{
       const targets=opts.targets||await seasonRunWork(seasonTradeTargetWork(picks,players,userSlot,teams),c,revision);
       current();
@@ -5624,6 +5627,9 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
     const freshUsable=projectionSnapshot.records.filter(record=>record.metric==='projected_points'&&api.weeklyRecordChronology(record,{season,week},Date.now())&&(record.sourceId==='sleeper_rotowire'||Number(record.verifiedAt)===Number(projectionSnapshot.fetchedAt)));
     const projectionValidation=api.validateSnapshot?.(projectionSnapshot,{season,week,scoring:els.scoring.value},Date.now())||{ok:true};
     if(!freshUsable.length||!projectionValidation.ok)throw codedError('PROJECTION_LANE_UNAVAILABLE','Keine frischen verbrauchbaren Weekly Projection Records verfügbar.');
+    // Fence running work and remove displayed decisions before the new bytes
+    // become observable. The queued runner yields; no consumer runs inside this write.
+    queueSeasonRerender(false,'weekly');
     persistedProjectionSnapshot=api.atomicWrite(localStorage,{...projectionSnapshot,refreshTrigger:trigger,refreshStage:'PROJECTIONS'});
     persistedAuthoritativeSnapshot=persistedProjectionSnapshot;
     const rankResponses=await Promise.allSettled(WEEKLY_PROJECTION_POSITIONS.map(async position=>{
@@ -5637,13 +5643,13 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
       :{selectedRankingPayloads:{},requests:[],directoryResults:[],resolved:{}};
     persistSeasonProjectionRetryAfter([...rankResponses,...selectedAcquisition.requests,...selectedAcquisition.directoryResults],Date.now());
     const snapshot=api.buildSnapshot({season,week,scoring:els.scoring.value,projectionPayloads:payloads,sleeperProjectionPayload:publicEvidence?.sleeperProjectionPayload,rankingPayloads,selectedRankingPayloads:selectedAcquisition.selectedRankingPayloads,sleeperPlayers:lastDraftContext.players,priorSnapshot:persistedProjectionSnapshot,verifiedAt:Date.now()});
+    queueSeasonRerender(false,'weekly');
     const persistedSnapshot=api.atomicWrite(localStorage,{...snapshot,refreshTrigger:trigger});
     persistedAuthoritativeSnapshot=persistedSnapshot;
     await gamePromise;
     persistSeasonWeeklyMetadata('pitti.weekly-evidence.v2.lastSuccess',persistedSnapshot.lastSuccessAt);
     if(lastDraftContext?.season)lastDraftContext.season.current_nfl_week=week;
     completionNote=`Weekly Evidence · W${week} · ${persistedSnapshot.records.length} Records · Broad ECR ${persistedSnapshot.lanes.expertWeeklyRanks.status} · PITTI-Panel ${persistedSnapshot.lanes.pittiSelectedWeeklyRanks.status}`;
-    queueSeasonRerender(false,'weekly');
     if(typeof refreshSeasonDecisionSources==='function'&&lastDraftContext?.season)void refreshSeasonDecisionSources(lastDraftContext.season,{force});
     return{ok:true,snapshotId:persistedSnapshot.snapshotId,count:persistedSnapshot.records.length,status:persistedSnapshot.status,projectionStatus:persistedSnapshot.lanes.projections.status,rankStatus:persistedSnapshot.lanes.expertWeeklyRanks.status};
   }catch(e){
