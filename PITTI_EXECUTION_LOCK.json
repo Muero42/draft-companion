@@ -598,7 +598,7 @@
   "runtimeCandidate": {
     "version": "v11.8.0-rc4.237",
     "branch": "codex/p0-advisory-output",
-    "base": "cab53e003dd013b8687096dd024abcc0fd673de5",
+    "base": "6ce599db7843fcd27ec51a0081a531f0c315c359",
     "canonical_base": "309430900c32af7f2ae99b855bdd042aaf166bb7",
     "status": "LOCAL_UNPUBLISHED",
     "head_binding": "LOCAL_COMMIT_HEAD_AFTER_VALIDATION",
@@ -609,7 +609,7 @@
     "exact_head_ci": "NOT_RUN",
     "cloud_validation": "NOT_RUN",
     "parser_carry_forward_applies": false,
-    "scope": "P0_RELEASE_CACHE_IDENTITY_ONLY",
+    "scope": "LOCAL_TRADE_DIAGNOSTICS_STATUS_NOT_INSTALLABLE",
     "published": false,
     "merged": false,
     "deployed": false,
@@ -627,16 +627,11 @@
     "reviewed_functional_head": "cab53e003dd013b8687096dd024abcc0fd673de5"
   },
   "p0_advisory": {
-    "status": "LOCAL_RELEASE_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
-    "reviewed_functional_head": "cab53e003dd013b8687096dd024abcc0fd673de5",
-    "reviewed_functional_tree": "07e6cf4e2c7f135acba13ac6bebc7f2aeee409ac",
-    "branch": "codex/p0-advisory-output",
-    "release_identity": "v11.8.0-rc4.237",
-    "generation": "20261015T1756Z-v314",
-    "report": "docs/PITTI_RC4237_RELEASE_PREPARATION.md",
-    "runtime_evidence": "cab53e00: 356/356 strict PASS, unchanged after version normalization",
+    "status": "LOCAL_TRADE_STATUS_REPAIR_NOT_INSTALLABLE",
+    "base_head": "6ce599db7843fcd27ec51a0081a531f0c315c359",
+    "report": "docs/PITTI_TRADE_STATUS_REPAIR.md",
     "publication_authorized": false,
-    "android_acceptance": "PENDING",
-    "next_gate": "RC4237_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
+    "next_gate": "INDEPENDENT_EXACT_COMMIT_TRADE_STATUS_REVIEW",
+    "release_identity": "v11.8.0-rc4.237 LOCAL DERIVATIVE; not deployed Preview bytes"
   }
 }

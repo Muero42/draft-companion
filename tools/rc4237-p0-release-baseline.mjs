@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 export const p0ReleaseBinding=()=>JSON.parse(fs.readFileSync(new URL('./fixtures/rc4237/release-binding.json',import.meta.url)));
 export const p0ReleaseBlob=text=>{const b=Buffer.from(text.replace(/\r\n/g,'\n'));return crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');};
-export function beforeP0ReleaseRuntime(text){return text.replaceAll('v11.8.0-rc4.237','v11.8.0-rc4.236');}
+export function beforeP0ReleaseRuntime(text){for(const p of [...(p0ReleaseBinding().runtimePatches||[])].reverse()){if(!text.includes(p.value))continue;assert.equal(text.split(p.value).length,2,'unique local Trade diagnostic inverse');text=text.replace(p.value,p.old);}return text.replaceAll('v11.8.0-rc4.237','v11.8.0-rc4.236');}
 export function beforeP0ReleaseAuthority(d){
  if(d['PITTI_CURRENT_STATE.json']?.authority?.source_candidate!=='v11.8.0-rc4.237')return d;
  const copy=structuredClone(d),f=p0ReleaseBinding();

@@ -21,7 +21,7 @@ const sandbox={Date,console,globalThis:{},lastDraftContext:{season,players:playe
 // These model-unit fixtures provide verified future game context at the source boundary.
   Object.assign(sandbox,{seasonDstTeam:x=>x,PittiGameContextV1:{CACHE_KEY:'verified-future-game-fixture',validateSnapshot:()=>({ok:true}),contextForTeam:()=>({status:'VERIFIED',locked:false})}});if(sandbox.globalThis)sandbox.globalThis.PittiGameContextV1=sandbox.PittiGameContextV1;
   vm.createContext(sandbox);
-for(const name of ['sleeperPlayerRow','seasonSlotEligible','tradeStarterSlots','tradeBestLineup','seasonEvidenceContext','seasonEvidenceValue','seasonEvidenceCache','seasonWeeklyMetric','seasonLiveAuthority','seasonCurrentWeekEligibility','seasonProjectionLineup','seasonRosterPlayerRows','waiverOpponentMarket','waiverMarketSummary'])vm.runInContext(source(name),sandbox);
+for(const name of ['seasonTradeBlocker','sleeperPlayerRow','seasonSlotEligible','tradeStarterSlots','tradeBestLineup','seasonEvidenceContext','seasonEvidenceValue','seasonEvidenceCache','seasonWeeklyMetric','seasonLiveAuthority','seasonCurrentWeekEligibility','seasonProjectionLineup','seasonRosterPlayerRows','waiverOpponentMarket','waiverMarketSummary'])vm.runInContext(source(name),sandbox);
 cache.set('v190_seasonEvidence',evidence);
 const target={p:{id:'target',name:'target',pos:'WR',team:'TST'},r:{rank:7},seasonStatus:'ACTIVE'};
 let market=sandbox.waiverOpponentMarket(target,playerRows);
