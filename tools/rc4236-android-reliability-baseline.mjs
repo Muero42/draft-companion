@@ -1,9 +1,11 @@
+import {beforeP0ReleaseRuntime,beforeP0ReleaseAuthority} from './rc4237-p0-release-baseline.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 export const reliabilityBinding=()=>JSON.parse(fs.readFileSync(new URL('./fixtures/rc4236/release-binding.json',import.meta.url)));
 export const reliabilityBlob=text=>{const b=Buffer.from(text.replace(/\r\n/g,'\n'));return crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex')};
 export function beforeReliabilityRuntime(text){
+  text=beforeP0ReleaseRuntime(text);
   const f=reliabilityBinding();
   // Other files and already reconstructed historical layers remain unchanged.
   for(const p of [...f.runtimePatches].reverse()){
@@ -14,6 +16,7 @@ export function beforeReliabilityRuntime(text){
   return text.replaceAll(f.version,'v11.8.0-rc4.235');
 }
 export function beforeReliabilityAuthority(d){
+  d=beforeP0ReleaseAuthority(d);
   if(d['PITTI_CURRENT_STATE.json']?.authority?.source_candidate!=='v11.8.0-rc4.236')return d;
   const copy=structuredClone(d),f=reliabilityBinding();
   for(const e of [...f.patch].reverse()){

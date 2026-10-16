@@ -1,7 +1,7 @@
-const CACHE='draft-companion-v11.8.0-rc4.236-static-v1';
+const CACHE='draft-companion-v11.8.0-rc4.237-static-v1';
 const BACKUP_CACHE='draft-companion-backup-export-v1';
-const ASSETS=['./','./index.html','./styles.css','./app.js?v=v11.8.0-rc4.236','./season-decision-engine-v1.mjs','./decision-policy.js','./weekly-evidence-v2.js?v=v11.8.0-rc4.236','./lineup-start-sit-v2.js?v=v11.8.0-rc4.236','./game-context-v1.js?v=v11.8.0-rc4.236','./boone-trade-values-v1.mjs?v=v11.8.0-rc4.236','./manifest.webmanifest','./icon.svg','./live-surface-v3.js?v=v11.8.0-rc4.236','./live-surface-v3.css?v=v11.8.0-rc4.236','./expert-board-export.js?v=20260826e','./expert-v2-board.js?v=20260826e','./expert-v3-board.js?v=20260828a'];
-const BASE='v11.8.0-rc4.236',TARGET='v11.8.0-rc4.236';
+const ASSETS=['./','./index.html','./styles.css','./app.js?v=v11.8.0-rc4.237','./season-decision-engine-v1.mjs','./decision-policy.js','./weekly-evidence-v2.js?v=v11.8.0-rc4.237','./lineup-start-sit-v2.js?v=v11.8.0-rc4.237','./game-context-v1.js?v=v11.8.0-rc4.237','./boone-trade-values-v1.mjs?v=v11.8.0-rc4.237','./manifest.webmanifest','./icon.svg','./live-surface-v3.js?v=v11.8.0-rc4.237','./live-surface-v3.css?v=v11.8.0-rc4.237','./expert-board-export.js?v=20260826e','./expert-v2-board.js?v=20260826e','./expert-v3-board.js?v=20260828a'];
+const BASE='v11.8.0-rc4.237',TARGET='v11.8.0-rc4.237';
 // Only the bounded app shell belongs in CacheStorage. Live API responses have
 // their own freshness rules and may carry a new cache-busting URL on every load.
 const SCOPE=new URL(self.registration.scope);

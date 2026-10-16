@@ -1,3 +1,13 @@
+# RC4.237 P0 release/cache preparation — 20261015T1756Z-v314
+
+Generation: `20261015T1756Z-v314`
+Handoff generation: `20261015T1756Z-v314`
+Local candidate: v11.8.0-rc4.237; reviewed functional source `cab53e003dd013b8687096dd024abcc0fd673de5`.
+Gate: RC4237_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Version/cache-only runtime change; P0 WATCH, strategy-HOLD and evidence-fence behavior preserved.
+Package/hash/commit receipt: artifacts/rc4237-release-preparation/. See docs/PITTI_RC4237_RELEASE_PREPARATION.md.
+Existing rc4.236 Preview and Production remain unchanged. Historical material follows.
+
 # RC4.236 local Android reliability repair — 20261013T1917Z-v313
 
 Generation: `20261013T1917Z-v313`
