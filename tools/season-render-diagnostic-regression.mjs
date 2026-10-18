@@ -9,7 +9,7 @@ function fixture(){
  const box={Date:class extends Date{static now(){return now}},console:{error(){}},els,lastDraftContext:c,lastPostDraftPairs:[],
   seasonUiYield:async()=>{},seasonDecisionDeadline:()=>2000,seasonLineupHtml:()=>'',renderRosterBenchAudit:()=>{},renderRosterFaAudit:()=>{},renderTradeWorkspace:()=>{},renderWaiverWorkspace:()=>{},renderSeasonActionBoard:()=>{},scheduleSeasonDecisionExpiry:()=>{}};
  vm.createContext(box);vm.runInContext(app.slice(app.indexOf('let seasonRenderQueued='),app.indexOf('\nlet seasonLiveRefreshPromise')),box);
- for(const name of ['runSeasonSurface','blockSeasonDependentSurface','rerenderPostDraftFromContext'])vm.runInContext(source(name),box);
+ for(const name of ['seasonTradeDiagnostic','runSeasonSurface','blockSeasonDependentSurface','rerenderPostDraftFromContext'])vm.runInContext(source(name),box);
  const trace=box.seasonRenderPassCurrent.diagnostic;
  return{box,els,c,trace,setNow:v=>now=v};
 }

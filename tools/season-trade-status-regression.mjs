@@ -27,3 +27,29 @@ const run=b.seasonRunWork;b.seasonRunWork=(...args)=>run(...args).then(v=>{b.sea
 const bad=b.seasonTradeBlocker('PROJECTION_UNAVAILABLE',{p:{id:'x',name:'<img onerror=alert(1)>'.repeat(30),team:'MIN'}},'OWN_BEFORE','projected_points');assert(bad.player.length<=80);assert.doesNotMatch(b.seasonTradeSummaryHtml({...missing.s,blockers:[bad]}),/<img/);
 assert.match(b.seasonTradeSummaryHtml(b.seasonSummarizeTradeFunnel([])),/Kein Paket erzeugt/);
 console.log('TRADE_STATUS_PASS '+JSON.stringify({comparedOriginalDecisions:compared,results,bye:'NO_AUTHORITATIVE_BYE_CONTRACT; claimed BYE remains unavailable',snapshotIsolation:'PASS',domEscaping:'PASS'}));
+
+// Independent closeout counterprobes: terminal status and committed presentation.
+function statusFixture(){const f=new Function('fs','vm','assert',text.slice(text.indexOf('const original='),text.indexOf('const decision='))+';return {b,season,mine,opp,functionSource};')(fs,vm,assert);vm.runInContext('async '+f.functionSource('runSeasonSurface'),f.b);return f;}
+{
+ const {b,season}=statusFixture(),fresh=season.generated_at;
+ const render=()=>b.runSeasonSurface('Trades',()=>b.renderTradeWorkspace([],{},1,10,true,{targets:[],cooperative:true}),b.els.tradeStatus,b.els.tradeList);
+ season.generated_at=Date.now()-600000;assert.equal((await render()).ok,true);assert.equal(b.seasonTradeDiagnostic().status,'BLOCKED_OWNERSHIP');assert.equal(b.els.tradeList.innerHTML,'');assert.equal(b.seasonTradeDiagnostic().watchDisplayed,undefined);
+ season.generated_at=fresh;assert.equal((await render()).ok,true);assert.equal(b.seasonTradeDiagnostic().status,'CURRENT');assert.equal(b.seasonTradeDiagnostic().watchDisplayed,0);
+}
+for(const failure of ['validation','dom']){
+ const {b,mine,opp}=statusFixture(),g=b.seasonDrainWorkSync(b.seasonTradeOfferWork(mine,opp,opp[2])),target={...g,slot:2,x:opp[2]};
+ const render=()=>b.runSeasonSurface('Trades',()=>b.renderTradeWorkspace([],{},1,10,true,{targets:[target]}),b.els.tradeStatus,b.els.tradeList);
+ assert.equal((await render()).ok,true);assert.equal(b.seasonTradeDiagnostic().watchDisplayed,3);
+ if(failure==='validation'){const original=b.renderTradeWorkspace;b.renderTradeWorkspace=(...args)=>{if(args[5]?.advisoryValidated)b.validateBooneTradeValueSnapshot=()=>{throw new TypeError('synthetic presentation failure')};return original(...args);};}
+ else{let html=b.els.tradeList.innerHTML,once=true;Object.defineProperty(b.els.tradeList,'innerHTML',{get:()=>html,set:v=>{if(once){once=false;throw Error('synthetic DOM failure');}html=v;},configurable:true});}
+ assert.equal((await render()).ok,false);assert.equal(b.els.tradeList.innerHTML,'');assert.equal(b.seasonTradeDiagnostic().status,'FAILED');assert.equal(b.seasonTradeDiagnostic().watchDisplayed,undefined);
+}
+for(const replacement of ['same revision','new revision']){
+ const {b,mine,opp}=statusFixture(),g=b.seasonDrainWorkSync(b.seasonTradeOfferWork(mine,opp,opp[2])),target={...g,slot:2,x:opp[2]},run=b.seasonRunWork;let release;
+ b.seasonRunWork=(...args)=>new Promise(resolve=>{release=()=>resolve(run(...args));});
+ const old=b.runSeasonSurface('Trades',()=>b.renderTradeWorkspace([],{},1,10,true,{targets:[target]}),b.els.tradeStatus,b.els.tradeList);
+ b.seasonRunWork=run;if(replacement==='new revision')b.seasonRenderRevision++;
+ await b.runSeasonSurface('Trades',()=>b.renderTradeWorkspace([],{},1,10,true,{targets:[target]}),b.els.tradeStatus,b.els.tradeList);
+ const html=b.els.tradeList.innerHTML;assert.equal(b.seasonTradeDiagnostic().status,'CURRENT');release();assert.equal((await old).ok,false);assert.equal(b.els.tradeList.innerHTML,html);assert.equal(b.seasonTradeDiagnostic().status,'CURRENT');assert.equal(b.seasonTradeDiagnostic().watchDisplayed,3);
+}
+console.log('TRADE_TERMINAL_PUBLICATION_PASS ownership expiry/recovery, success, validation/DOM failure, same/new revision overlap');

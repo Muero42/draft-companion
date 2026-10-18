@@ -12,7 +12,7 @@ for(const native of [false,true]){
 }
 // Loading is distinct from a completed domain HOLD; errors never publish results.
 {
- const b={console:{error(){}},els:{waiverStatus:{}},seasonRenderPassCurrent:()=>true};vm.createContext(b);vm.runInContext(extract(app,'runSeasonSurface'),b);
+ const b={console:{error(){}},els:{waiverStatus:{}},seasonRenderPassCurrent:()=>true};vm.createContext(b);vm.runInContext(extract(app,'seasonTradeDiagnostic'),b);vm.runInContext(extract(app,'runSeasonSurface'),b);
  let done;const status={},list={innerHTML:''};const p=b.runSeasonSurface('FA-vs-Roster',()=>new Promise(r=>done=r),status,list);
  assert.match(b.els.waiverStatus.textContent,/wird berechnet/);assert.match(status.textContent,/noch kein Ergebnis/);done();assert((await p).ok);
  await b.runSeasonSurface('Trades',()=>{throw Error('SEASON_RENDER_SUPERSEDED')},status,list);assert.match(status.textContent,/FAIL-CLOSED/);assert.equal(list.innerHTML,'');
