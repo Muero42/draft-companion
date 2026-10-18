@@ -1,3 +1,13 @@
+# RC4.238 isolated Preview packaging — 20261018T1656Z-v315
+
+Generation: `20261018T1656Z-v315`
+Handoff generation: `20261018T1656Z-v315`
+
+Reviewed functional source: fc26e0807f8b119665bb38524dfe95f47b4bc524. Local version v11.8.0-rc4.238.
+Gate: RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only preparation; docs/PITTI_RC4238_PREVIEW_PREPARATION.md.
+Historical evidence follows unchanged.
+
 # RC4.237 P0 release/cache preparation — 20261015T1756Z-v314
 
 Generation: `20261015T1756Z-v314`
