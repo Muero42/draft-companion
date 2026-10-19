@@ -164,9 +164,9 @@
     "packageReferenceRun": "RUN_AND_ENVIRONMENT_SCOPED_ARCHIVE_SHA_NONCANONICAL",
     "deployedPagesVersion": "v11.8.0-rc4.230",
     "deployedPagesAppByteParityWithMain": true,
-    "currentResearchGate": "RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+    "currentResearchGate": "RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
     "exactNextAction": "Local rc4.236 Android reliability repair: fair native scheduler yields, truthful pending status, and no late old-context source wakeup. Preserve all evidence, revision, identity and News fail-closed gates. One tested local commit; publication and physical acceptance remain pending.",
-    "runtimeVersion": "v11.8.0-rc4.238",
+    "runtimeVersion": "v11.8.0-rc4.239",
     "latestEvidenceBackup": "Draft backups remain immutable historical evidence only; current roster comes from Sleeper league state.",
     "latestDeviceEvidence": {
       "version": "v11.8.0-rc4.231",
@@ -189,14 +189,14 @@
     },
     "pr98LatestCI": "HISTORICAL/SUPERSEDED by #100/#101/#102; never use as current gate",
     "reconciledBaseMain": "a7f27740d33a7a39127d51515cc2fd8c3d9f28ff",
-    "nextGate": "RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+    "nextGate": "RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
     "packageReferenceScope": "RC4230 local 18-file diagnostic runtime; no archive or publication claim",
     "localCandidatePackage": {
-      "version": "v11.8.0-rc4.238",
+      "version": "v11.8.0-rc4.239",
       "files": 18,
       "sha256": null,
       "status": "LOCAL_CANDIDATE_NOT_PUBLISHED",
-      "source_scope": "REVIEWED_TRADE_STATUS_RELEASE_CACHE_ONLY",
+      "source_scope": "REVIEWED_PRESENTATION_RELEASE_CACHE_ONLY",
       "runtime_identity_head": null,
       "head_binding": "LOCAL_COMMIT_HEAD_AFTER_VALIDATION"
     },
@@ -319,30 +319,30 @@
     "authorityContinuation": {
       "status": "LOCAL_UNPUBLISHED",
       "branch": "codex/p0-advisory-output",
-      "current_gate": "RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+      "current_gate": "RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
       "physical_executable": false,
       "canonical_main": "309430900c32af7f2ae99b855bdd042aaf166bb7",
       "canonical_tree": "6e32b4596986dd9f2e66220d807b92112d438c2e",
       "sequence": [
-        "RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
+        "RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
       ],
       "exact_head_rule": "Local rc4.236 Android reliability repair: fair native scheduler yields, truthful pending status, and no late old-context source wakeup. Preserve all evidence, revision, identity and News fail-closed gates. One tested local commit; publication and physical acceptance remain pending."
     },
     "runtimeCandidate": {
-      "version": "v11.8.0-rc4.238",
+      "version": "v11.8.0-rc4.239",
       "branch": "codex/p0-advisory-output",
-      "base": "fc26e0807f8b119665bb38524dfe95f47b4bc524",
+      "base": "b3855a423bf07704a003cd2990754d3ac3c6f222",
       "canonical_base": "309430900c32af7f2ae99b855bdd042aaf166bb7",
       "status": "LOCAL_UNPUBLISHED",
       "head_binding": "LOCAL_COMMIT_HEAD_AFTER_VALIDATION",
       "head_sha": null,
       "tree_sha": null,
-      "gate": "RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
-      "next_gate": "RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+      "gate": "RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+      "next_gate": "RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
       "exact_head_ci": "NOT_RUN",
       "cloud_validation": "NOT_RUN",
       "parser_carry_forward_applies": false,
-      "scope": "STATUS_REPAIR_RELEASE_CACHE_IDENTITY_ONLY",
+      "scope": "PRESENTATION_DIAGNOSTIC_RELEASE_CACHE_ONLY",
       "published": false,
       "merged": false,
       "deployed": false,
@@ -357,12 +357,12 @@
       "news_bridge_implemented": true,
       "news_source_activated": false,
       "background_push_proven": false,
-      "reviewed_functional_head": "fc26e0807f8b119665bb38524dfe95f47b4bc524"
+      "reviewed_functional_head": "b3855a423bf07704a003cd2990754d3ac3c6f222"
     }
   },
-  "currentGate": "RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
-  "handoffGeneration": "20261018T1656Z-v315",
-  "handoff_generation": "20261018T1656Z-v315",
+  "currentGate": "RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+  "handoffGeneration": "20261019T0608Z-v316",
+  "handoff_generation": "20261019T0608Z-v316",
   "statusCommand": {
     "trigger": "STATUS",
     "meaning": "Report current known PITTI state only.",
@@ -387,12 +387,12 @@
     "tradeValueEvidence": "Automatically ingest current Justin Boone/Yahoo weekly ROS charts server-side; QB=1QB, RB/WR/TE=HALF; require all positions, fresh provenance and unambiguous Sleeper mapping or fail closed.",
     "faabBasis": "All recommendation percentages use original league FAAB budget; absolute units use the same basis and are capped by actual remaining FAAB."
   },
-  "currentResearchGate": "RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+  "currentResearchGate": "RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
   "exactNextAction": "Local rc4.236 Android reliability repair: fair native scheduler yields, truthful pending status, and no late old-context source wakeup. Preserve all evidence, revision, identity and News fail-closed gates. One tested local commit; publication and physical acceptance remain pending.",
   "qb_policy_reference": "PITTI_CURRENT_STATE.json:qb_policy",
   "draftQb2Contract": "DRAFT_ONLY: after QB1 exclude QB2 recommendations/drafting until a future explicit user decision. Season exceptions never supersede this draft strategy.",
-  "updated_at": "2026-10-18T16:56:35Z",
-  "updatedAt": "2026-10-18T16:56:35Z",
+  "updated_at": "2026-10-19T06:08:00Z",
+  "updatedAt": "2026-10-19T06:08:00Z",
   "codexBudgetGuard": {
     "mandatoryInEveryCodexWorkPackage": true,
     "persistentAcrossChatsAndHandoffs": true,
@@ -426,17 +426,17 @@
     "approvalBoundary": "Local repository operations required by the bounded engineering task are preapproved; this does not expand task scope."
   },
   "p0_advisory": {
-    "status": "LOCAL_PRESENTATION_DIAGNOSTIC_NOT_INSTALLABLE",
-    "reviewed_functional_head": "fc26e0807f8b119665bb38524dfe95f47b4bc524",
-    "reviewed_functional_tree": "b9a4db0afc3c9032f6b2c0528fd84c62856048f5",
-    "review": "EXACT_COMMIT_PASS accepted by user; independent chat review",
-    "release_identity": "v11.8.0-rc4.238",
-    "generation": "20261018T1656Z-v315",
-    "report": "docs/PITTI_TRADE_PRESENTATION_DIAGNOSTIC.md",
-    "functional_evidence": "355/361 full Strict plus six focused closures; NOT clean 361/361",
+    "status": "LOCAL_PREVIEW_PACKAGE_AUTHORIZATION_REQUIRED",
+    "reviewed_functional_head": "b3855a423bf07704a003cd2990754d3ac3c6f222",
+    "reviewed_functional_tree": "fc6ae7bf10953efbcbf14c1455e816dd2f3dbb11",
+    "review": "EXACT_COMMIT_PASS artifacts/presentation-independent-b3855a42-20261019/REVIEW.md",
+    "release_identity": "v11.8.0-rc4.239",
+    "generation": "20261019T0608Z-v316",
+    "report": "docs/PITTI_RC4239_PREVIEW_PREPARATION.md",
+    "functional_evidence": "Prior exact source Strict 364/364; new packaging evidence separate",
     "publication_authorized": false,
     "android_acceptance": "PENDING",
-    "next_gate": "INDEPENDENT_EXACT_COMMIT_PRESENTATION_REVIEW",
-    "base_head": "b6f9dd109f36d136d9d7f44cd59c5bb706d11a54"
+    "android_root_cause": "UNPROVEN",
+    "next_gate": "RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
   }
 }
