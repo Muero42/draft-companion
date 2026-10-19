@@ -4,7 +4,9 @@ for(const token of [
 "SEASON_RANKING_AUTO_MS=3*60*60*1000",
 "SEASON_RANKING_RETRY_MS=45*60*1000",
 "Weekly Evidence älter als 3 Std. · automatische Prüfung wird versucht.",
-"FantasyPros Weekly Projections verifiziert · Expert-Ranks/Matchup-Lanes bleiben separat fail-closed.",
+"Sleeper/Rotowire-Fallback-Projektionen verifiziert",
+"coverage.sourceLabel",
+"Expert-Ranks/Matchup-Lanes bleiben separat fail-closed.",
 // Manual Season controls were retired by rc4.176. Protect the automatic path.
 "void refreshSeasonRankings({auto:true});",
 "if(!force&&valid&&last&&now-last<SEASON_RANKING_AUTO_MS)",

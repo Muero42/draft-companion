@@ -1,7 +1,7 @@
 import fs from 'node:fs';import crypto from 'node:crypto';import assert from 'node:assert/strict';
 export const statusPreviewBinding=()=>JSON.parse(fs.readFileSync(new URL('./fixtures/rc4238/release-binding.json',import.meta.url)));
 export const statusPreviewBlob=text=>{const b=Buffer.from(text.replace(/\r\n/g,'\n'));return crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');};
-export const beforeStatusPreviewRuntime=text=>text.replaceAll('v11.8.0-rc4.238','v11.8.0-rc4.237');
+export function beforeStatusPreviewRuntime(text){for(const p of [...(statusPreviewBinding().runtimePatches||[])].reverse()){if(!text.includes(p.value))continue;assert.equal(text.split(p.value).length,2,'unique presentation inverse');text=text.replace(p.value,p.old);}return text.replaceAll('v11.8.0-rc4.238','v11.8.0-rc4.237');}
 export function beforeStatusPreviewAuthority(d){
  if(d['PITTI_CURRENT_STATE.json']?.authority?.source_candidate!=='v11.8.0-rc4.238')return d;
  const copy=structuredClone(d),f=statusPreviewBinding();

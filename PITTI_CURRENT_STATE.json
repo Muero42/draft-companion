@@ -4265,16 +4265,17 @@
     "publication_authorized": false
   },
   "p0_advisory": {
-    "status": "LOCAL_PREVIEW_PACKAGE_AUTHORIZATION_REQUIRED",
+    "status": "LOCAL_PRESENTATION_DIAGNOSTIC_NOT_INSTALLABLE",
     "reviewed_functional_head": "fc26e0807f8b119665bb38524dfe95f47b4bc524",
     "reviewed_functional_tree": "b9a4db0afc3c9032f6b2c0528fd84c62856048f5",
     "review": "EXACT_COMMIT_PASS accepted by user; independent chat review",
     "release_identity": "v11.8.0-rc4.238",
     "generation": "20261018T1656Z-v315",
-    "report": "docs/PITTI_RC4238_PREVIEW_PREPARATION.md",
+    "report": "docs/PITTI_TRADE_PRESENTATION_DIAGNOSTIC.md",
     "functional_evidence": "355/361 full Strict plus six focused closures; NOT clean 361/361",
     "publication_authorized": false,
     "android_acceptance": "PENDING",
-    "next_gate": "RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
+    "next_gate": "INDEPENDENT_EXACT_COMMIT_PRESENTATION_REVIEW",
+    "base_head": "b6f9dd109f36d136d9d7f44cd59c5bb706d11a54"
   }
 }
