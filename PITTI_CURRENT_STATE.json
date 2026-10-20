@@ -2432,10 +2432,10 @@
     "status": "PASS",
     "ready": true,
     "secondPass": true,
-    "resume": "RC4.230 PR233 MERGED at d304b9f31547eb34fc7eb0037fab640497ed3360 / cebf9854f4e00422361d19eea557549c395f3988. Seven postmerge workflows PASS; Cloud Strict 314/314 PASS; Pages SUCCESS deployment b9f13bd5-6aa8-4688-a183-893aec8af333. Source Production proven; physical acceptance UNPROVEN. FILTER_NOT_HONORED / CONCLUSIVE_ROUTE_UNUSABLE; no adapter/persistence/consumer. No new Preview/provider audit. Publish authority-only branch, then external PR creation and exact-head CI; no further merge/deploy authorization.",
+    "resume": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
     "transaction_in_progress": false,
     "qb_policy_reference": "PITTI_CURRENT_STATE.json:qb_policy",
-    "refresh_scope": "V306_RC4230_DIAGNOSTIC_RELEASE_BINDING",
+    "refresh_scope": "V317_RC4240_ACTIVE_CONTINUATION_RECONCILIATION",
     "readiness_scope": "STRUCTURAL_HANDOFF_ONLY_NOT_DEVICE_ACCEPTANCE"
   },
   "status": "RELEASE_CANDIDATE_UNMERGED",
@@ -4116,7 +4116,7 @@
     "reviewed_functional_head": "82e2e602412d041ab96e06e9cee216a54b88f589"
   },
   "updatedAt": "2026-10-20T06:45:00Z",
-  "exactNextAction": "RC4.230 PR233 MERGED at d304b9f31547eb34fc7eb0037fab640497ed3360 / cebf9854f4e00422361d19eea557549c395f3988. Seven postmerge workflows PASS; Cloud Strict 314/314 PASS; Pages SUCCESS deployment b9f13bd5-6aa8-4688-a183-893aec8af333. Source Production proven; physical acceptance UNPROVEN. FILTER_NOT_HONORED / CONCLUSIVE_ROUTE_UNUSABLE; no adapter/persistence/consumer. No new Preview/provider audit. Publish authority-only branch, then external PR creation and exact-head CI; no further merge/deploy authorization.",
+  "exactNextAction": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
   "week4_season_readiness": {
     "classification": "WEEK4_SEASON_READY_LOCAL_CANDIDATE",
     "version": "v11.8.0-rc4.212",
@@ -4186,7 +4186,7 @@
     "sequence": [
       "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
     ],
-    "exact_head_rule": "Local rc4.236 Android reliability repair: fair native scheduler yields, truthful pending status, and no late old-context source wakeup. Preserve all evidence, revision, identity and News fail-closed gates. One tested local commit; publication and physical acceptance remain pending."
+    "exact_head_rule": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint."
   },
   "runtime_candidate": {
     "version": "v11.8.0-rc4.240",

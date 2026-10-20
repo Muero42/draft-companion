@@ -25,6 +25,37 @@ export const PREVIOUS_MAIN='4d78271c325426c85e94e12be6e521547cdeaa34',PREVIOUS_T
 const AT='2026-10-03T16:01:33Z',V='v11.8.0-rc4.215',PR=215,DEPLOY='ec99d1fa-6eea-4448-9047-e881bcd025ce',CHECK=109437418574;
 const core=['PITTI_CURRENT_STATE.json','PITTI_EXECUTION_LOCK.json','PITTI_COMMAND_CONTRACTS.json','PITTI_HANDOFF_SEAL.json'],docs=['PITTI_NEW_CHAT_BOOTSTRAP.md','NEW_CHAT_HANDOFF_CURRENT.md','HANDOFF_COMPLETENESS_MATRIX.md','PITTI_AUTO_PREFLIGHT.md','PITTI_PROJECT_STATE.md','README.md','docs/PITTI_RC4216_DECISION_QUALITY.md'];
 export function loadAuthority(root='.'){return Object.fromEntries([...core,...docs,'app.js'].map(p=>[p,core.includes(p)?JSON.parse(fs.readFileSync(path.join(root,p),'utf8')):fs.readFileSync(path.join(root,p),'utf8')]));}
+// Validate only the live surface, never reconstructed historical authority.
+export function validateActiveContinuation(d){
+ const c=d[core[0]],l=d[core[1]],k=d[core[2]],s=d[core[3]],errors=[];
+ const gate=c?.nextGate,action=c?.exactNextAction,version=c?.authority?.source_candidate;
+ if(typeof gate!=='string'||!gate||typeof version!=='string'||!version||
+    typeof action!=='string'||!action.includes(gate)||!action.includes(version))
+  errors.push('active continuation must name its current source candidate and gate');
+ const actions=[
+  ['CURRENT handoff.resume',c?.handoff?.resume],['LOCK handoff.resume',l?.handoff?.resume],
+  ['LOCK exactNextAction',l?.exactNextAction],['COMMAND exactNextAction',k?.exactNextAction],
+  ['COMMAND boundary exactNextAction',k?.currentBoundary?.exactNextAction],
+  ['COMMAND boundary sourceAuthority',k?.currentBoundary?.sourceAuthority],
+  ['CURRENT exact_head_rule',c?.authority_continuation?.exact_head_rule],
+  ['LOCK exact_head_rule',l?.authorityContinuation?.exact_head_rule],
+  ['COMMAND exact_head_rule',k?.currentBoundary?.authorityContinuation?.exact_head_rule],
+  ['SEAL exact_head_rule',s?.authority_continuation?.exact_head_rule]
+ ];
+ for(const [name,value]of actions)if(typeof value!=='string'||value!==action)errors.push(name+' active continuation mismatch');
+ const gates=[
+  ['LOCK nextGate',l?.nextGate],['COMMAND currentGate',k?.currentGate],
+  ['COMMAND currentResearchGate',k?.currentResearchGate],
+  ['COMMAND boundary nextGate',k?.currentBoundary?.nextGate],
+  ['COMMAND season nextGate',k?.seasonCompanion?.nextGate],
+  ['CURRENT continuation gate',c?.authority_continuation?.current_gate],
+  ['LOCK continuation gate',l?.authorityContinuation?.current_gate],
+  ['COMMAND continuation gate',k?.currentBoundary?.authorityContinuation?.current_gate],
+  ['SEAL continuation gate',s?.authority_continuation?.current_gate]
+ ];
+ for(const [name,value]of gates)if(typeof value!=='string'||value!==gate)errors.push(name+' active gate mismatch');
+ return errors;
+}
 export function validateContinuationEvidence(e){const x=[];if(e?.fresh!==true||e?.repo!=='Muero42/draft-companion'||e?.canonicalBranch!=='main')x.push('fresh canonical Git/GitHub identity required');if(!/^[a-f0-9]{40}$/.test(e?.head??'')||!/^[a-f0-9]{40}$/.test(e?.canonicalHead??'')||e?.clean!==true)x.push('verified HEADs and clean worktree required');if(e?.prState==='OPEN'){if(e.prHead!==e.head||e.branch==='main'||!e.branch)x.push('open PR exact-head branch evidence required');}else if(e?.prState==='MERGED'){if(e.branch!=='main'||e.head!==e.canonicalHead||e.containingCommitVerified!==true)x.push('merged canonical containment evidence required');}else x.push('verified PR state required');const req=['project_guardrails','release_contract_v2','candidate_package'],checks=Array.isArray(e?.checks)?e.checks:[];if(e?.ciHead!==e?.head||checks.length!==req.length||!req.every(n=>checks.filter(z=>z?.name===n&&z.result==='PASS').length===1))x.push('all three unambiguous exact-head checks required');if(e?.authorizedWorkPackage!==true)x.push('current user authorization required');return x;}
 export function validatePhysicalPrerequisites(e){const errors=validateContinuationEvidence(e);if(e?.publicationExactHeadPass!==true||e?.rc4226Merged!==true||e?.postmergeChecksPass!==true||e?.prState!=='MERGED')errors.push('rc4217 publication/merge and postmerge checks required');if(e?.canonicalHead!==CANONICAL||e?.authorityParent!=='c4f067a0ee9acb0d91f46ac6f9e116d073d2f915'||e?.canonicalTree!==CANONICAL_TREE)errors.push('fresh post-rc4217 canonical identity required');if(e?.production?.status!=='SUCCESS'||e?.production?.sourceCommit!==e?.canonicalHead||e?.production?.tree!==e?.canonicalTree||!e?.production?.deploymentId)errors.push('successful exact post-rc4217 Production required');if(e?.runtimeVersion!=='v11.8.0-rc4.226'||e?.runtimeFileCount!==18||e?.reviewedCandidateHead!==REVIEWED||e?.runtimeIdentityBase!==e?.reviewedCandidateHead||e?.runtimeBlobsIdentical!==true)errors.push('rc4.217 reviewed runtime identity required');return errors;}
 export function validateAuthority(d){if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.240')return validateEvidencePreviewAuthority(d,validateAuthority);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.239')return validateDiagnosticPreviewAuthority(d,validateAuthority);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.238')return validateStatusPreviewAuthority(d,validateAuthority);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.237')return validateP0ReleaseAuthority(d,validateAuthority);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.236')return validateReliabilityAuthority(d,validateAuthority);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.235')return validateGameRefreshAuthority(d,validateAuthority);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.234')return validateBootstrapAuthority(d,validateAuthority);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.233')return validateNewsAuthority(d,validateAuthority);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.232')return validateRc4232Authority(d,validateAuthority);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.231')return validateRc4231Authority(d,validateAuthority);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.230')return validateRc4230Authority(d);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.229')return validateRc4229Authority(d);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.228')return validateRc4228Authority(d);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.227')return validateRc4227Authority(d);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.226')return validateRc4226Authority(d);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.225')return validateRc4225Authority(d);if(d[core[0]]?.authority?.source_candidate==='v11.8.0-rc4.224')return validateRc4224Authority(d);const e=[],ok=(v,p,m)=>{if(!v)e.push(p+': '+m)},c=d[core[0]],l=d[core[1]],k=d[core[2]],s=d[core[3]],a=c.authority?.rc4215_source_production;

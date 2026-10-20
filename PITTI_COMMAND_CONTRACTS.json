@@ -158,14 +158,14 @@
   "currentBoundary": {
     "productionControl": "v11.8.0-rc4.230 Production d304b9f31547eb34fc7eb0037fab640497ed3360 / tree cebf9854f4e00422361d19eea557549c395f3988 / deployment b9f13bd5-6aa8-4688-a183-893aec8af333 DEPLOYED_SUCCESS; PR233 MERGED; postmerge 7/7 SUCCESS; Strict 314/314 PASS; physical acceptance UNPROVEN.",
     "androidAuthority": "rc4.231 USER_REPORTED_PARTIAL_PASS roster/projections/Start-Sit; persistent generic HOLD on Waiver and Trades after loading; repair NOT physically accepted; exact deployed commit not verified.",
-    "sourceAuthority": "Local rc4.236 Android reliability repair: fair native scheduler yields, truthful pending status, and no late old-context source wakeup. Preserve all evidence, revision, identity and News fail-closed gates. One tested local commit; publication and physical acceptance remain pending.",
+    "sourceAuthority": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
     "latestPackageReextract": "NO_NEW_REEXTRACTION_EVIDENCE; 18 reviewed runtime blobs and 17 served static files verified.",
     "latestPackageSha256": null,
     "packageReferenceRun": "RUN_AND_ENVIRONMENT_SCOPED_ARCHIVE_SHA_NONCANONICAL",
     "deployedPagesVersion": "v11.8.0-rc4.230",
     "deployedPagesAppByteParityWithMain": true,
     "currentResearchGate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
-    "exactNextAction": "Local rc4.236 Android reliability repair: fair native scheduler yields, truthful pending status, and no late old-context source wakeup. Preserve all evidence, revision, identity and News fail-closed gates. One tested local commit; publication and physical acceptance remain pending.",
+    "exactNextAction": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
     "runtimeVersion": "v11.8.0-rc4.240",
     "latestEvidenceBackup": "Draft backups remain immutable historical evidence only; current roster comes from Sleeper league state.",
     "latestDeviceEvidence": {
@@ -326,7 +326,7 @@
       "sequence": [
         "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
       ],
-      "exact_head_rule": "Local rc4.236 Android reliability repair: fair native scheduler yields, truthful pending status, and no late old-context source wakeup. Preserve all evidence, revision, identity and News fail-closed gates. One tested local commit; publication and physical acceptance remain pending."
+      "exact_head_rule": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint."
     },
     "runtimeCandidate": {
       "version": "v11.8.0-rc4.240",
@@ -379,7 +379,7 @@
     "observedTransactionCanary": "HISTORICAL rc4.160 device: Harrison Mevis rostered, Tank Bigsby absent, Zach Charbonnet Reserve/IR",
     "rc4161Fix": "live FA ownership pool is independent from expert ranking hydration; zero ranked join must never imply HOLD",
     "regression": "tools/season-fa-ownership-regression.mjs is mandatory in candidate package gate",
-    "nextGate": "RC4227_EXACT_HEAD_CLOUD_VALIDATION_PENDING",
+    "nextGate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
     "leagueState": "Persist all ten Sleeper rosters plus manager mapping, starter/reserve/taxi, waiver position, FAAB used/remaining and current transaction-round evidence.",
     "waiverCompetition": "Opponent bid estimates are distributions/bands driven primarily by current roster need and remaining FAAB, with bounded current-season transaction and historical-manager priors.",
     "qb2SeasonException": "No generic in-season QB2 ban. Evaluate upside/value vs active roster cost; when D/ST is still missing, include the second future active drop and same-bye penalty.",
@@ -388,7 +388,7 @@
     "faabBasis": "All recommendation percentages use original league FAAB budget; absolute units use the same basis and are capped by actual remaining FAAB."
   },
   "currentResearchGate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
-  "exactNextAction": "Local rc4.236 Android reliability repair: fair native scheduler yields, truthful pending status, and no late old-context source wakeup. Preserve all evidence, revision, identity and News fail-closed gates. One tested local commit; publication and physical acceptance remain pending.",
+  "exactNextAction": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
   "qb_policy_reference": "PITTI_CURRENT_STATE.json:qb_policy",
   "draftQb2Contract": "DRAFT_ONLY: after QB1 exclude QB2 recommendations/drafting until a future explicit user decision. Season exceptions never supersede this draft strategy.",
   "updated_at": "2026-10-20T06:45:00Z",

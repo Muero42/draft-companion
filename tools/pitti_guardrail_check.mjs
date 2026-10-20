@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import {AUTHORITY_GATE,loadAuthority,validateAuthority} from './postmerge-authority-contract.mjs';
+import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
 const fail=(msg)=>{console.error(`PITTI_GUARDRAIL_FAIL: ${msg}`);process.exitCode=1};
 const must=(cond,msg)=>{if(!cond)fail(msg)};
@@ -28,6 +28,7 @@ const emergencyQueueContract=text('tools/emergency-queue-contract.mjs');
 const current=JSON.parse(text('PITTI_CURRENT_STATE.json'));
 const seal=JSON.parse(text('PITTI_HANDOFF_SEAL.json'));
 for(const error of validateAuthority(loadAuthority())) fail(error);
+for(const error of validateActiveContinuation(loadAuthority())) fail(error);
 
 const candidatePreflight=process.env.PITTI_CANDIDATE_PREFLIGHT==='1';
 const candidateVersion=(app.match(/const APP_VERSION='([^']+)'/)||[])[1]||'';
