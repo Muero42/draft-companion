@@ -30,7 +30,8 @@ b.seasonUiYield=()=>new Promise(resolve=>setTimeout(()=>{sentinels++;assert.equa
 started=performance.now();await b.renderTradeWorkspace([],{},1,10,true,{targets:[{...target,offers:[]}]});
 const after={ms:performance.now()-started,reads,parses,units,sentinels,totalDecisions,maxUnitMs:Math.max(...units.map(x=>x.ms))};
 assert(totalDecisions===3&&sentinels>=3);assert(units.every(x=>x.decisions<=1));
-assert(b.els.tradeList.innerHTML.endsWith(beforeHtml),'byte-identical WATCH output');
+const researchSuffix=b.seasonTradeResearchPresentation({rows:[],eligible:0}).html;
+assert(b.els.tradeList.innerHTML.endsWith(beforeHtml+researchSuffix),'byte-identical WATCH output followed only by empty research section');
 assert(parses<before.parses,'per-unit parsing replaces repeated storage parsing');
 b.seasonReadUnit=realUnit;b.seasonTradeDecision=realDecision;b.store.get=(k,def)=>cache.get(k)??def;
 // Every cancellation must leave the newer surface untouched, never publish partial cards.

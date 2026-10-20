@@ -4147,11 +4147,13 @@ function renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}
     return (async()=>{
       const targets=opts.targets||await seasonRunWork(seasonTradeTargetWork(picks,players,userSlot,teams),c,revision);
       current();
+      const research=await seasonRunWork(seasonTradeResearchWork(),c,revision);
+      current();
       const advisoryHtml=await seasonRunWork(seasonTradeAdvisoryWork(targets),c,revision);
       // A newer render may run between promise resolution and this continuation.
       current();
       seasonTradeDiagnostic.binding={context:c,revision,deadline,inputs};
-      return renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,{targets,advisoryHtml,advisoryValidated:true});
+      return renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,{targets,advisoryHtml,research,advisoryValidated:true});
     })();
   }
   // Sleeper roster_id is a league roster identifier, NOT the historical draft slot.
@@ -4159,7 +4161,8 @@ function renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}
   if(lastDraftContext?.season?.ok&&!seasonLiveAuthority(lastDraftContext.season)){seasonTradeDiagnostic.state='BLOCKED_OWNERSHIP';seasonTradeDiagnostic.binding=null;els.tradeStatus.textContent='HOLD · Live-Ownership abgelaufen; Kader neu verifizieren';els.tradeList.innerHTML='';return;}
   if(!draftComplete){els.tradeStatus.className='notice';els.tradeStatus.textContent='Trade Target Board wird nach Draftabschluss aktiv.';els.tradeList.innerHTML='';return;}
   const live=lastDraftContext?.season,targets=opts.targets||seasonDrainWorkSync(seasonTradeTargetWork(picks,players,userSlot,teams));
-  const completedFunnel={...seasonSummarizeTradeFunnel(targets),revision:seasonRenderRevision,gameSnapshotId:store.get(globalThis.PittiGameContextV1?.CACHE_KEY||'pitti.game-context.v1.current',null)?.snapshotId??null,watchDisplayed:(opts.advisoryHtml?.match(/class="coach advisory-card"/g)||[]).length,...seasonEvidenceContext(live),seasonGeneratedAt:live?.generated_at??null,weeklySnapshotId:store.get(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null)?.snapshotId??null,booneSnapshotId:store.get(BOONE_TRADE_VALUE_CACHE_KEY,null)?.snapshotId??null,capturedAt:Date.now()};
+  const research=seasonTradeResearchPresentation(opts.research);
+  const completedFunnel={...seasonSummarizeTradeFunnel(targets),researchEligible:research.eligible,researchDisplayed:research.displayed,revision:seasonRenderRevision,gameSnapshotId:store.get(globalThis.PittiGameContextV1?.CACHE_KEY||'pitti.game-context.v1.current',null)?.snapshotId??null,watchDisplayed:(opts.advisoryHtml?.match(/class="coach advisory-card"/g)||[]).length,...seasonEvidenceContext(live),seasonGeneratedAt:live?.generated_at??null,weeklySnapshotId:store.get(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null)?.snapshotId??null,booneSnapshotId:store.get(BOONE_TRADE_VALUE_CACHE_KEY,null)?.snapshotId??null,capturedAt:Date.now()};
 
   if(!opts.advisoryValidated)seasonTradeDiagnostic.binding={context:lastDraftContext,revision:seasonRenderRevision,deadline:seasonDecisionDeadline(lastDraftContext,Date.now()),inputs:seasonTradeInputIdentity()};
   els.tradeStatus.className='notice warn';
@@ -4181,7 +4184,7 @@ function renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}
     const invalidator='Neue Weekly-/Rollen-Evidence, Boone-Ausgabe, Ownership, Bye oder Kapazität; vor Versand vollständig neu verifizieren.';
     return `<article class="coach trade-offer-card"><div class="coach-head"><div><h3>${i+1}. ${esc(category)} · GET ${esc(offer.gets.map(x=>x.p.name).join(' + '))}</h3><div class="tiny">GIVE ${esc(offer.gives.map(x=>x.p.name).join(' + '))} · an ${esc(managerLabel)}${faab}</div></div><div class="score">${esc(d.acceptance.label)}</div></div><div class="tiny"><b>PITTI BENEFIT:</b> Weekly ${sign(d.ourGain)} Pkt · Bench-Replacement ${sign(d.benchGain)} Pkt · Nutzenindex ${d.ourUtility.toFixed(1)} (Bench-Gewicht 0,25; keine ROS-Projektion erfunden)</div><div class="tiny"><b>MARKET PRICE:</b> GIVE ${d.giveValue.toFixed(1)} / GET ${d.getValue.toFixed(1)} Boone · ${esc(d.marketClass)} · Abweichung ${d.fairnessPct.toFixed(1)}%</div><div class="tiny"><b>OPPONENT FIT:</b> Weekly ${sign(d.opponentGain)} Pkt · ${esc(needs||'keine zusätzliche Positionstiefe')}${d.opponentGain<=0?' · PITTI bewertet seine Startaufstellung als gleich oder schwächer; explorativ.':''}</div><div class="tiny"><b>ACCEPTANCE PLAUSIBILITY:</b> ${esc(d.acceptance.label)} · ausdrücklich heuristisch, unkalibriert · Confidence ${esc(d.managerEvidence.confidence)}</div><div class="tiny"><b>WHY THEY MIGHT ACCEPT:</b> ${esc(d.acceptance.reason)} Verifizierte Positionszugänge: ${d.managerEvidence.currentAcquisitions} im partiellen Transaktions-Snapshot W${esc(d.managerEvidence.transactionRound)}; keine vollständige Saisonhistorie. Draft-Evidence ${esc(d.managerEvidence.historicalMapping)}; nur bei exakter Owner-Zuordnung geschrumpft, kein Beweis für Bereitschaft.</div><div class="tiny"><b>WHY WE WANT IT:</b> Verifizierter Lineup-/Bench-Nutzen · ${esc(divergence||'keine verifizierte Buy-low/Sell-high-Divergenz')}</div><div class="tiny"><b>Fallback:</b> Weitere Pakete erst nach erneuter Evidenzprüfung.</div><div class="tiny"><b>INVALIDATOR:</b> ${esc(invalidator)}</div><div class="tiny">Kein Angebot automatisch senden.</div></article>`;
   }).join(''):seasonTradeSummaryHtml(completedFunnel);
-  els.tradeList.innerHTML+=opts.advisoryHtml||'';
+  els.tradeList.innerHTML+=(opts.advisoryHtml||'')+research.html;
   // Commit diagnostics only after both DOM writes succeeded.
   lastSeasonTradeFunnel=completedFunnel;seasonTradeDiagnostic.state='COMPLETED';
 }
@@ -4258,6 +4261,29 @@ function seasonTradeDiagnostic(){
   const current=f&&f.season===context.season&&f.week===context.week&&f.seasonGeneratedAt===c?.season?.generated_at&&now>=f.capturedAt&&now-f.capturedAt<300000&&binding&&binding.context===c&&binding.revision===seasonRenderRevision&&now<binding.deadline&&binding.inputs===seasonTradeInputIdentity();
   if(state==='COMPLETED'&&current&&lastSeasonTradeFunnel)return{...lastSeasonTradeFunnel,status:'CURRENT',calculationState:'COMPLETED'};
   return{status:state==='COMPLETED'?'SUPERSEDED':state,calculationState:state==='COMPLETED'?'SUPERSEDED':state,revision:seasonRenderRevision,previousResult:lastSeasonTradeFunnel?{status:'SUPERSEDED',revision:lastSeasonTradeFunnel.revision,capturedAt:lastSeasonTradeFunnel.capturedAt}:null};
+}
+function seasonTradeResearchIdentity(row,c){
+ const s=c?.season,id=String(row?.p?.id||''),owner=s?.ownership?.[id],rosters=s?.league_rosters||[],directory=c?.players?.[id];
+ return c===lastDraftContext&&seasonLiveAuthority(s)&&directory&&directory.position===row.p.pos&&!!(directory.full_name||directory.first_name)&&['QB','RB','WR','TE'].includes(row.p.pos)&&Number.isInteger(Number(s.my_roster?.roster_id))&&Number(s.my_roster.roster_id)>0&&row.p.name===(directory.full_name||[directory.first_name,directory.last_name].filter(Boolean).join(' '))&&row.p.team===(directory.team||'Team unbekannt')&&Number(row.slot)!==Number(s.my_roster.roster_id)&&Number(owner?.roster_id)===Number(row.slot)&&!owner?.reserve&&!owner?.taxi&&rosters.filter(r=>(r.players||[]).map(String).includes(id)).length===1&&rosters.some(r=>Number(r.roster_id)===Number(row.slot)&&(r.players||[]).map(String).includes(id)&&![...(r.reserve||[]),...(r.taxi||[])].map(String).includes(id));
+}
+function seasonTradeResearchWork(){return(function*(){
+ const c=lastDraftContext,s=c?.season,rows=[],seen=new Set();let eligible=0;
+ if(!seasonLiveAuthority(s))return {rows,eligible};
+ // Source order, not a value ranking. At most twelve visible research examples.
+ for(const roster of s.league_rosters)for(const id of roster.players||[]){
+  yield;
+  const player=c.players?.[String(id)]||{},row={p:{id:String(id),name:player.full_name||[player.first_name,player.last_name].filter(Boolean).join(' '),pos:player.position,team:player.team||'Team unbekannt'},slot:Number(roster.roster_id)};
+  if(seen.has(String(id))||!seasonTradeResearchIdentity(row,c))continue;seen.add(String(id));
+  const market=seasonWeeklyMetric(row.p,'trade_value',s),points=seasonWeeklyMetric(row.p,'projected_points',s);
+  if(market.status==='VERIFIED'||points.status!=='VERIFIED')continue;
+  eligible++;if(rows.length<12)rows.push({...row,points,marketStatus:market.status});
+ }
+ return {rows,eligible};
+})();}
+function seasonTradeResearchPresentation(research){
+ const c=lastDraftContext,now=Date.now(),rows=(research?.rows||[]).filter(r=>seasonTradeResearchIdentity(r,c)&&r.points.expiresAt>now);
+ const html='<div class="notice">Rechercheziele ohne verifizierten Marktwert: '+rows.length+' angezeigt; '+(research?.eligible||0)+' bei der Prüfung belegt. Maximal 12 Beispiele in Kaderreihenfolge, keine Rangliste oder vollständige Marktsuche. Keine WATCH- oder Paketbewertung.</div>'+rows.map(r=>'<article class="coach research-card"><h3>'+esc(r.p.name)+' · '+esc(r.p.team)+' · Roster '+esc(r.slot)+'</h3><div>Marktwert nicht verifiziert – Recherche möglich, Paketbewertung nicht möglich.</div><div>Wochenprojektion '+esc(r.points.value)+' Half-PPR · Quelle '+esc(r.points.sourceId)+' · '+esc(r.points.sourceUrl)+' · gültig bis '+esc(new Date(r.points.expiresAt).toISOString())+'</div><div>Marktquelle: '+esc(r.marketStatus)+' · Keine individuelle Expertenstimme oder positive Trade-Empfehlung.</div></article>').join('');
+ return {html,displayed:rows.length,eligible:research?.eligible||0};
 }
 function seasonTradeInputIdentity(){
   return JSON.stringify([store.get(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),store.get(BOONE_TRADE_VALUE_CACHE_KEY,null),store.get(globalThis.PittiGameContextV1?.CACHE_KEY||'pitti.game-context.v1.current',null)]);
