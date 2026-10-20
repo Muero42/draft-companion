@@ -1,3 +1,13 @@
+# RC4.240 isolated Preview packaging — 20261020T0645Z-v317
+
+Generation: `20261020T0645Z-v317`
+Handoff generation: `20261020T0645Z-v317`
+Reviewed functional source: 82e2e602412d041ab96e06e9cee216a54b88f589. Local version v11.8.0-rc4.240.
+Gate: RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4240_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
 # RC4.239 isolated Preview packaging — 20261019T0608Z-v316
 
 Generation: `20261019T0608Z-v316`
