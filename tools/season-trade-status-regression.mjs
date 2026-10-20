@@ -53,3 +53,45 @@ for(const replacement of ['same revision','new revision']){
  const html=b.els.tradeList.innerHTML;assert.equal(b.seasonTradeDiagnostic().status,'CURRENT');release();assert.equal((await old).ok,false);assert.equal(b.els.tradeList.innerHTML,html);assert.equal(b.seasonTradeDiagnostic().status,'CURRENT');assert.equal(b.seasonTradeDiagnostic().watchDisplayed,3);
 }
 console.log('TRADE_TERMINAL_PUBLICATION_PASS ownership expiry/recovery, success, validation/DOM failure, same/new revision overlap');
+
+// Bounded evidence diagnostics: real missing-evidence calculation and synthetic ordering pressure.
+{
+ const d=missing.s.evidenceBlockerDiagnostics;
+ assert.equal(d.totalCalls,50);assert.equal(d.samples.length,4);assert(d.truncated);
+ assert.equal(d.representedCalls+d.omittedCalls,d.totalCalls);
+ assert(d.samples.every(s=>s.roster==='2'&&s.blockers.some(x=>x.playerId==='oqb'&&x.phase==='OPPONENT_BEFORE')));
+ assert(d.samples.every(s=>s.blockers.length<=4&&!('key' in s)));
+ assert.equal(good.s.evidenceBlockerDiagnostics.totalCalls,0);
+}
+{
+ const {b,mine,opp}=statusFixture();let calls=0;
+ // Collection-only injection: unchanged real package enumeration; no claim of real player evidence.
+ b.seasonTradeDecision=()=>{const n=++calls;return {actionable:false,diagnostic:{legal:true,category:n<=12?'LOCKED':'EVIDENCE_BLOCKED',blockers:[b.seasonTradeBlocker(n<=12?'CURRENT_WEEK_LOCKED':'PROJECTION_UNAVAILABLE',{p:{id:n<=12?'locked_'+n:'oqb',name:'Simulation',team:'MIN'}},n<=12?'PACKAGE':'OPPONENT_BEFORE',n<=12?'game_context':'projected_points')]}};};
+ const work=b.seasonTradeOfferWork(mine,opp,opp[2]);let step,yields=0;do{step=work.next();if(!step.done)yields++;}while(!step.done);
+ const g=step.value,s=b.seasonSummarizeTradeFunnel([{...g,slot:2}]),d=s.evidenceBlockerDiagnostics;
+ assert.equal(g.funnel.blockers.length,8);assert(g.funnel.blockers.every(x=>x.reason==='CURRENT_WEEK_LOCKED'));
+ assert(yields>0);assert.equal(d.totalCalls,calls-12);assert.equal(d.samples.length,4);
+ assert(d.samples.every(x=>x.blockers[0].reason==='PROJECTION_UNAVAILABLE'));
+ const twice=b.seasonSummarizeTradeFunnel([{...g,slot:2},{...g,slot:2}]).evidenceBlockerDiagnostics;
+ assert.equal(twice.representedCalls,2*d.representedCalls);assert.equal(twice.totalCalls,2*d.totalCalls);
+ assert.deepEqual(Array.from(twice.samples,x=>x.occurrences),Array.from(d.samples,x=>2*x.occurrences));
+ const distinct={funnel:{categories:{EVIDENCE_BLOCKED:1},evidenceSamples:[{key:'different',roster:'3',give:['a'],get:['b'],occurrences:1,blockers:[]}]},slot:3};
+ const overflow=b.seasonSummarizeTradeFunnel([{...g,slot:2},distinct]).evidenceBlockerDiagnostics;
+ assert.equal(overflow.samples.length,4);assert.equal(overflow.omittedCalls,d.omittedCalls+1);
+ assert.equal(overflow.representedCalls+overflow.omittedCalls,overflow.totalCalls);
+ // Export-only whitelist: unknown upstream fields never enter the diagnostic sample.
+ b.seasonTradeDecision=()=>({actionable:false,diagnostic:{category:'EVIDENCE_BLOCKED',secret:'DO_NOT_EXPORT',blockers:[{reason:'PROJECTION_UNAVAILABLE',phase:'OPPONENT_BEFORE',evidence:'projected_points',playerId:'oqb',player:'X'.repeat(500),team:'MIN',secret:'DO_NOT_EXPORT'}]}});
+ const bounded=b.seasonSummarizeTradeFunnel([{...b.seasonDrainWorkSync(b.seasonTradeOfferWork(mine,opp,opp[2])),slot:2}]).evidenceBlockerDiagnostics;
+ assert(!JSON.stringify(bounded).includes('DO_NOT_EXPORT'));assert(bounded.samples.every(x=>x.blockers[0].player.length===80));
+ console.log('TRADE_EVIDENCE_SAMPLES_PASS '+JSON.stringify({calls,yields,total:d.totalCalls,represented:d.representedCalls,omitted:d.omittedCalls,samples:d.samples.length}));
+}
+{
+ const {b,mine,opp}=statusFixture();
+ b.seasonTradeDecision=()=>({actionable:false,diagnostic:{category:'EVIDENCE_BLOCKED',blockers:[]}});
+ const target={...b.seasonDrainWorkSync(b.seasonTradeOfferWork(mine,opp,opp[2])),slot:2,x:opp[2]};
+ await b.renderTradeWorkspace([],{},1,10,true,{targets:[target]});
+ assert(b.seasonTradeDiagnostic().evidenceBlockerDiagnostics.totalCalls>0);
+ b.seasonRenderRevision++;
+ assert.equal(b.seasonTradeDiagnostic().evidenceBlockerDiagnostics,undefined);
+ console.log('TRADE_EVIDENCE_SNAPSHOT_FENCE_PASS');
+}

@@ -426,17 +426,18 @@
     "approvalBoundary": "Local repository operations required by the bounded engineering task are preapproved; this does not expand task scope."
   },
   "p0_advisory": {
-    "status": "LOCAL_PREVIEW_PACKAGE_AUTHORIZATION_REQUIRED",
+    "status": "LOCAL_EVIDENCE_DIAGNOSTIC_NOT_INSTALLABLE",
     "reviewed_functional_head": "b3855a423bf07704a003cd2990754d3ac3c6f222",
     "reviewed_functional_tree": "fc6ae7bf10953efbcbf14c1455e816dd2f3dbb11",
     "review": "EXACT_COMMIT_PASS artifacts/presentation-independent-b3855a42-20261019/REVIEW.md",
     "release_identity": "v11.8.0-rc4.239",
     "generation": "20261019T0608Z-v316",
-    "report": "docs/PITTI_RC4239_PREVIEW_PREPARATION.md",
+    "report": "docs/PITTI_TRADE_EVIDENCE_BLOCKER_DIAGNOSTIC.md",
     "functional_evidence": "Prior exact source Strict 364/364; new packaging evidence separate",
     "publication_authorized": false,
     "android_acceptance": "PENDING",
     "android_root_cause": "UNPROVEN",
-    "next_gate": "RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
+    "next_gate": "INDEPENDENT_EXACT_COMMIT_EVIDENCE_DIAGNOSTIC_REVIEW",
+    "base_head": "06373c9442d4a445f2addbd58a453f4ce73584bd"
   }
 }
