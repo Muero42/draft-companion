@@ -1,3 +1,13 @@
+# RC4.242 isolated Preview packaging — 20261021T1049Z-v319
+
+Generation: `20261021T1049Z-v319`
+Handoff generation: `20261021T1049Z-v319`
+Reviewed functional source: 5289885d15ff3fab46d8921023fe48b481191285. Local version v11.8.0-rc4.242.
+Gate: RC4242_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4242_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
 # RC4.241 isolated Preview packaging — 20261021T0542Z-v318
 
 Generation: `20261021T0542Z-v318`
