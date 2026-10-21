@@ -41,7 +41,7 @@
     "RC4_61_LIVE_SURFACE_HANDOFF.md": "308ac26c0fcfac4b9d3227031bcc86b4a1bb9e79",
     "README.md": "ba0c050f35a8e629a1cf9de23d66e304c7ed9bf8",
     "_worker.js": "93205052cce488f99083e0bf7f27ad6bc75f4be3",
-    "app.js": "c66162c6b4480beba80e2ed73f7200e541a7547a",
+    "app.js": "d68978e7f5d3b7d4b2c7f18118540f66c633c6f6",
     "boone-trade-values-v1.mjs": "0f517562a594f8362fa64e024a53e378d377cbac",
     "config/season-expert-phase-policy.json": "2ea15dffb619d9ef487c8ce09748050b159c149f",
     "data/live-news-source-registry.json": "d1e515af8c54c2ea2a150ed9e4f72d76eeb7f2a0",
@@ -289,7 +289,7 @@
     "tools/season-rc4232-release-binding-regression.mjs": "e2657608e7c09767865800965b10d3ffb5a54833",
     "tools/season-rc4237-release-binding-regression.mjs": "8a4c2d5aa096f4e95044730cba88a62d71390a15",
     "tools/season-render-diagnostic-regression.mjs": "f0bb18ee81a03905251383edbba7a8067b33c28e",
-    "tools/season-residual-interaction-regression.mjs": "c7346d924028feda9c6726a00303ed41ba7bd83e",
+    "tools/season-residual-interaction-regression.mjs": "54c886001daa12b4208a32eabba76c0337b35134",
     "tools/season-selected-weekly-panel-regression.mjs": "e96c95225d8bb3ec1656a8d3f071fdade7020588",
     "tools/season-service-worker-cache-regression.mjs": "f5e3840dabde44c0fd1036c6671ef9c6aed7576c",
     "tools/season-startsit-weekly-context-regression.mjs": "d725d8d73f86ae768a82d2330c5e62611bfae63c",
@@ -330,10 +330,12 @@
     "docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md": "fa1ee7d9043ee9b9bacc56d1081dcfba1827dcbc",
     "tools/season-trade-research-regression.mjs": "367911c0225c23fa1b2b1662407425b3edc8f5c4",
     "docs/PITTI_TRADE_RESEARCH_POOL.md": "c3feec19856ee9b9c31a7f37341c12e4c3fd952a",
-    "tools/rc4241-research-preview-baseline.mjs": "0afa13456d9833b6dce36f96bc87cddaeb5c4f7d",
+    "tools/rc4241-research-preview-baseline.mjs": "9eec5c12648a591f16641208c5d7a490ca943854",
     "tools/season-rc4241-release-binding-regression.mjs": "a6275d2b015818b13b97caf40e3d292d0703e35c",
-    "tools/fixtures/rc4241/release-binding.json": "02db87e6a107ec3c8bf59c4cbd4aa0feb611ef32",
-    "docs/PITTI_RC4241_PREVIEW_PREPARATION.md": "e0c1def56e3d35fe5925c208d907ef1cabbd095d"
+    "tools/fixtures/rc4241/release-binding.json": "0e3ec250ef5f8e2b419de37b3b872d83391957e9",
+    "docs/PITTI_RC4241_PREVIEW_PREPARATION.md": "e0c1def56e3d35fe5925c208d907ef1cabbd095d",
+    "tools/season-trade-opponent-overview-regression.mjs": "bfb575ff51d2bddc6dd47ae21f467f4afc31a614",
+    "docs/PITTI_TRADE_OPPONENT_OVERVIEW.md": "eca9bb365db0c73d1db6ea23578dc00ede016f77"
   },
   "branch_locks": {
     "source_baseline": "v11.8.0-rc4.230 Production d304b9f31547eb34fc7eb0037fab640497ed3360 / tree cebf9854f4e00422361d19eea557549c395f3988 / deployment b9f13bd5-6aa8-4688-a183-893aec8af333 DEPLOYED_SUCCESS; PR233 MERGED; postmerge 7/7 SUCCESS; Strict 314/314 PASS; physical acceptance UNPROVEN.",

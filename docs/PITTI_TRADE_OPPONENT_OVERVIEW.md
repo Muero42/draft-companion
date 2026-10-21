@@ -1,0 +1,13 @@
+# Trade research opponent overview — local derivative
+
+Base 8fc1453979ebb5f7b5b60f3d0bed5b1ec82fc8c4 / tree 7954cdca188cd79f6df41f45c117812fadfdb8fa. rc4.241 version/cache retained; this derivative is NOT the previously deployed artifact. No release, upload, Watcher or source acquisition changes.
+
+Observed user evidence: 106 admitted research candidates, twelve displayed, all from first opponent. The global first-twelve cap caused the omission. This change retains every candidate passing the unchanged research predicates and groups them by roster in native collapsed details, then QB/RB/WR/TE. No projection-based cross-position or ROS ranking. Zero projections remain evidence and are labelled without guessing a cause; missing/stale/conflicting projection admission is unchanged.
+
+Names are resolved only from a unique current league_rosters owner_id and a unique matching live users user_id, with unique owner assignment; team metadata and manager display name are escaped and bounded. Ambiguity falls back to roster ID. Provenance is in nested details; a single warning applies only to unvalued research, not to independently valued packages. researchOpponents is separate from existing trade counters.
+
+Native toggle capture retains only expanded roster IDs, keyed by league and own roster. Detached nodes and old-context events are ignored. No player/evidence cache is stored in this UI state. Existing invalidation clears old cards; current renderer fences still validate revision, context, source content and expiry. Collection yields once per roster player. Final identity/expiry checks and HTML assembly remain synchronous without scoring or evidence reparsing; the 106-player fixture measured about 1.62 ms for this final step locally, not a hard bound or Android performance proof.
+
+Targeted simulation: 106 reachable candidates across nine opponents, zero package evaluations/WATCH/admitted; null projection retention, missing/stale source exclusion, owner ambiguity, source replacement, escaping, same-league expansion, league-switch reset and detached-node events. Existing research, P0, evidence-fence and full-render responsiveness tests preserved. The residual-interaction VM loads the two new real presentation helper dependencies; its assertions are unchanged.
+
+Validation receipts: artifacts/trade-opponent-overview-20261021/. Required full Strict run follows focused PASS because app.js and sealed runtime bindings changed. No physical acceptance claimed. Next gate: independent exact-commit review. Waiver diagnosis is the next separate product priority; no Waiver repair performed here.
