@@ -1,7 +1,7 @@
 import fs from 'node:fs';import crypto from 'node:crypto';import assert from 'node:assert/strict';
 export const overviewPreviewBinding=()=>JSON.parse(fs.readFileSync(new URL('./fixtures/rc4242/release-binding.json',import.meta.url)));
 export const overviewPreviewBlob=text=>{const b=Buffer.from(text.replace(/\r\n/g,'\n'));return crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');};
-export const beforeOverviewPreviewRuntime=text=>text.replaceAll('v11.8.0-rc4.242','v11.8.0-rc4.241');
+export function beforeOverviewPreviewRuntime(text){for(const p of [...(overviewPreviewBinding().runtimePatches||[])].reverse()){if(!text.includes(p.value))continue;assert.equal(text.split(p.value).length,2,'unique Waiver diagnostic inverse');text=text.replace(p.value,p.old);}return text.replaceAll('v11.8.0-rc4.242','v11.8.0-rc4.241');}
 export function beforeOverviewPreviewAuthority(d){
  if(d['PITTI_CURRENT_STATE.json']?.authority?.source_candidate!=='v11.8.0-rc4.242')return d;
  const copy=structuredClone(d),f=overviewPreviewBinding();
