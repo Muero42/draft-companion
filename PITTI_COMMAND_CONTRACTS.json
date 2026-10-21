@@ -158,15 +158,15 @@
   "currentBoundary": {
     "productionControl": "v11.8.0-rc4.230 Production d304b9f31547eb34fc7eb0037fab640497ed3360 / tree cebf9854f4e00422361d19eea557549c395f3988 / deployment b9f13bd5-6aa8-4688-a183-893aec8af333 DEPLOYED_SUCCESS; PR233 MERGED; postmerge 7/7 SUCCESS; Strict 314/314 PASS; physical acceptance UNPROVEN.",
     "androidAuthority": "rc4.231 USER_REPORTED_PARTIAL_PASS roster/projections/Start-Sit; persistent generic HOLD on Waiver and Trades after loading; repair NOT physically accepted; exact deployed commit not verified.",
-    "sourceAuthority": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
+    "sourceAuthority": "v11.8.0-rc4.241; gate RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
     "latestPackageReextract": "NO_NEW_REEXTRACTION_EVIDENCE; 18 reviewed runtime blobs and 17 served static files verified.",
     "latestPackageSha256": null,
     "packageReferenceRun": "RUN_AND_ENVIRONMENT_SCOPED_ARCHIVE_SHA_NONCANONICAL",
     "deployedPagesVersion": "v11.8.0-rc4.230",
     "deployedPagesAppByteParityWithMain": true,
-    "currentResearchGate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
-    "exactNextAction": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
-    "runtimeVersion": "v11.8.0-rc4.240",
+    "currentResearchGate": "RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+    "exactNextAction": "v11.8.0-rc4.241; gate RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
+    "runtimeVersion": "v11.8.0-rc4.241",
     "latestEvidenceBackup": "Draft backups remain immutable historical evidence only; current roster comes from Sleeper league state.",
     "latestDeviceEvidence": {
       "version": "v11.8.0-rc4.231",
@@ -189,10 +189,10 @@
     },
     "pr98LatestCI": "HISTORICAL/SUPERSEDED by #100/#101/#102; never use as current gate",
     "reconciledBaseMain": "a7f27740d33a7a39127d51515cc2fd8c3d9f28ff",
-    "nextGate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+    "nextGate": "RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
     "packageReferenceScope": "RC4230 local 18-file diagnostic runtime; no archive or publication claim",
     "localCandidatePackage": {
-      "version": "v11.8.0-rc4.240",
+      "version": "v11.8.0-rc4.241",
       "files": 18,
       "sha256": null,
       "status": "LOCAL_CANDIDATE_NOT_PUBLISHED",
@@ -319,30 +319,30 @@
     "authorityContinuation": {
       "status": "LOCAL_UNPUBLISHED",
       "branch": "codex/p0-advisory-output",
-      "current_gate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+      "current_gate": "RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
       "physical_executable": false,
       "canonical_main": "309430900c32af7f2ae99b855bdd042aaf166bb7",
       "canonical_tree": "6e32b4596986dd9f2e66220d807b92112d438c2e",
       "sequence": [
-        "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
+        "RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
       ],
-      "exact_head_rule": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint."
+      "exact_head_rule": "v11.8.0-rc4.241; gate RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint."
     },
     "runtimeCandidate": {
-      "version": "v11.8.0-rc4.240",
+      "version": "v11.8.0-rc4.241",
       "branch": "codex/p0-advisory-output",
-      "base": "82e2e602412d041ab96e06e9cee216a54b88f589",
+      "base": "0b0253b1b18cd39efe5df1ac5406d8e873cc75ef",
       "canonical_base": "309430900c32af7f2ae99b855bdd042aaf166bb7",
       "status": "LOCAL_UNPUBLISHED",
       "head_binding": "LOCAL_COMMIT_HEAD_AFTER_VALIDATION",
       "head_sha": null,
       "tree_sha": null,
-      "gate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
-      "next_gate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+      "gate": "RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+      "next_gate": "RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
       "exact_head_ci": "NOT_RUN",
       "cloud_validation": "NOT_RUN",
       "parser_carry_forward_applies": false,
-      "scope": "EVIDENCE_DIAGNOSTIC_RELEASE_CACHE_ONLY",
+      "scope": "TRADE_RESEARCH_RELEASE_CACHE_ONLY",
       "published": false,
       "merged": false,
       "deployed": false,
@@ -357,12 +357,12 @@
       "news_bridge_implemented": true,
       "news_source_activated": false,
       "background_push_proven": false,
-      "reviewed_functional_head": "82e2e602412d041ab96e06e9cee216a54b88f589"
+      "reviewed_functional_head": "0b0253b1b18cd39efe5df1ac5406d8e873cc75ef"
     }
   },
-  "currentGate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
-  "handoffGeneration": "20261020T0645Z-v317",
-  "handoff_generation": "20261020T0645Z-v317",
+  "currentGate": "RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+  "handoffGeneration": "20261021T0542Z-v318",
+  "handoff_generation": "20261021T0542Z-v318",
   "statusCommand": {
     "trigger": "STATUS",
     "meaning": "Report current known PITTI state only.",
@@ -379,7 +379,7 @@
     "observedTransactionCanary": "HISTORICAL rc4.160 device: Harrison Mevis rostered, Tank Bigsby absent, Zach Charbonnet Reserve/IR",
     "rc4161Fix": "live FA ownership pool is independent from expert ranking hydration; zero ranked join must never imply HOLD",
     "regression": "tools/season-fa-ownership-regression.mjs is mandatory in candidate package gate",
-    "nextGate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+    "nextGate": "RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
     "leagueState": "Persist all ten Sleeper rosters plus manager mapping, starter/reserve/taxi, waiver position, FAAB used/remaining and current transaction-round evidence.",
     "waiverCompetition": "Opponent bid estimates are distributions/bands driven primarily by current roster need and remaining FAAB, with bounded current-season transaction and historical-manager priors.",
     "qb2SeasonException": "No generic in-season QB2 ban. Evaluate upside/value vs active roster cost; when D/ST is still missing, include the second future active drop and same-bye penalty.",
@@ -387,12 +387,12 @@
     "tradeValueEvidence": "Automatically ingest current Justin Boone/Yahoo weekly ROS charts server-side; QB=1QB, RB/WR/TE=HALF; require all positions, fresh provenance and unambiguous Sleeper mapping or fail closed.",
     "faabBasis": "All recommendation percentages use original league FAAB budget; absolute units use the same basis and are capped by actual remaining FAAB."
   },
-  "currentResearchGate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
-  "exactNextAction": "v11.8.0-rc4.240; gate RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
+  "currentResearchGate": "RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED",
+  "exactNextAction": "v11.8.0-rc4.241; gate RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. Continuation UNKNOWN: obtain the current result/status of the separately assigned read-only Cloudflare isolation preflight before deciding the next release step. This local authority repair does not run, complete or repeat that external work. No upload, publication, merge, deployment or device acceptance is authorized or proven by this checkpoint.",
   "qb_policy_reference": "PITTI_CURRENT_STATE.json:qb_policy",
   "draftQb2Contract": "DRAFT_ONLY: after QB1 exclude QB2 recommendations/drafting until a future explicit user decision. Season exceptions never supersede this draft strategy.",
-  "updated_at": "2026-10-20T06:45:00Z",
-  "updatedAt": "2026-10-20T06:45:00Z",
+  "updated_at": "2026-10-21T05:42:00Z",
+  "updatedAt": "2026-10-21T05:42:00Z",
   "codexBudgetGuard": {
     "mandatoryInEveryCodexWorkPackage": true,
     "persistentAcrossChatsAndHandoffs": true,
@@ -427,16 +427,16 @@
   },
   "p0_advisory": {
     "status": "LOCAL_PREVIEW_PACKAGE_AUTHORIZATION_REQUIRED",
-    "reviewed_functional_head": "82e2e602412d041ab96e06e9cee216a54b88f589",
-    "reviewed_functional_tree": "c922e4f49e95ed1957811a89dc8a0e2a529fc0eb",
-    "review": "EXACT_COMMIT_PASS artifacts/trade-evidence-review-82e2e602-20261020/REVIEW.md",
-    "release_identity": "v11.8.0-rc4.240",
-    "generation": "20261020T0645Z-v317",
-    "report": "docs/PITTI_RC4240_PREVIEW_PREPARATION.md",
+    "reviewed_functional_head": "0b0253b1b18cd39efe5df1ac5406d8e873cc75ef",
+    "reviewed_functional_tree": "e4ab19510320ca1df3bc71e7ccf414ddac577d95",
+    "review": "EXACT_COMMIT_PASS artifacts/trade-research-review-0b0253b1/REVIEW.md",
+    "release_identity": "v11.8.0-rc4.241",
+    "generation": "20261021T0542Z-v318",
+    "report": "docs/PITTI_RC4241_PREVIEW_PREPARATION.md",
     "product_priority": "docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md",
-    "functional_evidence": "82e2e602 Strict 367/367; packaging checks separate",
+    "functional_evidence": "0b0253b1 Strict 372/372; packaging checks separate",
     "publication_authorized": false,
     "android_acceptance": "PENDING",
-    "next_gate": "RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
+    "next_gate": "RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED"
   }
 }

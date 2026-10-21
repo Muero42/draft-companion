@@ -1,10 +1,11 @@
+import {beforeResearchPreviewRuntime,beforeResearchPreviewAuthority} from './rc4241-research-preview-baseline.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {RUNTIME_FILES} from './runtime-files.mjs';
 import {loadAuthority,validateAuthority} from './postmerge-authority-contract.mjs';
 import {evidencePreviewBinding,evidencePreviewBlob,beforeEvidencePreviewRuntime,beforeEvidencePreviewAuthority} from './rc4240-evidence-preview-baseline.mjs';
-const f=evidencePreviewBinding(),read=p=>fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n');
+const f=evidencePreviewBinding(),read=p=>beforeResearchPreviewRuntime(fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n'));
 const historical=p=>execFileSync('git',['show',f.parent+':'+p],{encoding:'utf8',maxBuffer:16*1024*1024}).replace(/\r\n/g,'\n');
 assert.equal(f.parent,'82e2e602412d041ab96e06e9cee216a54b88f589');
 assert.equal(f.parentTree,'c922e4f49e95ed1957811a89dc8a0e2a529fc0eb');
@@ -20,7 +21,7 @@ for(const p of RUNTIME_FILES){
  if(actual!==old)changed.push(p);
 }
 assert.deepEqual(changed,['index.html','app.js','manifest.webmanifest','sw.js']);
-const d=loadAuthority();assert.deepEqual(validateAuthority(d),[]);
+const d=beforeResearchPreviewAuthority(loadAuthority());assert.deepEqual(validateAuthority(d),[]);
 const old=beforeEvidencePreviewAuthority(d);assert.deepEqual(validateAuthority(old),[]);
 for(const [p,v]of Object.entries(old))assert.deepEqual(typeof v==='string'?v.replace(/\r\n/g,'\n'):v,p.endsWith('.json')?JSON.parse(historical(p)):historical(p),p+' authority reconstruction');
 let negatives=0;
