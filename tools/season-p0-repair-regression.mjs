@@ -70,7 +70,7 @@ b.renderWaiverWorkspace(true);assert.doesNotMatch(b.els.waiverList.innerHTML,/KE
 // Build actual FA scoring/generation with no research bonuses; no hand-written HOLD.
 const fa=f.player('freeWR','WR');fa.p.name='Available WR (Simulation)';fa.r={rank:200};mine[2].r={rank:10};
 b.lastDraftContext.players.freeWR={position:'WR'};
-cache.set('v190_seasonEvidence',[...records.filter(r=>!mine.some(x=>x.p.id===r.playerId)||r.metric!=='projected_points'),...mine.map(x=>f.record(x,'projected_points',18)),f.record(fa,'projected_points',20),f.record(fa,'broad_weekly_ecr_rank',10)]);
+cache.set('v190_seasonEvidence',[...records.filter(r=>!mine.some(x=>x.p.id===r.playerId)||r.metric!=='projected_points'),...mine.map(x=>f.record(x,'projected_points',18)),f.record(fa,'projected_points',20),f.record(fa,'trade_value',20),f.record(fa,'broad_weekly_ecr_rank',10)]);
 b.store.get=(k,def)=>cache.get(k)??def;
 b.norm=s=>String(s).toLowerCase();b.clamp=(n,a,z)=>Math.min(z,Math.max(a,n));b.researchPlayerState=()=>[];b.researchHint=()=>'';b.week1WaiverMarketSignal=()=>null;b.rankFor=n=>n===fa.p.name?fa.r:{rank:10};b.adpFor=()=>null;
 for(const name of ['postDraftRosterCounts','seasonRosterCapitalScore','postDraftOpportunityProxy','postDraftUpsideProxy','freshAcquisitionEvidence','seasonHorizonSplit','postDraftSwapScore','seasonFaWork','renderRosterFaAudit'])vm.runInContext(functionSource(name).replace('let seasonUnitEvidence=null;',''),b);

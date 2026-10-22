@@ -37,7 +37,7 @@ check(sandbox.seasonAcquisitionDecision(reserve,fa,rows,season).action==='HOLD',
 check(sandbox.seasonAcquisitionDecision(rb,fa,rows,{...season,ownership:{newRB:{}}}).action==='HOLD','owned player cannot become FA add');
 const qb2=player('QB2','QB');cache.set('v190_seasonEvidence',[...rows,qb2].map(p=>record(p,'projected_points',p===qb2?30:10)));
 const wr2=player('WR2','WR'),fullRows=[...rows,wr2];liveRosters(fullRows);season.league.roster_positions=['QB','RB','WR','TE','FLEX','DEF'];
-cache.set('v190_seasonEvidence',[...fullRows,qb2].map(p=>record(p,'projected_points',p===qb2?30:10)));
+cache.set('v190_seasonEvidence',[...fullRows,qb2].flatMap(p=>[record(p,'projected_points',p===qb2?30:10),record(p,'trade_value',p===qb2?100:20)]));
 const decision=sandbox.seasonAcquisitionDecision(te2,qb2,fullRows,season);
 check(decision.action==='CLEAR ADD','verified valuable season QB2 can be recommended while QB1 remains rostered');
 check(decision.sameBye===true,'same-bye priced');check(decision.secondDrop!==null,'future D/ST active drop priced');

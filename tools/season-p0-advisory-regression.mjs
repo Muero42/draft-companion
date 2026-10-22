@@ -40,7 +40,7 @@ cache.set('v190_seasonEvidence',records.concat({...records[0],value:999}));asser
 cache.set('v190_seasonEvidence',records);const priorTime=season.generated_at;season.generated_at=1;assert.equal(await advisory([target]),'');season.generated_at=priorTime;
 // FA: actual structural comparison is positive while an additional composite admission is HOLD.
 const fa=player('freeWR','WR');fa.p.name='Available WR (Simulation)';b.lastDraftContext.players.freeWR={position:'WR'};
-const faRecords=[...records,record(fa,'projected_points',20),record(fa,'broad_weekly_ecr_rank',10)];cache.set('v190_seasonEvidence',faRecords);
+const faRecords=[...records,record(fa,'projected_points',20),record(fa,'trade_value',20),record(fa,'broad_weekly_ecr_rank',10)];cache.set('v190_seasonEvidence',faRecords);
 const structural=b.seasonAcquisitionDecision(mine[2],fa,mine,season);assert(structural.legal&&structural.utility>0);
 const pair={fa,drop:mine[2],structural,action:'HOLD',suppressionReason:'NON_POSITIVE_COMPOSITE_SCORE'};
 const pairs=[pair];pairs.advisoryContext=saved;b.lastPostDraftPairs=pairs;

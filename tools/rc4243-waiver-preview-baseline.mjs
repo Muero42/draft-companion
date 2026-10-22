@@ -1,7 +1,7 @@
 import fs from 'node:fs';import crypto from 'node:crypto';import assert from 'node:assert/strict';
 export const waiverPreviewBinding=()=>JSON.parse(fs.readFileSync(new URL('./fixtures/rc4243/release-binding.json',import.meta.url)));
 export const waiverPreviewBlob=text=>{const b=Buffer.from(text.replace(/\r\n/g,'\n'));return crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');};
-export const beforeWaiverPreviewRuntime=text=>text.replaceAll('v11.8.0-rc4.243','v11.8.0-rc4.242');
+export function beforeWaiverPreviewRuntime(text){text=text.replace(/\r\n/g,'\n');for(const p of [...(waiverPreviewBinding().runtimePatches||[])].reverse()){if(!text.includes(p.value))continue;assert.equal(text.split(p.value).length,2,'unique drop-value inverse');text=text.replace(p.value,p.old);}return text.replaceAll('v11.8.0-rc4.243','v11.8.0-rc4.242');}
 export function beforeWaiverPreviewAuthority(d){
  if(d['PITTI_CURRENT_STATE.json']?.authority?.source_candidate!=='v11.8.0-rc4.243')return d;
  const copy=structuredClone(d),f=waiverPreviewBinding();

@@ -3926,7 +3926,7 @@ function renderWaiverWorkspace(draftComplete){
   if(!els.waiverStatus||!els.waiverList)return;
   if(lastDraftContext?.season?.ok&&!seasonLiveAuthority(lastDraftContext.season)){els.waiverStatus.className='notice warn';els.waiverStatus.textContent='HOLD · Live-Ownership abgelaufen; Kader neu verifizieren';els.waiverList.innerHTML='';return;}
   if(!draftComplete){els.waiverStatus.className='notice';els.waiverStatus.textContent='Waiver-Priorität wird nach Draftabschluss aktiv.';els.waiverList.innerHTML='';return;}
-  const candidates=lastPostDraftPairs.filter(x=>x.action!=='HOLD'&&x.freshEvidencePresent&&x.score>0).slice(0,8).map(x=>({...x,market:waiverMarketSummary(x,lastDraftContext?.players)}));
+  const candidates=lastPostDraftPairs.filter(x=>x.action!=='HOLD'&&x.freshEvidencePresent&&x.score>0&&seasonAcquisitionDecision(x.drop,x.fa,lastDraftContext?.seasonRows||[],lastDraftContext?.season).action!=='HOLD').slice(0,8).map(x=>({...x,market:waiverMarketSummary(x,lastDraftContext?.players)}));
   const q=candidates.map(x=>({...x,displayAction:x.action==='CLEAR ADD'&&x.market.sufficient&&!x.market.overMarket?'CLEAR ADD':'WATCH'}));
   els.waiverStatus.className=`notice ${q.some(x=>x.displayAction==='CLEAR ADD')?'warn':'ok'}`;
   els.waiverStatus.textContent='Waiver/FA Decision Board v3 · tatsächliche freie Sleeper-Spieler × aktueller PITTI-Kader × verifizierte Weekly Evidence × alle 9 Gegnerkader und deren verbleibendes FAAB. Fehlt eine dieser Evidenzen, bleibt die Entscheidung WATCH/HOLD und ein Gebot wird nicht erfunden.';
@@ -3959,12 +3959,20 @@ function seasonAdvisoryEvidenceHtml(records){
 function seasonWaiverAdvisoryHtml(pairs){
   const c=lastDraftContext,rows=c?.seasonRows;
   if(pairs.advisoryContext!==c||!Array.isArray(rows))return '';
-  const cards=[];
+  const cards=[],seenResearch=new Set();
+  // Retention-blocked pairs may expose the FA's verified facts, never a positive swap.
+  for(const x of pairs.slice(0,20)){
+    if(seenResearch.size>=5||seenResearch.has(String(x.fa?.p?.id))||!seasonAdvisoryIdentity([x.fa,x.drop],c))continue;
+    const d=seasonAcquisitionDecision(x.drop,x.fa,rows,c.season),points=seasonWeeklyMetric(x.fa.p,'projected_points',c.season);
+    if(!d.dropValue||d.dropValue.status==='PRESERVED'||!seasonWaiverRelevance(x.fa,x.drop,c.season).available||points.status!=='VERIFIED')continue;
+    seenResearch.add(String(x.fa.p.id));
+    cards.push(`<article class="coach research-card"><h3>RECHERCHE · ${esc(x.fa.p.name)}</h3><div>Wochenprojektion ${points.value.toFixed(1)} · ${esc(x.fa.p.pos)} · ${esc(x.fa.p.team||'')}</div><div>Drop-HOLD · ${esc(d.dropValue.reason)}. Langfristiger Werterhalt nicht bestätigt; keine positive ADD/DROP- oder WATCH-Empfehlung.</div><div class="tiny">${seasonAdvisoryEvidenceHtml([points])}</div></article>`);
+  }
   for(const x of pairs.filter(x=>x.action==='HOLD'&&x.suppressionReason==='NON_POSITIVE_COMPOSITE_SCORE'&&x.structural?.utility>0).slice(0,3)){
     if(!seasonAdvisoryIdentity([x.fa,x.drop],c))continue;
     const d=seasonAcquisitionDecision(x.drop,x.fa,rows,c.season),relevance=seasonWaiverRelevance(x.fa,x.drop,c.season);
     const evidence=[x.fa,x.drop].map(y=>seasonWeeklyMetric(y.p,'projected_points',c.season));
-    if(!d.legal||!Number.isFinite(d.utility)||d.utility<=0||!relevance.available||evidence.some(r=>r.status!=='VERIFIED'))continue;
+    if(!d.legal||d.action==='HOLD'||!Number.isFinite(d.utility)||d.utility<=0||!relevance.available||evidence.some(r=>r.status!=='VERIFIED'))continue;
     cards.push(`<article class="coach advisory-card"><h3>WATCH · ${esc(x.fa.p.name)} im Vergleich zu ${esc(x.drop.p.name)}</h3><div class="tiny"><b>Evidenz:</b> aktuelle Wochenprojektionen; Einzel-Expertenabdeckung daraus nicht ableitbar.</div><div class="tiny"><b>Beratungsnutzen:</b> +${d.utility.toFixed(1)} nach Kapazitäts-/Bye-Kosten · ${esc(d.reason)}</div><div class="tiny"><b>Freigabe: HOLD · nicht ausführbar.</b> Der zusätzliche Gesamtscore hat diesen Tausch nicht zugelassen (${esc(x.suppressionReason||'ADMISSION_HOLD')}). Kein ADD/DROP-Auftrag, kein FAAB-Gebot.</div><div class="tiny"><b>Nächster Prüfpunkt:</b> aktuelle Rollen-/Ranking-Evidenz und Wochenprojektionen erneut vergleichen; Gegner-FAAB und Gesamtbewertung müssen eine Freigabe separat tragen.</div><div class="tiny">${seasonAdvisoryEvidenceHtml(evidence)}</div></article>`);
   }
   return cards.join('');
@@ -4418,6 +4426,16 @@ function seasonAcquisitionDecision(drop,fa,rows,season){
   }
   result.lineupGain=after.score-before.score;
   result.utility=result.lineupGain-futureCost-(result.sameBye?2:0);
+  // Permanent roster removal requires non-loss on the same verified market scale.
+  // This is an admission constraint, never an additive utility/weekly projection.
+  const retained=[drop,...(result.secondDrop?[result.secondDrop]:[])],values=[...retained,fa].map(x=>seasonWeeklyMetric(x.p,'trade_value',season));
+  const comparable=values.every(x=>x.status==='VERIFIED'&&Number.isFinite(x.value)&&x.value>=0)&&new Set(values.map(x=>JSON.stringify([x.sourceId,tradeValueEdition(x)]))).size===1;
+  const delta=comparable?values.at(-1).value-values.slice(0,-1).reduce((n,x)=>n+x.value,0):null;
+  Object.defineProperty(result,'dropValue',{value:{status:!comparable?'UNAVAILABLE':delta<0?'LOSS':'PRESERVED',delta,reason:!comparable?'DROP_VALUE_UNVERIFIED':delta<0?'DROP_VALUE_LOSS':null}});
+  if(result.dropValue.status!=='PRESERVED'){
+    result.reason='Drop-HOLD · '+result.dropValue.reason+' · Wochen-Lineup-Gewinn ist kein Nachweis langfristigen Werterhalts';
+    return stop(result.dropValue.reason,'HOLD','DROP_VALUE',drop.p.id);
+  }
   result.action=result.utility>=2?'CLEAR ADD':result.utility>0?'WATCH':'HOLD';
   result.reason='Legaler Lineup-Gewinn '+result.lineupGain.toFixed(1)+' · künftige Kapazitätskosten '+futureCost.toFixed(1)+(result.sameBye?' · gleiche Bye':'');
   Object.defineProperty(result,'diagnostic',{value:{reason:null,status:'EVALUATED',phase:'COMPLETE',playerId:null,cause:null}});

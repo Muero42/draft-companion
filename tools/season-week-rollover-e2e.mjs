@@ -61,6 +61,10 @@ const unlockedValues=sandbox.seasonWeeklyEvidenceValueMap(rows,season,4,now);ass
 const unlockedEvidence=lineup.adaptEvidence({week:4,scoring:'HALF_PPR',source:'verified',as_of:new Date(now).toISOString(),players:unlockedValues.values},{week:4,now});
 const unlockedResult=lineup.evaluate({roster:rows,evidence:unlockedEvidence,week:4,slots:['QB','RB','WR','WR','TE','FLEX','W/R'],currentAssignments:rows.slice(0,7).map((x,slotIndex)=>({playerId:x.p.id,slotIndex})),now});
 assert(unlockedResult.lineup.complete,'verified future games permit Start/Sit despite unavailable optional ranks/weather/totals');assert(unlockedResult.changes.length>0,'current-week points produce useful unlocked lineup changes');
+assert.equal(sandbox.seasonAcquisitionDecision(drop,target,rows,season).diagnostic.reason,'DROP_VALUE_UNVERIFIED','weekly records alone cannot establish permanent-drop value');
+// Explicit synthetic market boundary for this positive acquisition test; assertions retained.
+vm.runInContext(source('tradeValueEdition'),sandbox);
+sandbox.adaptBooneTradeEvidence=()=>({available:true,values:Object.fromEntries([drop,target].map(x=>[x.p.id,{playerId:x.p.id,metric:'trade_value',value:20,season:2026,week:4,scoring:'HALF_PPR',status:'VERIFIED',confidence:.9,sourceId:'market-fixture',sourceEdition:'week4-fixture',sourceUrl:'https://example.test/market',publishedAt:now-1000,verifiedAt:now-500,expiresAt:now+60000}]))});
 assert.equal(sandbox.seasonAcquisitionDecision(drop,target,rows,season).action,'CLEAR ADD','Week 4 live-unowned ADD/DROP uses actual current records');
 season.ownership.RB1={roster_id:10};assert.equal(sandbox.seasonAcquisitionDecision(drop,target,rows,season).action,'HOLD');delete season.ownership.RB1;
 assert.equal(sandbox.seasonAcquisitionDecision(rows.at(-1),target,rows,season).action,'HOLD');

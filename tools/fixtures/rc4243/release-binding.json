@@ -7,7 +7,7 @@
   "parentTree": "acf69cb8a71e4159283322b08376c0c507393822",
   "runtimeBlobs": {
     "index.html": "c4f15894c884914e36cf3f3ae31224b5b4c04fa1",
-    "app.js": "90755443c47ff0ddeb8719a09eef7f48fe6e78f2",
+    "app.js": "7449f545e29dd160a76cfbceda7b4a1bd160c5f7",
     "season-decision-engine-v1.mjs": "74e905636ad702561ed78f15e1a94ab27f4461ad",
     "decision-policy.js": "d2e2f58b020e3c5c3f4c42c717677a4e81f0833a",
     "weekly-evidence-v2.js": "13e3d1b94e978c2f63baa4cf1d2f1ca8c251f414",
@@ -1311,5 +1311,28 @@
       "file": "README.md",
       "documentPrefix": "# RC4.243 isolated Preview packaging — 20261022T0635Z-v320\n\nGeneration: `20261022T0635Z-v320`\nHandoff generation: `20261022T0635Z-v320`\nReviewed functional source: 89ced585ec398fad310d756b93fe7056b0142f3d. Local version v11.8.0-rc4.243.\nGate: RC4243_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.\nRelease/cache-only changes. See docs/PITTI_RC4243_PREVIEW_PREPARATION.md.\nStanding product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.\nHistorical evidence follows unchanged.\n\n"
     }
-  ]
+  ],
+  "runtimePatches": [
+    {
+      "old": "  if(!draftComplete){els.waiverStatus.className='notice';els.waiverStatus.textContent='Waiver-Priorität wird nach Draftabschluss aktiv.';els.waiverList.innerHTML='';return;}\n  const candidates=lastPostDraftPairs.filter(x=>x.action!=='HOLD'&&x.freshEvidencePresent&&x.score>0).slice(0,8).map(x=>({...x,market:waiverMarketSummary(x,lastDraftContext?.players)}));\n",
+      "value": "  if(!draftComplete){els.waiverStatus.className='notice';els.waiverStatus.textContent='Waiver-Priorität wird nach Draftabschluss aktiv.';els.waiverList.innerHTML='';return;}\n  const candidates=lastPostDraftPairs.filter(x=>x.action!=='HOLD'&&x.freshEvidencePresent&&x.score>0&&seasonAcquisitionDecision(x.drop,x.fa,lastDraftContext?.seasonRows||[],lastDraftContext?.season).action!=='HOLD').slice(0,8).map(x=>({...x,market:waiverMarketSummary(x,lastDraftContext?.players)}));\n"
+    },
+    {
+      "old": "  if(pairs.advisoryContext!==c||!Array.isArray(rows))return '';\n  const cards=[];\n",
+      "value": "  if(pairs.advisoryContext!==c||!Array.isArray(rows))return '';\n  const cards=[],seenResearch=new Set();\n  // Retention-blocked pairs may expose the FA's verified facts, never a positive swap.\n  for(const x of pairs.slice(0,20)){\n    if(seenResearch.size>=5||seenResearch.has(String(x.fa?.p?.id))||!seasonAdvisoryIdentity([x.fa,x.drop],c))continue;\n    const d=seasonAcquisitionDecision(x.drop,x.fa,rows,c.season),points=seasonWeeklyMetric(x.fa.p,'projected_points',c.season);\n    if(!d.dropValue||d.dropValue.status==='PRESERVED'||!seasonWaiverRelevance(x.fa,x.drop,c.season).available||points.status!=='VERIFIED')continue;\n    seenResearch.add(String(x.fa.p.id));\n    cards.push(`<article class=\"coach research-card\"><h3>RECHERCHE · ${esc(x.fa.p.name)}</h3><div>Wochenprojektion ${points.value.toFixed(1)} · ${esc(x.fa.p.pos)} · ${esc(x.fa.p.team||'')}</div><div>Drop-HOLD · ${esc(d.dropValue.reason)}. Langfristiger Werterhalt nicht bestätigt; keine positive ADD/DROP- oder WATCH-Empfehlung.</div><div class=\"tiny\">${seasonAdvisoryEvidenceHtml([points])}</div></article>`);\n  }\n"
+    },
+    {
+      "old": "    const evidence=[x.fa,x.drop].map(y=>seasonWeeklyMetric(y.p,'projected_points',c.season));\n    if(!d.legal||!Number.isFinite(d.utility)||d.utility<=0||!relevance.available||evidence.some(r=>r.status!=='VERIFIED'))continue;\n",
+      "value": "    const evidence=[x.fa,x.drop].map(y=>seasonWeeklyMetric(y.p,'projected_points',c.season));\n    if(!d.legal||d.action==='HOLD'||!Number.isFinite(d.utility)||d.utility<=0||!relevance.available||evidence.some(r=>r.status!=='VERIFIED'))continue;\n"
+    },
+    {
+      "old": "  result.utility=result.lineupGain-futureCost-(result.sameBye?2:0);\n",
+      "value": "  result.utility=result.lineupGain-futureCost-(result.sameBye?2:0);\n  // Permanent roster removal requires non-loss on the same verified market scale.\n  // This is an admission constraint, never an additive utility/weekly projection.\n  const retained=[drop,...(result.secondDrop?[result.secondDrop]:[])],values=[...retained,fa].map(x=>seasonWeeklyMetric(x.p,'trade_value',season));\n  const comparable=values.every(x=>x.status==='VERIFIED'&&Number.isFinite(x.value)&&x.value>=0)&&new Set(values.map(x=>JSON.stringify([x.sourceId,tradeValueEdition(x)]))).size===1;\n  const delta=comparable?values.at(-1).value-values.slice(0,-1).reduce((n,x)=>n+x.value,0):null;\n  Object.defineProperty(result,'dropValue',{value:{status:!comparable?'UNAVAILABLE':delta<0?'LOSS':'PRESERVED',delta,reason:!comparable?'DROP_VALUE_UNVERIFIED':delta<0?'DROP_VALUE_LOSS':null}});\n  if(result.dropValue.status!=='PRESERVED'){\n    result.reason='Drop-HOLD · '+result.dropValue.reason+' · Wochen-Lineup-Gewinn ist kein Nachweis langfristigen Werterhalts';\n    return stop(result.dropValue.reason,'HOLD','DROP_VALUE',drop.p.id);\n  }\n"
+    }
+  ],
+  "localDerivative": {
+    "base": "3761a95b8ed1e1c2ed71ba2e324cd29b0a3a3a7c",
+    "purpose": "Drop value preservation; not the packaged/published rc4.243 bytes",
+    "publicationAuthorized": false
+  }
 }
