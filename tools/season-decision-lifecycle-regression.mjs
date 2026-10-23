@@ -38,7 +38,7 @@ function fixture({warm=false,expiry=false,repeated=false,missing=false,expired=f
     updateStatus:()=>{},renderSeasonRankingFreshness:()=>{},renderSeasonLiveStateFreshness:()=>{},localStorage:{setItem:()=>{}}};
   vm.createContext(box);
   vm.runInContext(app.slice(app.indexOf('let seasonRenderQueued='),app.indexOf('\nlet seasonLiveRefreshPromise')),box);
-  for(const name of ['seasonDirectoryFresh','seasonDirectoryBind','seasonTradeDiagnostic','runSeasonSurface','blockSeasonDependentSurface','seasonDecisionDeadline','scheduleSeasonDecisionExpiry','bootstrapSeasonWorkspace','rerenderPostDraftFromContext','renderWaiverWorkspace','seasonWaiverAdvisoryHtml'])if(app.includes('function '+name+'('))vm.runInContext(source(name),box);
+  for(const name of ['seasonDirectoryFresh','seasonDirectoryBind','seasonTradeDiagnostic','runSeasonSurface','blockSeasonDependentSurface','seasonDecisionDeadline','scheduleSeasonDecisionExpiry','bootstrapSeasonWorkspace','rerenderPostDraftFromContext','seasonWaiverCurrentPairs','renderWaiverWorkspace','seasonWaiverAdvisoryHtml'])if(app.includes('function '+name+'('))vm.runInContext(source(name),box);
   return {box,els,memory,timers,stats:()=>({passes,directoryFetches,visibleBeforeExpiry}),setNow:value=>now=value,
     startQueue:()=>{box.lastDraftContext={draftComplete:true,mine:[],rankedAvailable:[],players:directory.players,season,seasonRows:rows,picks:[],teams:10};box.queueSeasonRerender()}};
 }

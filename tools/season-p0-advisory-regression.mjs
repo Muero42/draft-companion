@@ -6,14 +6,15 @@ import assert from 'node:assert/strict';
 const original=fs.readFileSync('tools/season-decision-engine-regression.mjs','utf8');
 const boot=original.slice(original.indexOf('const app='),original.indexOf('let assertions='));
 const {sandbox:b,cache,season,player,record,liveRosters,functionSource}=new Function('fs','vm','assert',boot+'\nreturn {sandbox,cache,season,player,record,liveRosters,functionSource};')(fs,vm,assert);
-for(const n of ['seasonWaiverRelevance','seasonTradeOfferWork','seasonDrainWorkSync','seasonAdvisoryIdentity','seasonAdvisoryEvidenceHtml','seasonWaiverAdvisoryHtml','seasonTradeAdvisoryWork','renderWaiverWorkspace','renderTradeWorkspace'])vm.runInContext(functionSource(n),b);
+b.norm=s=>String(s).toLowerCase();b.clamp=(v,l,h)=>Math.max(l,Math.min(h,v));b.researchPlayerState=()=>[];b.researchHint=()=>'';
+for(const n of ['postDraftOpportunityProxy','postDraftUpsideProxy','freshAcquisitionEvidence','seasonHorizonSplit','postDraftSwapScore','seasonWaiverCurrentPairs','seasonWaiverRelevance','seasonTradeOfferWork','seasonDrainWorkSync','seasonAdvisoryIdentity','seasonAdvisoryEvidenceHtml','seasonWaiverAdvisoryHtml','seasonTradeAdvisoryWork','renderWaiverWorkspace','renderTradeWorkspace'])vm.runInContext(functionSource(n).split('const WEEK1_WAIVER_MARKET_2026')[0].replace('let seasonUnitEvidence=null;',''),b);
 vm.runInContext('let seasonUnitEvidence=null;',b);
 vm.runInContext(functionSource('seasonReadUnit'),b);vm.runInContext('async '+functionSource('seasonRunWork'),b);
 b.seasonRenderRevision=0;b.SEASON_PLAYERS_MAX_AGE_MS=86400000;b.SEASON_RANKING_AUTO_MS=86400000;
 b.seasonUiYield=()=>new Promise(r=>setTimeout(r,0));
 const advisory=targets=>b.seasonRunWork(b.seasonTradeAdvisoryWork(targets));
 b.esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-b.actionableResearchEvents=()=>[];b.lastPostDraftPairs=[];b.renderQbOpportunityBoard=()=>'';b.renderSpecialTeamsBoard=()=>'';
+b.week1WaiverMarketSignal=()=>null;b.actionableResearchEvents=()=>[];b.lastPostDraftPairs=[];b.renderQbOpportunityBoard=()=>'';b.renderSpecialTeamsBoard=()=>'';
 b.els={waiverStatus:{},waiverList:{},tradeStatus:{},tradeList:{}};b.validateBooneTradeValueSnapshot=()=>({ok:false});
 const mine=[player('qb','QB'),player('rb','RB'),player('downs','WR'),player('te','TE'),player('wr2','WR'),player('rb2','RB')];
 const opp=[player('oqb','QB'),player('orb','RB'),player('target','WR'),player('ote','TE'),player('owr2','WR'),player('orb2','RB')];
@@ -39,8 +40,8 @@ cache.set('v190_seasonEvidence',records.map(r=>({...r,expiresAt:1})));assert.equ
 cache.set('v190_seasonEvidence',records.concat({...records[0],value:999}));assert.equal(await advisory([target]),'');
 cache.set('v190_seasonEvidence',records);const priorTime=season.generated_at;season.generated_at=1;assert.equal(await advisory([target]),'');season.generated_at=priorTime;
 // FA: actual structural comparison is positive while an additional composite admission is HOLD.
-const fa=player('freeWR','WR');fa.p.name='Available WR (Simulation)';b.lastDraftContext.players.freeWR={position:'WR'};
-const faRecords=[...records,record(fa,'projected_points',20),record(fa,'trade_value',20),record(fa,'broad_weekly_ecr_rank',10)];cache.set('v190_seasonEvidence',faRecords);
+const fa=player('freeWR','WR');fa.p.name='Available WR (Simulation)';fa.r={rank:200};mine[2].r={rank:1};b.lastDraftContext.players.freeWR={position:'WR'};
+const faRecords=[...records,record(fa,'projected_points',7),record(fa,'trade_value',20),record(fa,'broad_weekly_ecr_rank',10)];cache.set('v190_seasonEvidence',faRecords);
 const structural=b.seasonAcquisitionDecision(mine[2],fa,mine,season);assert(structural.legal&&structural.utility>0);
 const pair={fa,drop:mine[2],structural,action:'HOLD',suppressionReason:'NON_POSITIVE_COMPOSITE_SCORE'};
 const pairs=[pair];pairs.advisoryContext=saved;b.lastPostDraftPairs=pairs;
