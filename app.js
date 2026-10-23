@@ -3946,8 +3946,9 @@ function renderWaiverWorkspace(draftComplete){
   const emptyTitle=!storedCount?'KEINE VERGLEICHE ERZEUGT':nonpositive&&nonpositive===scored?'STRATEGIE-HOLD · KEIN POSITIVER NUTZEN':scored?'HOLD · KEINE AKTUELL BESTÄTIGTE WATCH-OPTION':'KEINE BEURTEILBARE OPTION';
   const emptyReason=!storedCount?'Kein Vergleichspaar vorhanden: Live-FA-Pool, aktuelle Relevanzbelege und legale aktive Drop-Optionen prüfen.':`${nonpositive} legale Vergleiche mit berechnetem Nutzen ≤ 0; ${scored-nonpositive} weitere berechnete Vergleiche ohne aktuell bestätigte Freigabe oder WATCH-Ausgabe; ${storedCount-scored} Vergleiche mangels erforderlicher Evidenz oder Legalität nicht beurteilbar. Neue Evidenz oder geänderten Kader erneut prüfen. Keine Aktion freigegeben.`;
   const skill=(cards||'')+advisory||`<div class="notice warn"><b>${emptyTitle}</b> · ${emptyReason}</div>`;
+  const completeHtml='<div class="coach-section-title">JETZT ENTSCHEIDEN · SKILL-POSITIONEN</div>'+skill+renderQbOpportunityBoard()+renderSpecialTeamsBoard();
   if(c!==lastDraftContext||revision!==seasonRenderRevision||Date.now()>=deadline){els.waiverStatus.textContent='HOLD · Bewertung überholt; keine Aktion freigegeben.';els.waiverList.innerHTML='';return;}
-  els.waiverList.innerHTML='<div class="coach-section-title">JETZT ENTSCHEIDEN · SKILL-POSITIONEN</div>'+skill+renderQbOpportunityBoard()+renderSpecialTeamsBoard();
+  els.waiverList.innerHTML=completeHtml;
 }
 
 // Advisory presentation never changes the original action or admission result.

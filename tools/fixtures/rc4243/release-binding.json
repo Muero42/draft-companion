@@ -7,7 +7,7 @@
   "parentTree": "acf69cb8a71e4159283322b08376c0c507393822",
   "runtimeBlobs": {
     "index.html": "c4f15894c884914e36cf3f3ae31224b5b4c04fa1",
-    "app.js": "c79226e25eeca793b70d7df42259a8209d5c3421",
+    "app.js": "623a90a7b827c93abdce9f5e497078566a9e7db5",
     "season-decision-engine-v1.mjs": "74e905636ad702561ed78f15e1a94ab27f4461ad",
     "decision-policy.js": "d2e2f58b020e3c5c3f4c42c717677a4e81f0833a",
     "weekly-evidence-v2.js": "13e3d1b94e978c2f63baa4cf1d2f1ca8c251f414",
@@ -1322,8 +1322,8 @@
       "value": "  }).join('');\n  const advisory=seasonWaiverAdvisoryHtml(currentPairs,true),scored=currentPairs.filter(x=>Number.isFinite(x.structural?.utility)).length;\n  els.waiverStatus.textContent+=` Gespeicherte Vergleichsauswahl: ${storedCount} Paare; ${currentPairs.length} aktuell geprüft, ${scored} mit berechnetem strukturellem Nutzen; keine vollständige Marktsuche.`;\n  const nonpositive=currentPairs.filter(x=>x.structural?.legal&&Number.isFinite(x.structural.utility)&&x.structural.utility<=0).length;\n  const emptyTitle=!storedCount?'KEINE VERGLEICHE ERZEUGT':nonpositive&&nonpositive===scored?'STRATEGIE-HOLD · KEIN POSITIVER NUTZEN':scored?'HOLD · KEINE AKTUELL BESTÄTIGTE WATCH-OPTION':'KEINE BEURTEILBARE OPTION';\n  const emptyReason=!storedCount?'Kein Vergleichspaar vorhanden: Live-FA-Pool, aktuelle Relevanzbelege und legale aktive Drop-Optionen prüfen.':`${nonpositive} legale Vergleiche mit berechnetem Nutzen ≤ 0; ${scored-nonpositive} weitere berechnete Vergleiche ohne aktuell bestätigte Freigabe oder WATCH-Ausgabe; ${storedCount-scored} Vergleiche mangels erforderlicher Evidenz oder Legalität nicht beurteilbar. Neue Evidenz oder geänderten Kader erneut prüfen. Keine Aktion freigegeben.`;\n"
     },
     {
-      "old": "  const skill=(cards||'')+advisory||`<div class=\"notice warn\"><b>${emptyTitle}</b> · ${emptyReason}</div>`;\n",
-      "value": "  const skill=(cards||'')+advisory||`<div class=\"notice warn\"><b>${emptyTitle}</b> · ${emptyReason}</div>`;\n  if(c!==lastDraftContext||revision!==seasonRenderRevision||Date.now()>=deadline){els.waiverStatus.textContent='HOLD · Bewertung überholt; keine Aktion freigegeben.';els.waiverList.innerHTML='';return;}\n"
+      "old": "  const skill=(cards||'')+advisory||`<div class=\"notice warn\"><b>${emptyTitle}</b> · ${emptyReason}</div>`;\n  els.waiverList.innerHTML='<div class=\"coach-section-title\">JETZT ENTSCHEIDEN · SKILL-POSITIONEN</div>'+skill+renderQbOpportunityBoard()+renderSpecialTeamsBoard();\n",
+      "value": "  const skill=(cards||'')+advisory||`<div class=\"notice warn\"><b>${emptyTitle}</b> · ${emptyReason}</div>`;\n  const completeHtml='<div class=\"coach-section-title\">JETZT ENTSCHEIDEN · SKILL-POSITIONEN</div>'+skill+renderQbOpportunityBoard()+renderSpecialTeamsBoard();\n  if(c!==lastDraftContext||revision!==seasonRenderRevision||Date.now()>=deadline){els.waiverStatus.textContent='HOLD · Bewertung überholt; keine Aktion freigegeben.';els.waiverList.innerHTML='';return;}\n  els.waiverList.innerHTML=completeHtml;\n"
     },
     {
       "old": "}\nfunction seasonWaiverAdvisoryHtml(pairs){\n",

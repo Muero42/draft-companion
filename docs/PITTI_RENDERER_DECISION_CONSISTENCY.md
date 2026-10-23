@@ -13,3 +13,9 @@ Eight focused checks PASS before the one required Strict run: renderer consisten
 Remaining limits: bounded synchronous shortlist refresh is not an Android latency guarantee; no new performance project. Physical Android and independent exact-commit acceptance remain pending. Older rc4.243 ZIPs remain unchanged and cannot package this derivative. Next gate is independent exact-commit review, not publication.
 
 Final validation: 8/8 focused PASS and one complete Strict run 389/389 PASS (exit 0). No strict rerun. Exact final Git identity and committed-blob receipt are in artifacts/renderer-consistency-20261023/FINAL_RECEIPT.json.
+
+## 2026-10-23 — final composition expiry repair
+
+Independent review of 07260c06 reproduced expiry during auxiliary board composition: the prior guard ran before that work. The renderer now composes the complete HTML first, then checks context, revision and deadline immediately before assigning it. On expiry it clears the list and reports HOLD. Scoring, retention and action gates are unchanged.
+
+The existing focused renderer regression now covers expiry during each auxiliary board, context/revision replacement there and positive recovery. All prior assertions remain. Eight focused suites passed. The repository-required single final Strict run and exact resulting identity are recorded under artifacts/renderer-expiry-fix-20261023. No physical-device or publication claim. Next gate: independent exact-commit review.

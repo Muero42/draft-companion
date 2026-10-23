@@ -15,4 +15,18 @@ setup([1,10]);const context=b.lastDraftContext;b.lastDraftContext={...context};a
 // Simulate revision replacement in downstream market presentation; final publish must fence.
 const market=b.waiverOpponentMarket;b.waiverOpponentMarket=(...args)=>{b.seasonRenderRevision++;return market(...args);};render();assert.equal(b.els.waiverList.innerHTML,'');assert.match(b.els.waiverStatus.textContent,/überholt/);b.waiverOpponentMarket=market;
 setup([1,10]);assert.match(render(),/CLEAR ADD:/);
+// Final composition must finish before the deadline/context/revision fence.
+const realDate=b.Date,board=b.renderQbOpportunityBoard,special=b.renderSpecialTeamsBoard;
+const expiry=Math.min(...cache.get('v190_seasonEvidence').map(r=>r.expiresAt));
+let clock=expiry-1;b.Date=class extends realDate{static now(){return clock;}};
+for(const name of ['renderQbOpportunityBoard','renderSpecialTeamsBoard']){
+  clock=expiry-1;b[name]=()=>{clock+=2;return '<div>auxiliary</div>';};
+  assert.equal(render(),'','expired during '+name+' must clear all cards');
+  assert.match(b.els.waiverStatus.textContent,/HOLD.*überholt/);assert.equal(score().action,'HOLD');
+  b.renderQbOpportunityBoard=board;b.renderSpecialTeamsBoard=special;
+}
+b.Date=realDate;setup([1,10]);assert.match(render(),/CLEAR ADD:/);
+b.renderSpecialTeamsBoard=()=>{b.seasonRenderRevision++;return '';};assert.equal(render(),'');b.renderSpecialTeamsBoard=special;
+b.renderQbOpportunityBoard=()=>{b.lastDraftContext={...context};return '';};assert.equal(render(),'');b.lastDraftContext=context;b.renderQbOpportunityBoard=board;
+assert.match(render(),/CLEAR ADD:/);
 console.log(JSON.stringify({status:'RENDER_CONSISTENCY_FOCUSED_PASS',simulation:true,storedScore:4,currentHoldScore:-5,currentAdvisoryUtility:1,positiveRecovery:true,retentionInvalidExpiryContextRevision:'PASS',evaluationsPerPair:1}));
