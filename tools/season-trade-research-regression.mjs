@@ -5,10 +5,15 @@ vm.runInContext(functionSource('sleeperPlayerRow'),b);
 for(const row of [...mine,...opp])Object.assign(b.lastDraftContext.players[row.p.id],{full_name:row.p.name,team:'SIM'});
 let checks=0;const check=(v)=>{assert(v);checks++;};
 const run=()=>b.seasonDrainWorkSync(b.seasonTradeResearchWork());
-check(run().eligible===0); // Verified market values retain the existing path.
+check(run().eligible===6); // Research remains visible with verified market; package path unchanged.
+const verifiedResearch=run();
+check(verifiedResearch.rows.every(r=>r.marketStatus==='VERIFIED'));
+await b.renderTradeWorkspace([],{},1,10,true,{targets:[],research:verifiedResearch});
+check(b.seasonTradeDiagnostic().researchDisplayed===6);
+check(b.seasonTradeDiagnostic().watchCandidates===0&&b.seasonTradeDiagnostic().admitted===0);
 const noMarket=records.filter(r=>r.metric!=='trade_value');cache.set('v190_seasonEvidence',noMarket);
 let result=run();check(result.eligible===6);check(result.rows.length===6);
-let shown=b.seasonTradeResearchPresentation(result);check(shown.displayed===6);check(shown.html.includes('Marktwert nicht verifiziert'));check(!/<button|onclick|class="coach advisory-card"/.test(shown.html));
+let shown=b.seasonTradeResearchPresentation(result);check(shown.displayed===6);check(shown.html.includes('Marktwertstatus bei Recherche'));check(!/<button|onclick|class="coach advisory-card"/.test(shown.html));
 await b.renderTradeWorkspace([],{},1,10,true,{targets:[],research:result});
 check(b.els.tradeList.innerHTML.includes('Opponent WR'));const d=b.seasonTradeDiagnostic();check(d.status==='CURRENT');check(d.evaluations===0&&d.targets===0&&d.watchCandidates===0&&d.admitted===0&&d.researchDisplayed===6);
 const owner=season.ownership.target;season.ownership.target={roster_id:1};check(run().eligible===5);check(b.seasonTradeResearchPresentation(result).displayed===5);season.ownership.target=owner;

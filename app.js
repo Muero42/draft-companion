@@ -202,11 +202,12 @@ function seasonRoleSignal(p,context){
 }
 function seasonRosterDisplayModel(row,context){
   const p=row.p,metric=m=>seasonEvidenceValue(context.records,p.id,m,context.context,context.now),points=metric('projected_points'),selected=metric('weekly_rank'),broad=metric('broad_weekly_ecr_rank'),rank=selected.status==='VERIFIED'?selected:broad,game=context.valid?context.api.contextForTeam(context.snapshot,seasonDstTeam(p.team),context.now):null,actual=seasonActualPoints(context.actual,p,context.season,game,context.now),injury=String(p.injury||''),badges=[];
-  if(row.seasonStatus==='RESERVE'||/\b(IR|PUP)\b/i.test(injury))badges.push({label:/PUP/i.test(injury)?'IR/PUP':'IR',kind:'risk'});
+  if(row.seasonStatus==='RESERVE')badges.push({label:'Reserve/IR',kind:'risk'});
+  if(/\b(IR|PUP)\b/i.test(injury))badges.push({label:/PUP/i.test(injury)?'IR/PUP':'IR',kind:'risk'});
   else if(context.live&&/^(out|suspended)$/i.test(injury))badges.push({label:'OUT',kind:'risk'});else if(context.live&&/questionable/i.test(injury))badges.push({label:'Q',kind:'mixed'});
   if(game?.locked)badges.push({label:['LIVE','FINAL'].includes(game.gameState)?game.gameState:'LOCKED',kind:'game'});
   if(game?.roof==='DOME')badges.push({label:'DOME',kind:'dome'});
-  const projection=points.status==='VERIFIED'?points.value:null,score=actual.status==='VERIFIED'?(projection!==null?projection.toFixed(1)+' → ':'')+actual.value.toFixed(1):game?.locked?(projection!==null?projection.toFixed(1):'—'):context.live&&game&&!badges.some(b=>b.kind==='risk')&&projection!==null?projection.toFixed(1):'—';
+  const projection=points.status==='VERIFIED'?points.value:null,reserveProjection=row.seasonStatus==='RESERVE'||/\b(IR|PUP)\b/i.test(injury),score=actual.status==='VERIFIED'?(projection!==null?projection.toFixed(1)+' → ':'')+actual.value.toFixed(1):reserveProjection?(projection!==null?projection.toFixed(1):'—'):game?.locked?(projection!==null?projection.toFixed(1):'—'):context.live&&game&&!badges.some(b=>b.kind==='risk')&&projection!==null?projection.toFixed(1):'—';
   const decision=typeof seasonDecisionCached==='function'?seasonDecisionCached(p.id,context.season):null,weighted=decision?.weightedExpertPanel;
   const rankText=weighted?.status==='VERIFIED'?p.pos+weighted.rank:rank.status==='VERIFIED'?(['DEF','DST'].includes(p.pos)?'DST':p.pos)+rank.value:null;
   const matchup=seasonMatchupSignal(p,game,context),environment=seasonEnvironmentSignal(p,game,context),weather=seasonWeatherSignal(p,game),role=seasonRoleSignal(p,context),signals=[];
@@ -4294,7 +4295,7 @@ function seasonTradeResearchWork(){return(function*(){
   const player=c.players?.[String(id)]||{},row={p:{id:String(id),name:player.full_name||[player.first_name,player.last_name].filter(Boolean).join(' '),pos:player.position,team:player.team||'Team unbekannt'},slot:Number(roster.roster_id)};
   if(seen.has(String(id))||!seasonTradeResearchIdentity(row,c))continue;seen.add(String(id));
   const market=seasonWeeklyMetric(row.p,'trade_value',s),points=seasonWeeklyMetric(row.p,'projected_points',s);
-  if(market.status==='VERIFIED'||points.status!=='VERIFIED')continue;
+  if(points.status!=='VERIFIED')continue;
   eligible++;rows.push({...row,points,marketStatus:market.status});
  }
  return {rows,eligible};
@@ -4325,11 +4326,11 @@ function seasonTradeResearchOwner(slot,s){
 function seasonTradeResearchPresentation(research){
  const c=lastDraftContext,now=Date.now(),rows=(research?.rows||[]).filter(r=>seasonTradeResearchIdentity(r,c)&&r.points.expiresAt>now),state=seasonTradeResearchOpenState(c),groups=new Map();
  for(const row of rows){if(!groups.has(row.slot))groups.set(row.slot,[]);groups.get(row.slot).push(row);}
- const html='<div class="notice"><b>Trade-Recherche · Gegnerübersicht</b><br>'+rows.length+' belegte Spieler erreichbar · '+groups.size+' Gegner. Für diese Recherchekandidaten ist mangels verifizierter Marktwerte keine Paketbewertung verfügbar. Rechercheeinträge sind keine Trade-Empfehlungen.</div>'+
+ const html='<div class="notice"><b>Trade-Recherche · Gegnerübersicht</b><br>'+rows.length+' belegte Spieler erreichbar · '+groups.size+' Gegner. Rechercheverfügbarkeit und Paketbewertung sind getrennt. Ein Marktwert allein bestätigt keine bewertbare oder freigegebene Transaktion. Rechercheeinträge sind keine Trade-Empfehlungen.</div>'+
  (rows.length?'':'<div class="tiny">Keine aktuell belegten Recherchekandidaten mit verifizierter Wochenprojektion verfügbar.</div>')+
  [...groups].map(([slot,players])=>'<details class="coach" data-research-context="'+esc(state.key||'')+'" data-research-roster="'+esc(slot)+'"'+(state.open.has(String(slot))?' open':'')+'><summary><b>'+esc(seasonTradeResearchOwner(slot,c.season))+'</b> · Roster-ID '+esc(slot)+' · '+players.length+' Kandidaten</summary>'+['QB','RB','WR','TE'].map(pos=>{
   const position=players.filter(r=>r.p.pos===pos);if(!position.length)return '';
-  return '<h4>'+pos+'</h4>'+position.map(r=>'<article class="coach research-card"><h3>'+esc(r.p.name)+' · '+esc(r.p.pos)+' · '+esc(r.p.team)+'</h3><div>Wochenprojektion '+esc(r.points.value)+' Half-PPR'+(r.points.value===0?' · Nullprojektion; Ursache nicht automatisch bestimmt, kein Urteil über langfristigen Wert.':'')+'</div><div class="tiny">Quelle '+esc(r.points.sourceId)+' · gültig bis '+esc(new Date(r.points.expiresAt).toLocaleString('de-DE'))+'</div><details><summary>Quellendetails</summary><div>'+esc(r.points.sourceUrl)+' · Ablauf (UTC) '+esc(new Date(r.points.expiresAt).toISOString())+' · Marktwert nicht verifiziert: '+esc(r.marketStatus)+'. Keine individuelle Expertenstimme.</div></details></article>').join('');
+  return '<h4>'+pos+'</h4>'+position.map(r=>'<article class="coach research-card"><h3>'+esc(r.p.name)+' · '+esc(r.p.pos)+' · '+esc(r.p.team)+'</h3><div>Wochenprojektion '+esc(r.points.value)+' Half-PPR'+(r.points.value===0?' · Nullprojektion; Ursache nicht automatisch bestimmt, kein Urteil über langfristigen Wert.':'')+'</div><div class="tiny">Quelle '+esc(r.points.sourceId)+' · gültig bis '+esc(new Date(r.points.expiresAt).toLocaleString('de-DE'))+'</div><details><summary>Quellendetails</summary><div>'+esc(r.points.sourceUrl)+' · Ablauf (UTC) '+esc(new Date(r.points.expiresAt).toISOString())+' · Marktwertstatus bei Recherche: '+esc(r.marketStatus)+'. Keine individuelle Expertenstimme.</div></details></article>').join('');
  }).join('')+'</details>').join('');
  return {html,displayed:rows.length,eligible:research?.eligible||0,opponents:groups.size};
 }
