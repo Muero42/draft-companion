@@ -1,0 +1,25 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';import {createRequire} from 'node:module';
+const api=createRequire(import.meta.url)('../game-context-v1.js'),now=Date.now(),sourceUrl='https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&week=7';
+const teams='ARI ATL BAL CAR CHI CIN CLE DAL DEN DET GB HOU IND KC LAR LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN'.split(' '),byes=[{id:'2',abbreviation:'BUF'},{id:'24',abbreviation:'LAC'},{id:'28',abbreviation:'WAS'},{id:'30',abbreviation:'JAX'}];
+const events=Array.from({length:14},(_,i)=>({id:String(i+1),date:new Date(now+86400000).toISOString(),competitions:[{venue:{fullName:'Synthetic stadium',indoor:true},competitors:[{homeAway:'home',team:{abbreviation:teams[i*2]}},{homeAway:'away',team:{abbreviation:teams[i*2+1]}}]}]}));
+const context={season:2026,week:7},input={...context,verifiedAt:now-1200000,sourceUrl,events,teamsOnBye:byes},good=api.buildSnapshot(input),next=api.buildSnapshot({...input,verifiedAt:now});
+const conflict=api.buildSnapshot({...input,teamsOnBye:[...byes,{id:'12',abbreviation:'KC'}]});
+assert.equal(api.validateSnapshot(conflict,context,now).reason,'GAME_BYE_CONFLICT');for(const t of ['KC','WAS','ARI'])assert.equal(api.contextForTeam(conflict,t,now).status,'UNAVAILABLE');
+const mutated=structuredClone(good);mutated.byes.push({...mutated.byes[0],team:'KC',providerTeamId:'12'});assert.equal(api.validateSnapshot(mutated,context,now).reason,'GAME_BYE_CONFLICT');assert.equal(api.contextForTeam(mutated,'KC',now).status,'UNAVAILABLE');
+assert.equal(api.contextForTeam(good,'WAS',now).status,'BYE');assert.equal(api.contextForTeam(good,'KC',now).status,'VERIFIED');
+const app=fs.readFileSync('app.js','utf8'),start=app.indexOf('function seasonGameContextEquivalent('),end=app.indexOf('\nasync function ',start),box={PittiGameContextV1:api};vm.createContext(box);vm.runInContext(app.slice(start,end),box);
+const equivalent=(a,b)=>box.seasonGameContextEquivalent(a,b,context,now);
+assert.equal(equivalent(good,next),true);assert.equal(equivalent(good,conflict),false);assert.equal(equivalent(conflict,next),false);
+for(const mutate of [s=>s.byes[0].week++,s=>s.byes[0].expiresAt++,s=>s.byes[0].verifiedAt--,s=>s.byes[0].sourceUrl='https://untrusted.test',s=>s.byes[0].team='KC',s=>s.byes=[],s=>s.byes[0].providerTeamId='999',s=>s.byes[0].sourceUpdatedAt=now]){const changed=structuredClone(next);mutate(changed);assert.equal(equivalent(good,changed),false);}
+assert.equal(equivalent(next,good),false,'older acquisition is not equivalent');const expired=structuredClone(good);expired.expiresAt=now-1;assert.equal(equivalent(expired,next),false);
+// Actual refresh must retain the exact old object/deadline and perform no writes or revision requests.
+let writes=0,queues=0;const oldBytes=JSON.stringify(good),c={},clock=class extends Date{static now(){return now;}};
+Object.assign(box,{Date:clock,lastDraftContext:c,seasonEvidenceContext:()=>context,store:{get:()=>good},fetch:async()=>({ok:true,json:async()=>input}),persistSeasonWeeklyMetadata:()=>writes++,queueSeasonRerender:()=>queues++,seasonRenderPassCurrent:{diagnostic:{record:()=>{}}}});
+const refreshStart=app.indexOf('async function refreshSeasonGameContext('),refreshEnd=app.indexOf('\nasync function ',refreshStart+1);vm.runInContext('let seasonGameContextFlight=null;\n'+app.slice(refreshStart,refreshEnd),box);
+const retained=await box.refreshSeasonGameContext(context);assert.strictEqual(retained,good);assert.equal(JSON.stringify(good),oldBytes);assert.equal(writes,0);assert.equal(queues,0);
+// Original P1 counterprobe, real acquisition functions and synthetic boundary data.
+const src=fs.readFileSync('tools/season-p0-advisory-regression.mjs','utf8');const {b,cache,season,mine,player,record}=new Function('fs','vm','assert',src.slice(src.indexOf('const original='),src.indexOf('const decision='))+';return {b,cache,season,mine,player,record};')(fs,vm,assert);
+b.PittiGameContextV1=api;season.transaction_round=7;mine.forEach(x=>x.p.team='KC');const fa=player('free-sim','WR');fa.p.team='KC';cache.set('v190_seasonEvidence',[...mine,fa].flatMap(x=>[record(x,'projected_points',x===fa?16:12,{week:7}),record(x,'trade_value',20,{week:7})]));cache.set(api.CACHE_KEY,conflict);
+const blocked=b.seasonAcquisitionDecision(mine[2],fa,mine,season);assert.equal(blocked.action,'HOLD');assert.equal(blocked.utility,undefined);assert.equal(blocked.diagnostic.phase,'BEFORE_LINEUP');assert.equal(b.seasonCurrentWeekEligibility(mine[2],season).status,'GAME_CONTEXT_UNAVAILABLE');
+cache.set(api.CACHE_KEY,good);const recovered=b.seasonAcquisitionDecision(mine[2],fa,mine,season);assert.equal(recovered.utility,4);assert.equal(recovered.action,'CLEAR ADD');
+console.log(JSON.stringify({status:'BYE_CONFLICT_REPAIR_PASS',simulation:true,conflict:{action:blocked.action,phase:blocked.diagnostic.phase,utility:null},recovery:{action:recovered.action,utility:recovered.utility},equivalentRefresh:{writes,queues,originalDeadline:retained.expiresAt,bytesRetained:JSON.stringify(good)===oldBytes},sourceChangesNotSuppressed:true}));

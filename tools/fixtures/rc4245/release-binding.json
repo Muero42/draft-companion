@@ -7,12 +7,12 @@
   "parentTree": "742572aeb28b4641303c8c4a94c0af76be2c2731",
   "runtimeBlobs": {
     "index.html": "d89719773ddb3bc26f81500fc8d5f0a660173508",
-    "app.js": "2039e75d9ae3eda944290bae0a97efacaac9e29d",
+    "app.js": "a1b5217cea7a33e16aa9774617c99796f6b4e476",
     "season-decision-engine-v1.mjs": "74e905636ad702561ed78f15e1a94ab27f4461ad",
     "decision-policy.js": "d2e2f58b020e3c5c3f4c42c717677a4e81f0833a",
     "weekly-evidence-v2.js": "13e3d1b94e978c2f63baa4cf1d2f1ca8c251f414",
     "lineup-start-sit-v2.js": "bb9f7b08a6eb895f42f34abf8c2eb074a581a0e6",
-    "game-context-v1.js": "783889e54613dc1a5ad56e878f252b51516931e4",
+    "game-context-v1.js": "63423f0145908eed49d0a4d0c80e02f630dcb686",
     "boone-trade-values-v1.mjs": "0f517562a594f8362fa64e024a53e378d377cbac",
     "styles.css": "19b36d1fad8d67d28e8f01a8440015b73202d667",
     "manifest.webmanifest": "47e639111dbb8432fb2a2fbb4a723af613ea6c5d",
@@ -1379,6 +1379,41 @@
       "file": "app.js",
       "old": "eligibility.status==='NOT_STARTABLE'?'Nicht Start/Sit-berechtigt · Provider-Proj.: '",
       "value": "eligibility.status==='BYE'?'BYE · diese Woche spielfrei · Provider-Proj.: ':eligibility.status==='NOT_STARTABLE'?'Nicht Start/Sit-berechtigt · Provider-Proj.: '"
+    },
+    {
+      "file": "game-context-v1.js",
+      "old": "function verifiedByeTeams(snapshot,now){",
+      "value": "function hasGameByeConflict(snapshot){\n const played=new Set((snapshot?.games||[]).flatMap(g=>[team(g.homeTeam),team(g.awayTeam)]));\n return (Array.isArray(snapshot?.byes)&&snapshot.byes.some(r=>played.has(team(r?.team))))||(snapshot?.rejections||[]).some(r=>r.reason==='GAME_BYE_CONFLICT');\n}\nfunction verifiedByeTeams(snapshot,now){"
+    },
+    {
+      "file": "game-context-v1.js",
+      "old": "  if(!verifiedByeTeams(snapshot,verifiedAt).length){",
+      "value": "  if(hasGameByeConflict(snapshot)){snapshot.status='UNAVAILABLE';snapshot.rejections.push({reason:'GAME_BYE_CONFLICT'});}\n  if(!verifiedByeTeams(snapshot,verifiedAt).length){"
+    },
+    {
+      "file": "game-context-v1.js",
+      "old": "if(snapshot?.schema!==SCHEMA)return{ok:false,reason:'SCHEMA'};",
+      "value": "if(snapshot?.schema!==SCHEMA)return{ok:false,reason:'SCHEMA'};if(hasGameByeConflict(snapshot))return{ok:false,reason:'GAME_BYE_CONFLICT'};"
+    },
+    {
+      "file": "game-context-v1.js",
+      "old": "function contextForTeam(snapshot,abbr,now=Date.now()){const game=",
+      "value": "function contextForTeam(snapshot,abbr,now=Date.now()){if(hasGameByeConflict(snapshot))return{status:'UNAVAILABLE',reason:'GAME_BYE_CONFLICT'};const game="
+    },
+    {
+      "file": "app.js",
+      "old": "const fresh=s=>api?.validateSnapshot?.(s,context,now)?.ok===true&&s.games.every(g=>",
+      "value": "const fresh=s=>api?.validateSnapshot?.(s,context,now)?.ok===true&&(s.byes===undefined||Array.isArray(s.byes)&&s.byes.every(b=>api?.contextForTeam?.(s,b?.team,now)?.status==='BYE'))&&s.games.every(g=>"
+    },
+    {
+      "file": "app.js",
+      "old": "const content=s=>JSON.stringify({...s,snapshotId:null,verifiedAt:null,expiresAt:null,games:s.games.map(g=>({...g,verifiedAt:null,expiresAt:null}))});",
+      "value": "const content=s=>JSON.stringify({...s,snapshotId:null,verifiedAt:null,expiresAt:null,byes:Array.isArray(s.byes)?s.byes.map(b=>({...b,verifiedAt:null,expiresAt:null})):s.byes,games:s.games.map(g=>({...g,verifiedAt:null,expiresAt:null}))});"
+    },
+    {
+      "file": "game-context-v1.js",
+      "old": "const played=new Set((snapshot?.games||[]).flatMap(g=>[team(g.homeTeam),team(g.awayTeam)]));\n return (Array.isArray(snapshot?.byes)&&snapshot.byes.some(r=>played.has(team(r?.team))))||(snapshot?.rejections||[]).some(r=>r.reason==='GAME_BYE_CONFLICT');",
+      "value": "const played=new Set((Array.isArray(snapshot?.games)?snapshot.games:[]).flatMap(g=>[team(g?.homeTeam),team(g?.awayTeam)]));\n return (Array.isArray(snapshot?.byes)&&snapshot.byes.some(r=>played.has(team(r?.team))))||(Array.isArray(snapshot?.rejections)&&snapshot.rejections.some(r=>r?.reason==='GAME_BYE_CONFLICT'));"
     }
   ]
 }

@@ -5722,12 +5722,12 @@ function seasonGameContextEquivalent(previous,next,context,now=Date.now()){
  const api=globalThis.PittiGameContextV1;
  // Ignore only locally generated acquisition identity, never nested source
  // timestamps/provenance. Retain the old bytes and deadlines on equivalence.
- const fresh=s=>api?.validateSnapshot?.(s,context,now)?.ok===true&&s.games.every(g=>
+ const fresh=s=>api?.validateSnapshot?.(s,context,now)?.ok===true&&(s.byes===undefined||Array.isArray(s.byes)&&s.byes.every(b=>api?.contextForTeam?.(s,b?.team,now)?.status==='BYE'))&&s.games.every(g=>
   Number.isFinite(g.verifiedAt)&&g.verifiedAt<=now&&Number.isFinite(g.expiresAt)&&g.expiresAt>now&&
   !(g.gameState==='PREGAME'&&Date.parse(g.kickoffAt)<=now)&&
   [g.weather,g.vegas].every(e=>e?.status!=='VERIFIED'||Number.isFinite(e.verifiedAt)&&e.verifiedAt<=now&&Number.isFinite(e.expiresAt)&&e.expiresAt>now));
  if(!fresh(previous)||!fresh(next)||next.verifiedAt<previous.verifiedAt||next.expiresAt<previous.expiresAt)return false;
- const content=s=>JSON.stringify({...s,snapshotId:null,verifiedAt:null,expiresAt:null,games:s.games.map(g=>({...g,verifiedAt:null,expiresAt:null}))});
+ const content=s=>JSON.stringify({...s,snapshotId:null,verifiedAt:null,expiresAt:null,byes:Array.isArray(s.byes)?s.byes.map(b=>({...b,verifiedAt:null,expiresAt:null})):s.byes,games:s.games.map(g=>({...g,verifiedAt:null,expiresAt:null}))});
  return content(previous)===content(next)&&next.games.every((g,i)=>g.verifiedAt>=previous.games[i].verifiedAt&&g.expiresAt>=previous.games[i].expiresAt);
 }
 async function refreshSeasonGameContext({season,week}){
