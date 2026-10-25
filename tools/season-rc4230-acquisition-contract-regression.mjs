@@ -6,6 +6,7 @@ import * as engine from '../season-decision-engine-v1.mjs';
 import weekly from '../weekly-evidence-v2.js';
 import {RUNTIME_FILES} from './runtime-files.mjs';
 import {rc4229HistoricalRuntime} from './rc4230-diagnostic-baseline.mjs';
+import {beforeVerifiedByeRuntime} from './rc4245-display-preview-baseline.mjs';
 
 const app=fs.readFileSync('app.js','utf8').replace(/\r\n/g,'\n'),now=Date.parse('2026-10-06T08:00:00Z'),secret='SECRET_RC4230_NEVER_EXPORT';
 const players=Object.fromEntries(Array.from({length:24},(_,i)=>[String(i+1),{full_name:'Synthetic QB '+i,position:'QB',team:'BUF',fantasy_data_id:i+1}]));
@@ -252,7 +253,7 @@ for(const filters of [[317],{317:true},null]){assert.equal((await runReplay({...
 const parentApp=execFileSync('git',['show',replay.sourceHead+':app.js'],{encoding:'utf8'});
 const networkBlock=s=>s.slice(s.indexOf('  for(const candidate of [\'AVAILABILITY\''),s.indexOf('  const [available,filtered]=result.requests'));
 assert.equal(networkBlock(app),networkBlock(parentApp),'exact request construction/transport/two-request loop unchanged');
-assert.equal(fs.readFileSync('_worker.js','utf8').replace(/\r\n/g,'\n'),execFileSync('git',['show',replay.sourceHead+':_worker.js'],{encoding:'utf8'}),'proxy unchanged');
+assert.equal(beforeVerifiedByeRuntime(fs.readFileSync('_worker.js','utf8')),execFileSync('git',['show',replay.sourceHead+':_worker.js'],{encoding:'utf8'}),'proxy unchanged apart from exact verified-bye propagation');
 console.log('RC4230_REAL_PARENT_REPLAY_PASS '+replayCases+' cases; 2026-10-08; 67 mapped QB rows; all broad filter variants NEGATIVE; exact parent request/proxy parity');
 
 // Exact inverse proof pins every unmodified runtime byte, including all consumers/normal traffic.

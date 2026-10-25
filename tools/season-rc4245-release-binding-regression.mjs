@@ -19,7 +19,7 @@ for(const p of RUNTIME_FILES){
  assert.equal(beforeDisplayPreviewRuntime(actual),old,p+' reviewed functional parity');
  if(actual!==old)changed.push(p);
 }
-assert.deepEqual(changed,['index.html','app.js','manifest.webmanifest','sw.js']);
+assert.deepEqual(changed,['index.html','app.js','game-context-v1.js','manifest.webmanifest','sw.js','_worker.js']);
 const d=loadAuthority();assert.deepEqual(validateAuthority(d),[]);
 const old=beforeDisplayPreviewAuthority(d);assert.deepEqual(validateAuthority(old),[]);
 for(const [p,v]of Object.entries(old))assert.deepEqual(typeof v==='string'?v.replace(/\r\n/g,'\n'):v,p.endsWith('.json')?JSON.parse(historical(p)):historical(p),p+' authority reconstruction');
@@ -33,4 +33,4 @@ const bad=structuredClone(d);bad['app.js']+='\n// unintended change\n';assert(va
 assert.deepEqual(d['PITTI_COMMAND_CONTRACTS.json'].codexBudgetGuard,old['PITTI_COMMAND_CONTRACTS.json'].codexBudgetGuard);
 assert.deepEqual(d['PITTI_CURRENT_STATE.json'].runtime.production_deployment,old['PITTI_CURRENT_STATE.json'].runtime.production_deployment);
 assert.deepEqual(d['PITTI_CURRENT_STATE.json'].runtime.latest_device_evidence,old['PITTI_CURRENT_STATE.json'].runtime.latest_device_evidence);
-console.log(JSON.stringify({status:'PASS',runtimeParity:18,versionOnly:changed,authorityInverse:'exact',falsePromotionChecks:negatives,android:'PENDING'}));
+console.log(JSON.stringify({status:'PASS',runtimeParity:18,changedFromReviewedParent:changed,localDerivative:'verified-bye repair; original rc4245 ZIP unchanged',authorityInverse:'exact',falsePromotionChecks:negatives,android:'PENDING'}));

@@ -205,6 +205,7 @@ function seasonRosterDisplayModel(row,context){
   if(row.seasonStatus==='RESERVE')badges.push({label:'Reserve/IR',kind:'risk'});
   if(/\b(IR|PUP)\b/i.test(injury))badges.push({label:/PUP/i.test(injury)?'IR/PUP':'IR',kind:'risk'});
   else if(context.live&&/^(out|suspended)$/i.test(injury))badges.push({label:'OUT',kind:'risk'});else if(context.live&&/questionable/i.test(injury))badges.push({label:'Q',kind:'mixed'});
+  if(game?.status==='BYE')badges.push({label:'BYE',kind:'game'});
   if(game?.locked)badges.push({label:['LIVE','FINAL'].includes(game.gameState)?game.gameState:'LOCKED',kind:'game'});
   if(game?.roof==='DOME')badges.push({label:'DOME',kind:'dome'});
   const projection=points.status==='VERIFIED'?points.value:null,reserveProjection=row.seasonStatus==='RESERVE'||/\b(IR|PUP)\b/i.test(injury),score=actual.status==='VERIFIED'?(projection!==null?projection.toFixed(1)+' → ':'')+actual.value.toFixed(1):reserveProjection?(projection!==null?projection.toFixed(1):'—'):game?.locked?(projection!==null?projection.toFixed(1):'—'):context.live&&game&&!badges.some(b=>b.kind==='risk')&&projection!==null?projection.toFixed(1):'—';
@@ -229,6 +230,7 @@ function seasonRosterDecisionHealth(season,snapshot,now=Date.now()){
   for(const row of rows){
     if(['RESERVE','IR','TAXI'].includes(row.seasonStatus)||/^(out|ir|pup|suspended)$/i.test(row.p.injury||''))continue;
     const game=api?.contextForTeam?.(snapshot,seasonDstTeam(row.p.team),now),player=row.p.name;
+    if(game?.status==='BYE'&&api?.validateSnapshot?.(snapshot,seasonEvidenceContext(season),now)?.ok===true)continue;
     if(game?.status!=='VERIFIED'||typeof game.locked!=='boolean'||!Number.isFinite(Date.parse(game.kickoffAt||''))){reasons.push({player,code:'CURRENT_GAME_CONTEXT_UNRESOLVED'});continue;}
     if(game.locked){if(['LIVE','FINAL'].includes(game.gameState)&&seasonActualPoints(actual,row.p,season,game,now).status!=='VERIFIED')reasons.push({player,code:game.gameState+'_ACTUAL_UNAVAILABLE_OR_STALE'});else if(!['LIVE','FINAL'].includes(game.gameState))reasons.push({player,code:'LOCKED_GAME_STATE_UNRESOLVED'});continue;}
     const projection=seasonWeeklyMetric(row.p,'projected_points',season);
@@ -4349,12 +4351,13 @@ function seasonWeeklyStrip(p,season=lastDraftContext?.season){
   const projected=points.status==='VERIFIED'?points.value.toFixed(2)+' Half-PPR · '+(points.sourceId==='sleeper_rotowire'?'Sleeper/Rotowire':'FantasyPros'):seasonProjectionMissingReason(p,season);
   const odds=game?.vegas?.status==='VERIFIED'?'Team-Total '+game.impliedTeamTotal.toFixed(2)+' · O/U '+game.vegas.total+' · Spread '+game.spread+' · '+game.vegas.provider+' · '+Math.floor((Date.now()-game.vegas.verifiedAt)/60000)+' Min.':'Team-Total nicht verfügbar';
   const eligibility=seasonCurrentWeekEligibility({p,seasonStatus:'ACTIVE'},season);
-  return (eligibility.locked?'LOCKED / Spiel bereits begonnen · Pre-Game-Proj.: ':eligibility.status==='NOT_STARTABLE'?'Nicht Start/Sit-berechtigt · Provider-Proj.: ':eligibility.eligible?'Proj.: ':'Spiel-/Status-Kontext nicht verfügbar · Provider-Proj.: ')+projected+' · W'+(context.week||'?')+' Pos.-Rang: '+(availableRank.status==='VERIFIED'?'#'+availableRank.value+(rank.status==='VERIFIED'?' PITTI':' Broad ECR'):'nicht verfügbar')+(p.injury?' · Status '+p.injury:'')+' · '+odds+' · Gegner/Wetter: '+seasonGameContext(p,season);
+  return (eligibility.locked?'LOCKED / Spiel bereits begonnen · Pre-Game-Proj.: ':eligibility.status==='BYE'?'BYE · diese Woche spielfrei · Provider-Proj.: ':eligibility.status==='NOT_STARTABLE'?'Nicht Start/Sit-berechtigt · Provider-Proj.: ':eligibility.eligible?'Proj.: ':'Spiel-/Status-Kontext nicht verfügbar · Provider-Proj.: ')+projected+' · W'+(context.week||'?')+' Pos.-Rang: '+(availableRank.status==='VERIFIED'?'#'+availableRank.value+(rank.status==='VERIFIED'?' PITTI':' Broad ECR'):'nicht verfügbar')+(p.injury?' · Status '+p.injury:'')+' · '+odds+' · Gegner/Wetter: '+seasonGameContext(p,season);
 }
 function seasonGameContext(p,season=lastDraftContext?.season){
   const context=seasonEvidenceContext(season),now=Date.now(),contextApi=globalThis.PittiGameContextV1,gameSnapshot=store.get(contextApi?.CACHE_KEY||'pitti.game-context.v1.current',null);
   if(contextApi?.validateSnapshot?.(gameSnapshot,context,now)?.ok===true){
     const game=contextApi.contextForTeam(gameSnapshot,p?.team,now);
+    if(game?.status==='BYE')return 'BYE · diese Woche spielfrei';
     if(game?.status==='VERIFIED')return[game.opponent||'Gegner unbekannt',game.roof==='DOME'?'DOME':game.weather?.status==='VERIFIED'?((game.weather.summary||'Wetter verfügbar')+' · '+(game.weather.sourceId==='open_meteo'?'Open-Meteo':'ESPN')):'Wetter nicht verfügbar'].join(' · ');
   }
   const rows=store.get('v190_gameContext',[]);
@@ -4390,6 +4393,7 @@ function seasonCurrentWeekEligibility(row,season,now=Date.now()){
   if(game?.status==='VERIFIED'&&game.locked)return{eligible:false,locked:true,status:'LOCKED',game};
   if(!seasonLiveAuthority(season,now))return{eligible:false,locked:false,status:'LIVE_STATUS_UNAVAILABLE',game};
   if(/^(OUT|PUP|IR|SUSPENDED)$/.test(injury))return{eligible:false,locked:false,status:'NOT_STARTABLE',game};
+  if(game?.status==='BYE')return{eligible:false,locked:false,status:'BYE',game};
   if(game?.status!=='VERIFIED')return{eligible:false,locked:false,status:'GAME_CONTEXT_UNAVAILABLE',game};
   return{eligible:true,locked:false,status:'ELIGIBLE',game};
 }

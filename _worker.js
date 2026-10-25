@@ -107,9 +107,9 @@ function espnWeekCandidates(season,week){
 function normalizedEspnWeekPayload(payload,sourceUrl){
   if(/^https:\/\/cdn\.espn\.com\/core\/nfl\/scoreboard\?/.test(sourceUrl)){
     const scoreboard=payload?.content?.sbData;
-    return{season:Number(scoreboard?.season?.year),seasonType:Number(scoreboard?.season?.type),week:Number(scoreboard?.week?.number),events:Array.isArray(scoreboard?.events)?scoreboard.events:[]};
+    return{season:Number(scoreboard?.season?.year),seasonType:Number(scoreboard?.season?.type),week:Number(scoreboard?.week?.number),teamsOnBye:scoreboard?.week?.teamsOnBye,events:Array.isArray(scoreboard?.events)?scoreboard.events:[]};
   }
-  return{season:Number(payload?.season?.year),seasonType:Number(payload?.season?.type),week:Number(payload?.week?.number),events:Array.isArray(payload?.events)?payload.events:[]};
+  return{season:Number(payload?.season?.year),seasonType:Number(payload?.season?.type),week:Number(payload?.week?.number),teamsOnBye:payload?.week?.teamsOnBye,events:Array.isArray(payload?.events)?payload.events:[]};
 }
 async function handleNflWeekContext(request,url){
   if(request.method!=='GET')return json({error:'Nur GET ist erlaubt.'},405);
@@ -124,7 +124,7 @@ async function handleNflWeekContext(request,url){
       if(normalized.season!==season||normalized.seasonType!==2||normalized.week!==week){attempts.push({sourceUrl,failureType:'CONTEXT_MISMATCH',upstreamStatus:response.status,sourceEvents:events.length});continue;}
       if(events.length<NFL_WEEK_MIN_GAMES||events.length>NFL_WEEK_MAX_GAMES){attempts.push({sourceUrl,failureType:'INCOMPLETE_WEEK',upstreamStatus:response.status,sourceEvents:events.length});continue;}
       await enrichWeekEvents(events,sourceUrl);
-      return json({season,week,sourceUrl,events,acquisition:{provider:'ESPN',variant:attempts.length+1,sourceEvents:events.length,attempts:attempts.map(x=>({failureType:x.failureType,upstreamStatus:x.upstreamStatus,sourceEvents:x.sourceEvents??null}))}});
+      return json({season,week,sourceUrl,events,teamsOnBye:Array.isArray(normalized.teamsOnBye)?normalized.teamsOnBye.map(t=>({id:t?.id,abbreviation:t?.abbreviation})):[],acquisition:{provider:'ESPN',variant:attempts.length+1,sourceEvents:events.length,attempts:attempts.map(x=>({failureType:x.failureType,upstreamStatus:x.upstreamStatus,sourceEvents:x.sourceEvents??null}))}});
     }catch{attempts.push({sourceUrl,failureType:'FETCH_EXCEPTION',upstreamStatus:null});}
   }
   const last=attempts[attempts.length-1]||{},lastHttp=[...attempts].reverse().find(x=>x.failureType==='UPSTREAM_HTTP_ERROR'),failureType=attempts.some(x=>x.failureType==='UPSTREAM_HTTP_ERROR')?'UPSTREAM_HTTP_ERROR':attempts.some(x=>x.failureType==='CONTEXT_MISMATCH')?'CONTEXT_MISMATCH':attempts.some(x=>x.failureType==='INCOMPLETE_WEEK')?'INCOMPLETE_WEEK':'FETCH_EXCEPTION';

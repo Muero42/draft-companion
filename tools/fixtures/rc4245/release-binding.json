@@ -7,17 +7,17 @@
   "parentTree": "742572aeb28b4641303c8c4a94c0af76be2c2731",
   "runtimeBlobs": {
     "index.html": "d89719773ddb3bc26f81500fc8d5f0a660173508",
-    "app.js": "e475967a40ca1f6b922c5e7000e7330dbab8a8f8",
+    "app.js": "2039e75d9ae3eda944290bae0a97efacaac9e29d",
     "season-decision-engine-v1.mjs": "74e905636ad702561ed78f15e1a94ab27f4461ad",
     "decision-policy.js": "d2e2f58b020e3c5c3f4c42c717677a4e81f0833a",
     "weekly-evidence-v2.js": "13e3d1b94e978c2f63baa4cf1d2f1ca8c251f414",
     "lineup-start-sit-v2.js": "bb9f7b08a6eb895f42f34abf8c2eb074a581a0e6",
-    "game-context-v1.js": "e3101c8cb6213b48d1a4032c31bf0ffa2ae3689e",
+    "game-context-v1.js": "783889e54613dc1a5ad56e878f252b51516931e4",
     "boone-trade-values-v1.mjs": "0f517562a594f8362fa64e024a53e378d377cbac",
     "styles.css": "19b36d1fad8d67d28e8f01a8440015b73202d667",
     "manifest.webmanifest": "47e639111dbb8432fb2a2fbb4a723af613ea6c5d",
     "sw.js": "23f29c97ccbf90c90d5cf730aaf5db12ed3e0e26",
-    "_worker.js": "93205052cce488f99083e0bf7f27ad6bc75f4be3",
+    "_worker.js": "adc4d0d40be1e4ebb5d261bd4d24e951d50180d3",
     "icon.svg": "14c9ef925901ed72ed38f30a512157e2d8c67f51",
     "live-surface-v3.js": "23e0e2d34da2f392d1448cf0ef2de3282d6dc6f8",
     "live-surface-v3.css": "800dfa60dc708196306642a145633086934a323a",
@@ -1322,6 +1322,63 @@
     {
       "file": "README.md",
       "documentPrefix": "# RC4.245 isolated Preview packaging — 20261024T1048Z-v322\n\nGeneration: `20261024T1048Z-v322`\nHandoff generation: `20261024T1048Z-v322`\nReviewed functional source: 8c31f14ab21848206296fc0522cde465b836e594. Local version v11.8.0-rc4.245.\nGate: RC4245_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.\nRelease/cache-only changes. See docs/PITTI_RC4245_PREVIEW_PREPARATION.md.\nStanding product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.\nHistorical evidence follows unchanged.\n\n"
+    }
+  ],
+  "runtimePatches": [
+    {
+      "file": "game-context-v1.js",
+      "old": "function buildSnapshot({season,week,events,verifiedAt=Date.now(),sourceUrl}={}){",
+      "value": "// A bye is explicit provider evidence, never inferred from an absent event.\nconst NFL_TEAMS=new Set('ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LAC LAR LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WAS'.split(' '));\nfunction verifiedByeTeams(snapshot,now){\n const rows=snapshot?.byes;\n if(!Array.isArray(rows)||!rows.length||!validateSnapshot(snapshot,{season:snapshot.season,week:snapshot.week},now).ok)return[];\n const seen=new Set((snapshot.games||[]).flatMap(g=>[g.homeTeam,g.awayTeam])),ids=new Set();\n if([...seen].some(t=>!NFL_TEAMS.has(t)))return[];\n for(const r of rows){\n  if(!r||!NFL_TEAMS.has(r.team)||seen.has(r.team)||!r.providerTeamId||ids.has(r.providerTeamId)||r.status!=='BYE'||r.sourceId!=='espn_nfl_scoreboard'||r.season!==snapshot.season||r.week!==snapshot.week||r.verifiedAt!==snapshot.verifiedAt||r.expiresAt!==snapshot.expiresAt||r.sourceUrl!==snapshot.games[0]?.sourceUrl)return[];\n  seen.add(r.team);ids.add(r.providerTeamId);\n }\n return seen.size===32?rows:[];\n}\nfunction buildSnapshot({season,week,events,teamsOnBye,verifiedAt=Date.now(),sourceUrl}={}){"
+    },
+    {
+      "file": "game-context-v1.js",
+      "old": "return{schema:SCHEMA,snapshotId:`game-${season}-${week}-${verifiedAt}`,season:Number(season),week:Number(week),verifiedAt,expiresAt:verifiedAt+TTL_MS,status,games:status==='AVAILABLE'?games:[],coverage:{sourceEvents:expectedGames,acceptedGames:games.length,acceptedTeams:seen.size,games:games.length,teams:seen.size},rejections};",
+      "value": "const snapshot={schema:SCHEMA,snapshotId:`game-${season}-${week}-${verifiedAt}`,season:Number(season),week:Number(week),verifiedAt,expiresAt:verifiedAt+TTL_MS,status,games:status==='AVAILABLE'?games:[],coverage:{sourceEvents:expectedGames,acceptedGames:games.length,acceptedTeams:seen.size,games:games.length,teams:seen.size},rejections};\n if(Array.isArray(teamsOnBye)&&teamsOnBye.length){\n  snapshot.byes=teamsOnBye.map(r=>({team:team(r?.abbreviation),providerTeamId:String(r?.id||''),status:'BYE',season:Number(season),week:Number(week),sourceId:'espn_nfl_scoreboard',sourceUrl,verifiedAt,expiresAt:verifiedAt+TTL_MS}));\n  if(!verifiedByeTeams(snapshot,verifiedAt).length){snapshot.byes=[];snapshot.rejections.push({reason:'BYE_EVIDENCE_INVALID_OR_INCOMPLETE'});}\n }\n return snapshot;"
+    },
+    {
+      "file": "game-context-v1.js",
+      "old": "if(!game)return{status:'UNAVAILABLE',reason:'TEAM_NOT_MAPPED'};",
+      "value": "if(!game){const bye=verifiedByeTeams(snapshot,now).find(r=>r.team===team(abbr));return bye?{...bye,locked:false,gameState:'BYE',opponent:null}:{status:'UNAVAILABLE',reason:'TEAM_NOT_MAPPED'};}"
+    },
+    {
+      "file": "_worker.js",
+      "old": "week:Number(scoreboard?.week?.number),events:",
+      "value": "week:Number(scoreboard?.week?.number),teamsOnBye:scoreboard?.week?.teamsOnBye,events:"
+    },
+    {
+      "file": "_worker.js",
+      "old": "week:Number(payload?.week?.number),events:",
+      "value": "week:Number(payload?.week?.number),teamsOnBye:payload?.week?.teamsOnBye,events:"
+    },
+    {
+      "file": "_worker.js",
+      "old": "return json({season,week,sourceUrl,events,acquisition:",
+      "value": "return json({season,week,sourceUrl,events,teamsOnBye:Array.isArray(normalized.teamsOnBye)?normalized.teamsOnBye.map(t=>({id:t?.id,abbreviation:t?.abbreviation})):[],acquisition:"
+    },
+    {
+      "file": "app.js",
+      "old": "if(game?.status!=='VERIFIED')return{eligible:false,locked:false,status:'GAME_CONTEXT_UNAVAILABLE',game};",
+      "value": "if(game?.status==='BYE')return{eligible:false,locked:false,status:'BYE',game};\n  if(game?.status!=='VERIFIED')return{eligible:false,locked:false,status:'GAME_CONTEXT_UNAVAILABLE',game};"
+    },
+    {
+      "file": "app.js",
+      "old": "if(game?.status!=='VERIFIED'||typeof game.locked!=='boolean'",
+      "value": "if(game?.status==='BYE'&&api?.validateSnapshot?.(snapshot,seasonEvidenceContext(season),now)?.ok===true)continue;\n    if(game?.status!=='VERIFIED'||typeof game.locked!=='boolean'"
+    },
+    {
+      "file": "app.js",
+      "old": "if(game?.status==='VERIFIED')return[game.opponent",
+      "value": "if(game?.status==='BYE')return 'BYE · diese Woche spielfrei';\n    if(game?.status==='VERIFIED')return[game.opponent"
+    },
+    {
+      "file": "app.js",
+      "old": "if(game?.locked)badges.push({label:['LIVE','FINAL']",
+      "value": "if(game?.status==='BYE')badges.push({label:'BYE',kind:'game'});\n  if(game?.locked)badges.push({label:['LIVE','FINAL']"
+    },
+    {
+      "file": "app.js",
+      "old": "eligibility.status==='NOT_STARTABLE'?'Nicht Start/Sit-berechtigt · Provider-Proj.: '",
+      "value": "eligibility.status==='BYE'?'BYE · diese Woche spielfrei · Provider-Proj.: ':eligibility.status==='NOT_STARTABLE'?'Nicht Start/Sit-berechtigt · Provider-Proj.: '"
     }
   ]
 }
