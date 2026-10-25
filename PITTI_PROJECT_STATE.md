@@ -1,3 +1,13 @@
+# RC4.246 isolated Preview packaging — 20261025T1658Z-v323
+
+Generation: `20261025T1658Z-v323`
+Handoff generation: `20261025T1658Z-v323`
+Reviewed functional source: 8a2248011aa241891961acd51b0028d0a5e4958d. Local version v11.8.0-rc4.246.
+Gate: RC4246_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4246_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
 # RC4.245 isolated Preview packaging — 20261024T1048Z-v322
 
 Generation: `20261024T1048Z-v322`
