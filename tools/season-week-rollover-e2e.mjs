@@ -38,6 +38,7 @@ const sandbox={Date:Clock,console,URL,Number,String,Array,Object,Math,Promise,Ma
   queueSeasonRerender:()=>observedWeeks.push(season.current_nfl_week),
   BOONE_TRADE_VALUE_CACHE_KEY:'trade',adaptBooneTradeEvidence:()=>({available:false,values:{}}),SLEEPER_NON_STARTER_SLOTS:new Set(['BN','IR','TAXI'])
 };sandbox.globalThis=sandbox;vm.createContext(sandbox);vm.runInContext(app.slice(app.indexOf('let seasonDecisionSources='),app.indexOf('function seasonDecisionReadLearning('))+source('diagnosticRetryAfter')+source('seasonAcquisitionHttpReason'),sandbox);
+vm.runInContext(source('tradeValueEdition'),sandbox);
 for(const name of ['seasonTradeBlocker','deriveSleeperNflWeek','currentSleeperNflWeek','isTransientSleeperNflStateError','deriveSleeperLeagueWeekFallback','seasonGameContextEquivalent','refreshSeasonGameContext','refreshSeasonRankings','seasonEvidenceContext','seasonEvidenceValue','seasonEvidenceCache','seasonWeeklyMetric','seasonWeeklyEvidenceValueMap','seasonCurrentWeekEligibility','seasonDstTeam','seasonSlotEligible','tradeStarterSlots','tradeBestLineup','seasonLiveAuthority','seasonRosterAuthority','seasonLegalDrop','seasonProjectionLineup','seasonAcquisitionDecision'])vm.runInContext(source(name),sandbox);
 const initial=await sandbox.refreshSeasonRankings({auto:true});assert.equal(initial.ok,true);
 const week3=weekly.decodeStorageSnapshot(cache.get(weekly.CACHE_KEY));assert.equal(week3.week,3);assert.equal(week3.lanes.projections.status,'AVAILABLE');
@@ -63,7 +64,7 @@ const unlockedResult=lineup.evaluate({roster:rows,evidence:unlockedEvidence,week
 assert(unlockedResult.lineup.complete,'verified future games permit Start/Sit despite unavailable optional ranks/weather/totals');assert(unlockedResult.changes.length>0,'current-week points produce useful unlocked lineup changes');
 assert.equal(sandbox.seasonAcquisitionDecision(drop,target,rows,season).diagnostic.reason,'DROP_VALUE_UNVERIFIED','weekly records alone cannot establish permanent-drop value');
 // Explicit synthetic market boundary for this positive acquisition test; assertions retained.
-vm.runInContext(source('tradeValueEdition'),sandbox);
+
 sandbox.adaptBooneTradeEvidence=()=>({available:true,values:Object.fromEntries([drop,target].map(x=>[x.p.id,{playerId:x.p.id,metric:'trade_value',value:20,season:2026,week:4,scoring:'HALF_PPR',status:'VERIFIED',confidence:.9,sourceId:'market-fixture',sourceEdition:'week4-fixture',sourceUrl:'https://example.test/market',publishedAt:now-1000,verifiedAt:now-500,expiresAt:now+60000}]))});
 assert.equal(sandbox.seasonAcquisitionDecision(drop,target,rows,season).action,'CLEAR ADD','Week 4 live-unowned ADD/DROP uses actual current records');
 season.ownership.RB1={roster_id:10};assert.equal(sandbox.seasonAcquisitionDecision(drop,target,rows,season).action,'HOLD');delete season.ownership.RB1;

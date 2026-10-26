@@ -33,4 +33,4 @@ const bad=structuredClone(d);bad['app.js']+='\n// unintended change\n';assert(va
 assert.deepEqual(d['PITTI_COMMAND_CONTRACTS.json'].codexBudgetGuard,old['PITTI_COMMAND_CONTRACTS.json'].codexBudgetGuard);
 assert.deepEqual(d['PITTI_CURRENT_STATE.json'].runtime.production_deployment,old['PITTI_CURRENT_STATE.json'].runtime.production_deployment);
 assert.deepEqual(d['PITTI_CURRENT_STATE.json'].runtime.latest_device_evidence,old['PITTI_CURRENT_STATE.json'].runtime.latest_device_evidence);
-console.log(JSON.stringify({status:'PASS',runtimeParity:18,changedFromReviewedParent:changed,localDerivative:'rc4246 packaging only; original artifacts unchanged',authorityInverse:'exact',falsePromotionChecks:negatives,android:'PENDING'}));
+console.log(JSON.stringify({status:'PASS',runtimeParity:18,changedFromReviewedParent:changed,localDerivative:f.runtimePatches?.length?'local diagnostic derivative; deployed rc4246 artifacts unchanged':'rc4246 packaging only; original artifacts unchanged',authorityInverse:'exact',falsePromotionChecks:negatives,android:'PENDING'}));

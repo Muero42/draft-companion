@@ -1,5 +1,6 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 import {beforeVerifiedByeRuntime} from './rc4245-display-preview-baseline.mjs';
+import {beforeByePreviewRuntime} from './rc4246-bye-preview-baseline.mjs';
 const app=fs.readFileSync('app.js','utf8');const start=app.indexOf('function seasonRosterDisplayModel('),end=app.indexOf('\nfunction ',start+1);let value=7.5,game={status:'VERIFIED',locked:false};const unavailable=()=>({status:'UNAVAILABLE'});
 const box={seasonEvidenceValue:(r,id,m)=>m==='projected_points'?{status:value===null?'UNAVAILABLE':'VERIFIED',value}:{status:'VERIFIED',value:33},seasonDstTeam:x=>x,seasonActualPoints:unavailable,seasonMatchupSignal:unavailable,seasonEnvironmentSignal:unavailable,seasonWeatherSignal:unavailable,seasonRoleSignal:unavailable};vm.createContext(box);vm.runInContext(app.slice(start,end),box);
 const context={records:[],context:{},now:1,valid:true,live:true,api:{contextForTeam:()=>game},season:{}};const row={p:{id:'synthetic-reserve',name:'Simulated RB',pos:'RB',team:'SEA'},seasonStatus:'ACTIVE'};const results=[];
@@ -17,7 +18,7 @@ console.log('DISPLAY_RESEARCH_REGRESSION_PASS');
 // All decision functions remain byte-identical to the authorized baseline.
 const {execFileSync}=await import('node:child_process');
 const baseline=execFileSync('git',['show','5d28be1c92046ddf4593c9374f69fb6e3d1ad8c0:app.js'],{encoding:'utf8',maxBuffer:16000000}).replace(/\r\n/g,'\n');
-const normalized=beforeVerifiedByeRuntime(app),fn=(s,n)=>{const i=s.indexOf('function '+n+'(');assert(i>=0,n);return s.slice(i,s.indexOf('\nfunction ',i+1));};
+const normalized=beforeVerifiedByeRuntime(beforeByePreviewRuntime(app)),fn=(s,n)=>{const i=s.indexOf('function '+n+'(');assert(i>=0,n);return s.slice(i,s.indexOf('\nfunction ',i+1));};
 for(const name of ['seasonAcquisitionDecision','seasonProjectionLineup','seasonCurrentWeekEligibility','seasonTradeTargetPool','seasonTradeTargetWork','seasonTradeOfferWork','seasonTradeDecision'])assert.equal(fn(normalized,name),fn(baseline,name),name+' unchanged');
 box.seasonEvidenceValue=(r,id,m)=>({status:'VERIFIED',value:0,sourceId:'synthetic',expiresAt:100});row.seasonStatus='RESERVE';row.p.injury='IR';game.locked=false;
 const reserved=box.seasonRosterDisplayModel(row,context);assert.equal(reserved.score,'0.0');assert(reserved.badges.some(b=>b.label==='Reserve/IR'));assert(reserved.badges.some(b=>b.label==='IR'));assert.equal(reserved.provenance.projection.sourceId,'synthetic');

@@ -3707,7 +3707,22 @@ function seasonFaWork(rows,rankedAvailable){return(function*(){
   const priority=x=>x.action==='CLEAR ADD'?2:x.action==='WATCH'?1:0;
   const compare=(a,b)=>priority(b)-priority(a)||(b.structural.utility??-Infinity)-(a.structural.utility??-Infinity)||b.score-a.score;
   let units=0;
-  for(const fa of fas){let best=null;for(const drop of drops){if(!seasonLegalDrop(drop,fa,rows))continue;const z=postDraftSwapScore(drop,fa,counts);if(!best||compare(z,best)<0)best=z;if(++units%4===0)yield;}if(best)pairs.push(best);}
+  // Observe existing comparisons only: no extra scoring, provider reads or admission effect.
+  const text=v=>typeof v==='string'?v.replace(/[\u0000-\u001f]/g,'').slice(0,100):null;
+  const id=v=>/^[A-Za-z0-9_-]{1,80}$/.test(String(v??''))?String(v):null;
+  const number=v=>Number.isFinite(v)?v:null;
+  const summary=z=>z?{dropPlayerId:id(z.drop.p.id),dropName:text(z.drop.p.name),action:text(z.action),utility:number(z.structural?.utility),score:number(z.score),capitalOrder:drops.indexOf(z.drop),capitalScore:number(z.drop.capitalScore),blocker:text(z.structural?.diagnostic?.reason),dropValue:z.structural?.dropValue?.diagnostic??null}:null;
+  const decidingKey=(a,b)=>!b?'ONLY_EVALUATED_PAIR':priority(a)!==priority(b)?'ACTION_PRIORITY':(a.structural.utility??-Infinity)!==(b.structural.utility??-Infinity)?'STRUCTURAL_UTILITY':a.score!==b.score?'COMPOSITE_SCORE':'CAPITAL_ORDER_TIE';
+  let faIndex=0;
+  for(const fa of fas){let best=null,runner=null,bestPositive=null,bestHold=null,evaluated=0,illegal=0;const reasons={};
+    for(const drop of drops){if(!seasonLegalDrop(drop,fa,rows)){illegal++;continue;}const z=postDraftSwapScore(drop,fa,counts);evaluated++;
+      const reason=text(z.structural?.diagnostic?.reason)||'UNKNOWN';reasons[reason]=(reasons[reason]||0)+1;
+      if(z.action==='HOLD'){if(!bestHold||compare(z,bestHold)<0)bestHold=z;}else if(!bestPositive||compare(z,bestPositive)<0)bestPositive=z;
+      if(!best||compare(z,best)<0){runner=best;best=z;}else if(!runner||compare(z,runner)<0)runner=z;
+      if(++units%4===0)yield;
+    }
+    if(best){Object.defineProperty(best,'selectionDiagnostic',{value:{addPlayerId:id(fa.p.id),addName:text(fa.p.name),addPosition:text(fa.p.pos),faOrder:faIndex,evaluated,structurallyExcluded:illegal,reasons,winner:summary(best),runnerUp:summary(runner),bestPositive:summary(bestPositive),bestHold:summary(bestHold),decidingKey:decidingKey(best,runner)}});pairs.push(best);}faIndex++;
+  }
   pairs.sort(compare);
 
   return{fas,pairs,drops,diagnosticBinding};
@@ -4446,7 +4461,8 @@ function seasonAcquisitionDecision(drop,fa,rows,season){
   const retained=[drop,...(result.secondDrop?[result.secondDrop]:[])],values=[...retained,fa].map(x=>seasonWeeklyMetric(x.p,'trade_value',season));
   const comparable=values.every(x=>x.status==='VERIFIED'&&Number.isFinite(x.value)&&x.value>=0)&&new Set(values.map(x=>JSON.stringify([x.sourceId,tradeValueEdition(x)]))).size===1;
   const delta=comparable?values.at(-1).value-values.slice(0,-1).reduce((n,x)=>n+x.value,0):null;
-  Object.defineProperty(result,'dropValue',{value:{status:!comparable?'UNAVAILABLE':delta<0?'LOSS':'PRESERVED',delta,reason:!comparable?'DROP_VALUE_UNVERIFIED':delta<0?'DROP_VALUE_LOSS':null}});
+  const valueDiagnostic={comparable,delta,values:values.map((v,i)=>({playerId:String([...retained,fa][i].p.id),value:v.status==='VERIFIED'&&Number.isFinite(v.value)?v.value:null,status:v.status,sourceId:typeof v.sourceId==='string'?v.sourceId.slice(0,100):null,edition:typeof tradeValueEdition(v)==='string'?tradeValueEdition(v).slice(0,100):null}))};
+  Object.defineProperty(result,'dropValue',{value:{status:!comparable?'UNAVAILABLE':delta<0?'LOSS':'PRESERVED',delta,reason:!comparable?'DROP_VALUE_UNVERIFIED':delta<0?'DROP_VALUE_LOSS':null,diagnostic:valueDiagnostic}});
   if(result.dropValue.status!=='PRESERVED'){
     result.reason='Drop-HOLD · '+result.dropValue.reason+' · Wochen-Lineup-Gewinn ist kein Nachweis langfristigen Werterhalts';
     return stop(result.dropValue.reason,'HOLD','DROP_VALUE',drop.p.id);
@@ -5590,7 +5606,7 @@ function seasonWaiverDiagnostic(){
  if(b.context!==live.context||b.revision!==live.revision||now<b.capturedAt||now>=b.deadline||b.inputs!==live.inputs||b.ownership!==live.ownership)return{status:'SUPERSEDED',revision:b.revision,currentRevision:live.revision,samples:[]};
  const id=v=>/^[A-Za-z0-9_-]{1,80}$/.test(String(v??''))?String(v):null;
  const code=v=>/^[A-Z][A-Z0-9_]{0,79}$/.test(String(v??''))?v:'UNKNOWN';
- const selected=pairs.slice(0,4),samples=selected.map(x=>{const d=x.structural?.diagnostic;return{addPlayerId:id(x.fa?.p?.id),dropPlayerId:id(x.drop?.p?.id),status:code(d?.status),firstBlocker:d?.status==='EVALUATED'?null:code(d?.reason),affectedPlayerId:id(d?.playerId),cause:d?.status==='EVALUATED'?null:code(d?.cause),phase:code(d?.phase)};});
+ const selected=pairs.slice(0,4),samples=selected.map(x=>{const d=x.structural?.diagnostic;return{addPlayerId:id(x.fa?.p?.id),dropPlayerId:id(x.drop?.p?.id),status:code(d?.status),firstBlocker:d?.status==='EVALUATED'?null:code(d?.reason),affectedPlayerId:id(d?.playerId),cause:d?.status==='EVALUATED'?null:code(d?.cause),phase:code(d?.phase),selection:x.selectionDiagnostic??null};});
  return{status:'CURRENT',revision:b.revision,capturedAt:b.capturedAt,scope:'BOUNDED_STORED_PAIR_SELECTION_NOT_ALL_EVALUATIONS',storedPairs:pairs.length,omittedPairs:Math.max(0,pairs.length-selected.length),samples};
 }
 function seasonDataDiagnostic(){

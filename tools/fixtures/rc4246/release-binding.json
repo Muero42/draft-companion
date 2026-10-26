@@ -7,7 +7,7 @@
   "parentTree": "d1e03ed41dce6a99063d7e17beb36919bb7ce9c6",
   "runtimeBlobs": {
     "index.html": "b3e0b867ceb020442c89d855f5cdf2d9860cec7c",
-    "app.js": "3dcfeab4cdc5603dd622b7d03194ddd814db05df",
+    "app.js": "1670550fc7509db1497d07af07b1872b6988876b",
     "season-decision-engine-v1.mjs": "74e905636ad702561ed78f15e1a94ab27f4461ad",
     "decision-policy.js": "d2e2f58b020e3c5c3f4c42c717677a4e81f0833a",
     "weekly-evidence-v2.js": "13e3d1b94e978c2f63baa4cf1d2f1ca8c251f414",
@@ -1330,6 +1330,23 @@
     {
       "file": "README.md",
       "documentPrefix": "# RC4.246 isolated Preview packaging — 20261025T1658Z-v323\n\nGeneration: `20261025T1658Z-v323`\nHandoff generation: `20261025T1658Z-v323`\nReviewed functional source: 8a2248011aa241891961acd51b0028d0a5e4958d. Local version v11.8.0-rc4.246.\nGate: RC4246_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.\nRelease/cache-only changes. See docs/PITTI_RC4246_PREVIEW_PREPARATION.md.\nStanding product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.\nHistorical evidence follows unchanged.\n\n"
+    }
+  ],
+  "runtimePatches": [
+    {
+      "file": "app.js",
+      "old": "  for(const fa of fas){let best=null;for(const drop of drops){if(!seasonLegalDrop(drop,fa,rows))continue;const z=postDraftSwapScore(drop,fa,counts);if(!best||compare(z,best)<0)best=z;if(++units%4===0)yield;}if(best)pairs.push(best);}",
+      "value": "  // Observe existing comparisons only: no extra scoring, provider reads or admission effect.\n  const text=v=>typeof v==='string'?v.replace(/[\\u0000-\\u001f]/g,'').slice(0,100):null;\n  const id=v=>/^[A-Za-z0-9_-]{1,80}$/.test(String(v??''))?String(v):null;\n  const number=v=>Number.isFinite(v)?v:null;\n  const summary=z=>z?{dropPlayerId:id(z.drop.p.id),dropName:text(z.drop.p.name),action:text(z.action),utility:number(z.structural?.utility),score:number(z.score),capitalOrder:drops.indexOf(z.drop),capitalScore:number(z.drop.capitalScore),blocker:text(z.structural?.diagnostic?.reason),dropValue:z.structural?.dropValue?.diagnostic??null}:null;\n  const decidingKey=(a,b)=>!b?'ONLY_EVALUATED_PAIR':priority(a)!==priority(b)?'ACTION_PRIORITY':(a.structural.utility??-Infinity)!==(b.structural.utility??-Infinity)?'STRUCTURAL_UTILITY':a.score!==b.score?'COMPOSITE_SCORE':'CAPITAL_ORDER_TIE';\n  let faIndex=0;\n  for(const fa of fas){let best=null,runner=null,bestPositive=null,bestHold=null,evaluated=0,illegal=0;const reasons={};\n    for(const drop of drops){if(!seasonLegalDrop(drop,fa,rows)){illegal++;continue;}const z=postDraftSwapScore(drop,fa,counts);evaluated++;\n      const reason=text(z.structural?.diagnostic?.reason)||'UNKNOWN';reasons[reason]=(reasons[reason]||0)+1;\n      if(z.action==='HOLD'){if(!bestHold||compare(z,bestHold)<0)bestHold=z;}else if(!bestPositive||compare(z,bestPositive)<0)bestPositive=z;\n      if(!best||compare(z,best)<0){runner=best;best=z;}else if(!runner||compare(z,runner)<0)runner=z;\n      if(++units%4===0)yield;\n    }\n    if(best){Object.defineProperty(best,'selectionDiagnostic',{value:{addPlayerId:id(fa.p.id),addName:text(fa.p.name),addPosition:text(fa.p.pos),faOrder:faIndex,evaluated,structurallyExcluded:illegal,reasons,winner:summary(best),runnerUp:summary(runner),bestPositive:summary(bestPositive),bestHold:summary(bestHold),decidingKey:decidingKey(best,runner)}});pairs.push(best);}faIndex++;\n  }"
+    },
+    {
+      "file": "app.js",
+      "old": "  Object.defineProperty(result,'dropValue',{value:{status:!comparable?'UNAVAILABLE':delta<0?'LOSS':'PRESERVED',delta,reason:!comparable?'DROP_VALUE_UNVERIFIED':delta<0?'DROP_VALUE_LOSS':null}});",
+      "value": "  const valueDiagnostic={comparable,delta,values:values.map((v,i)=>({playerId:String([...retained,fa][i].p.id),value:v.status==='VERIFIED'&&Number.isFinite(v.value)?v.value:null,status:v.status,sourceId:typeof v.sourceId==='string'?v.sourceId.slice(0,100):null,edition:typeof tradeValueEdition(v)==='string'?tradeValueEdition(v).slice(0,100):null}))};\n  Object.defineProperty(result,'dropValue',{value:{status:!comparable?'UNAVAILABLE':delta<0?'LOSS':'PRESERVED',delta,reason:!comparable?'DROP_VALUE_UNVERIFIED':delta<0?'DROP_VALUE_LOSS':null,diagnostic:valueDiagnostic}});"
+    },
+    {
+      "file": "app.js",
+      "old": " const selected=pairs.slice(0,4),samples=selected.map(x=>{const d=x.structural?.diagnostic;return{addPlayerId:id(x.fa?.p?.id),dropPlayerId:id(x.drop?.p?.id),status:code(d?.status),firstBlocker:d?.status==='EVALUATED'?null:code(d?.reason),affectedPlayerId:id(d?.playerId),cause:d?.status==='EVALUATED'?null:code(d?.cause),phase:code(d?.phase)};});",
+      "value": " const selected=pairs.slice(0,4),samples=selected.map(x=>{const d=x.structural?.diagnostic;return{addPlayerId:id(x.fa?.p?.id),dropPlayerId:id(x.drop?.p?.id),status:code(d?.status),firstBlocker:d?.status==='EVALUATED'?null:code(d?.reason),affectedPlayerId:id(d?.playerId),cause:d?.status==='EVALUATED'?null:code(d?.cause),phase:code(d?.phase),selection:x.selectionDiagnostic??null};});"
     }
   ]
 }
