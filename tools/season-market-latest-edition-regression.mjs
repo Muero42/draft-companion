@@ -43,10 +43,14 @@ try{
  const {default:runtime}=await import('data:text/javascript;base64,'+Buffer.from(worker).toString('base64'));
  const nativeFetch=globalThis.fetch;
  try{
-  let withNew=false;
-  globalThis.fetch=async input=>{const url=String(input);if(url==='https://api.sleeper.app/v1/players/nfl')return Response.json(players);if(url.endsWith('/justin-boone/'))return new Response((withNew?f8.links:'')+f7.links);for(const f of [f7,f8])for(const p of POSITIONS)if(url===f.urls[p])return new Response(f.pages[p]);throw Error('Unexpected request '+url);};
+  let withNew=false,newsOnly=false,invalidNew=false,failedNews=false;const calls=[];
+  const f6=fixture(6,'2026-10-14T15:00:00Z');
+  globalThis.fetch=async input=>{const url=String(input);calls.push(url);if(url==='https://api.sleeper.app/v1/players/nfl')return Response.json(players);if(url.endsWith('/justin-boone/'))return new Response((withNew&&!newsOnly?f8.links:'')+f7.links+f6.links);if(url.endsWith('/news/')){if(failedNews)return new Response('unavailable',{status:503});return new Response(withNew?f8.links:'');}for(const f of [f6,f7,f8])for(const p of POSITIONS)if(url===f.urls[p])return new Response(invalidNew&&f===f8&&p==='TE'?'invalid chart':f.pages[p]);throw Error('Unexpected request '+url);};
   let response=await runtime.fetch(new Request('https://fixture.invalid/api/boone-trade-values?season=2026&week=8'),{});assert.equal(response.status,200);assert.equal((await response.json()).sourceWeek,7);
   withNew=true;response=await runtime.fetch(new Request('https://fixture.invalid/api/boone-trade-values?season=2026&week=8'),{});assert.equal(response.status,200);assert.equal((await response.json()).sourceWeek,8);
+  newsOnly=true;calls.length=0;response=await runtime.fetch(new Request('https://fixture.invalid/api/boone-trade-values?season=2026&week=8'),{});assert.equal(response.status,200);const newer=await response.json();assert.equal(newer.sourceWeek,8,'newer complete news edition replaces older author-index candidates even when both slots were occupied');assert.equal(calls.filter(u=>u.endsWith('/news/')).length,2);assert(calls.length<=12,'bounded indexes, player directory and two articles per position');assert(!calls.some(u=>Object.values(f6.urls).includes(u)),'older third candidate is not fetched');
+  invalidNew=true;response=await runtime.fetch(new Request('https://fixture.invalid/api/boone-trade-values?season=2026&week=8'),{});assert.equal(response.status,200);const retained=await response.json();assert.equal(retained.sourceWeek,7,'invalid newer TE retains complete older edition');assert(retained.records.every(r=>r.week===7),'no mixed editions');
+  failedNews=true;response=await runtime.fetch(new Request('https://fixture.invalid/api/boone-trade-values?season=2026&week=8'),{});assert.equal(response.status,200);assert.equal((await response.json()).sourceWeek,7,'news-index outage does not discard validated older charts');
  }finally{globalThis.fetch=nativeFetch;}
  const app=fs.readFileSync('app.js','utf8').replace(/\r\n/g,'\n');
  const source=name=>{const re=new RegExp('(?:async )?function '+name+'\\('),i=app.search(re);assert(i>=0,name);let end=app.indexOf('\nfunction ',i+1),asyncEnd=app.indexOf('\nasync function ',i+1);if(end<0||asyncEnd>=0&&asyncEnd<end)end=asyncEnd;return app.slice(i,end);};

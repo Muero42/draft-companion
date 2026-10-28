@@ -1,5 +1,11 @@
 # Boone latest-edition local candidate
 
+## Bounded discovery correction — 2026-10-28
+
+Review of commit 89b7f97defbf4cc8b55bbf978b9a177983783490 reproduced a complete older author index suppressing a newer complete edition on a configured news index. The source loop now visits all three existing indexes. Per-position candidates are deduplicated, ordered by edition and limited to two after each merge; old first-arrival entries no longer prevent newer links entering the pool. Existing article/body limits, two-seed limit, complete-edition validation and runtime gates remain unchanged.
+
+Focused synthetic native-Worker cases cover the newer edition on another index with both old candidate slots occupied, invalid newer TE falling back to complete older charts without mixing, and failed news indexes retaining the older complete source. The old discovery assertions that required skipping remaining indexes are replaced by explicit checks that all three bounded indexes are visited; request-bound and negative assertions remain. No new source or exhaustive crawl was added. Current validation/closeout: artifacts/market-discovery-fix-20261028/REPORT.md. Independent final-commit review remains pending.
+
 Resume checkpoint 2026-10-28. Base `9be008114a0da57abdd00709d47b09cd3841c811`, tree `97e905ac47087627691a26f71c0ef7f140acaf51`, branch `codex/p0-advisory-output`. No release/cache change, upload or publication. Existing rc4.247/v324 artifacts remain immutable and do not certify this local derivative.
 
 ## Implemented policy

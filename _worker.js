@@ -188,12 +188,13 @@ function booneFailure(error){
 }
 async function discoverBooneCandidates({season,week}){
   const candidates=Object.fromEntries(POSITIONS.map(p=>[p,[]])),attempts=[],pages=new Map(),seeded=new Set();
-  const merge=found=>{for(const p of POSITIONS)for(const url of found[p])if(candidates[p].length<2&&!candidates[p].includes(url))candidates[p].push(url);};
+  const sourceWeek=url=>Number(url.match(/week[-_ ]+(\d+)/i)?.[1]||0);
+  const merge=found=>{for(const p of POSITIONS)candidates[p]=[...new Set([...candidates[p],...found[p]])].sort((a,b)=>sourceWeek(b)-sourceWeek(a)).slice(0,2);};
   const complete=()=>POSITIONS.every(p=>candidates[p].length);
   const counts=()=>Object.fromEntries(POSITIONS.map(p=>[p,candidates[p].length]));
   const article=url=>{if(!pages.has(url))pages.set(url,fetchBooneHtml(url));return pages.get(url);};
   for(const [i,url] of [BOONE_DISCOVERY_URL,...BOONE_NEWS_URLS].entries()){
-    if(complete())break;
+    // A complete older index must not suppress newer editions on the other bounded indexes.
     const lane=['AUTHOR','FANTASY_NEWS','FANTASY_FOOTBALL_NEWS'][i];
     try{
       const html=await fetchBooneHtml(url,900),found=discoverBooneTradeChartUrls(html,{season,week,latestPublished:true});merge(found);
