@@ -196,7 +196,7 @@ async function discoverBooneCandidates({season,week}){
     if(complete())break;
     const lane=['AUTHOR','FANTASY_NEWS','FANTASY_FOOTBALL_NEWS'][i];
     try{
-      const html=await fetchBooneHtml(url,900),found=discoverBooneTradeChartUrls(html,{season,week});merge(found);
+      const html=await fetchBooneHtml(url,900),found=discoverBooneTradeChartUrls(html,{season,week,latestPublished:true});merge(found);
       const positions=POSITIONS.filter(p=>found[p].length);
       attempts.push({discoverySource:url,status:'FETCHED',failureType:positions.length?null:lane+'_NO_EXACT_WEEK_SEED',upstreamStatus:200,candidateCounts:counts(),positionsDiscovered:positions});
     }catch(error){const failure=booneFailure(error);attempts.push({discoverySource:url,status:'FAILED',...failure,failureType:lane+'_'+failure.failureType,candidateCounts:counts(),positionsDiscovered:[]});}
@@ -205,9 +205,9 @@ async function discoverBooneCandidates({season,week}){
       if(complete()||seeded.size>=2)break;
       const seed=candidates[position].find(u=>!seeded.has(u));if(!seed)continue;seeded.add(seed);
       try{
-        const html=await article(seed),parsed=parseBooneChartHtml(html,{position,season,week,sourceUrl:seed});
+        const html=await article(seed),parsed=parseBooneChartHtml(html,{position,season,week,sourceUrl:seed,latestPublished:true});
         if(!parsed.ok){attempts.push({discoverySource:seed,status:'REJECTED',failureType:'SEED_PARSE_REJECTED',reason:parsed.reason});continue;}
-        merge(discoverBooneTradeChartUrls(html,{season,week}));
+        merge(discoverBooneTradeChartUrls(html,{season,week,latestPublished:true}));
         attempts.push({discoverySource:seed,status:'VALIDATED_SEED',failureType:complete()?null:'SEED_CROSSLINKS_INCOMPLETE',candidateCounts:counts(),positionsDiscovered:POSITIONS.filter(p=>candidates[p].length)});
       }catch(error){attempts.push({discoverySource:seed,status:'FAILED',...booneFailure(error)});}
     }
@@ -225,13 +225,16 @@ async function handleBooneTradeValues(request,url){
       fetch('https://api.sleeper.app/v1/players/nfl',{headers:{accept:'application/json'},cf:{cacheTtl:86400,cacheEverything:true}})
     ]);
     if(!playersResponse.ok)return json({error:`Sleeper players HTTP ${playersResponse.status}`},502);
-    const sleeperPlayers=await playersResponse.json(),discovered=discovery.candidates,charts={};
+    const sleeperPlayers=await playersResponse.json(),discovered=discovery.candidates,charts={},parsedCharts={};
     await Promise.all(POSITIONS.map(async position=>{
-      const candidates=[...(week===1?[WEEK1_URLS[position]]:[]),...(discovered[position]||[])].filter((value,index,all)=>value&&all.indexOf(value)===index).slice(0,2),errors=[];
-      for(const sourceUrl of candidates){try{const html=await discovery.article(sourceUrl),parsed=parseBooneChartHtml(html,{position,season,week,sourceUrl,now:verifiedAt});if(parsed.ok){charts[position]=parsed;return;}errors.push('SOURCE_PARSE_REJECTED:'+parsed.reason);}catch(error){errors.push(booneFailure(error).failureType);}}
+      const candidates=[...(discovered[position]||[]),...(week===1?[WEEK1_URLS[position]]:[])].filter((value,index,all)=>value&&all.indexOf(value)===index).slice(0,2),errors=[];parsedCharts[position]=[];
+      for(const sourceUrl of candidates){try{const html=await discovery.article(sourceUrl),parsed=parseBooneChartHtml(html,{position,season,week,sourceUrl,now:verifiedAt,latestPublished:true});if(parsed.ok){parsedCharts[position].push(parsed);continue;}errors.push('SOURCE_PARSE_REJECTED:'+parsed.reason);}catch(error){errors.push(booneFailure(error).failureType);}}
       charts[position]={ok:false,position,reason:errors.join('|')||'SOURCE_URL_UNAVAILABLE'};
     }));
-    const snapshot=buildBooneTradeValueSnapshot({charts,sleeperPlayers,season,week,verifiedAt});
+    const common=parsedCharts.QB.map(c=>c.sourceWeek).filter(w=>POSITIONS.every(p=>parsedCharts[p].some(c=>c.sourceWeek===w))).sort((a,b)=>b-a),selected=common[0];
+    if(selected)for(const p of POSITIONS)charts[p]=parsedCharts[p].filter(c=>c.sourceWeek===selected).sort((a,b)=>b.sourceAt-a.sourceAt)[0];
+    const snapshot=buildBooneTradeValueSnapshot({charts,sleeperPlayers,season,week,verifiedAt,latestPublished:true});
+    snapshot.editionSelection={selectedWeek:selected??null,observedWeeks:[...new Set(Object.values(parsedCharts).flat().map(c=>c.sourceWeek))].sort((a,b)=>b-a),policy:'LATEST_COMPLETE_DISCOVERED_EDITION',incompleteNewerEdition:Object.values(parsedCharts).flat().some(c=>c.sourceWeek>selected)};
     snapshot.acquisition={attempts:discovery.attempts,candidateCounts:Object.fromEntries(POSITIONS.map(p=>[p,Math.min(2,discovered[p].length+(week===1?1:0))])),terminal:Object.fromEntries(POSITIONS.map(p=>[p,charts[p].ok?'VALIDATED':charts[p].reason]))};
     if(snapshot.status!=='AVAILABLE')return json({error:'Boone Trade Values unvollständig; keine Records freigegeben.',...snapshot,rejections:snapshot.rejections.slice(0,100)},422);
     return json(snapshot);

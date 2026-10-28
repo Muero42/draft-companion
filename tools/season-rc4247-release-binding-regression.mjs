@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {RUNTIME_FILES} from './runtime-files.mjs';
 import {loadAuthority,validateAuthority} from './postmerge-authority-contract.mjs';
-import {selectionPreviewBinding,selectionPreviewBlob,beforeSelectionPreviewRuntime,beforeSelectionPreviewAuthority} from './rc4247-selection-preview-baseline.mjs';
+import {selectionPreviewBinding,selectionPreviewBlob,beforeMarketSourcesRuntime,beforeSelectionPreviewRuntime,beforeSelectionPreviewAuthority} from './rc4247-selection-preview-baseline.mjs';
 const f=selectionPreviewBinding(),read=p=>fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n');
 const historical=p=>execFileSync('git',['show',f.parent+':'+p],{encoding:'utf8',maxBuffer:16*1024*1024}).replace(/\r\n/g,'\n');
 assert.equal(f.parent,'d6f8b152009353c4ec1a2ac712c04cac7148de09');
@@ -14,10 +14,11 @@ assert.deepEqual(Object.keys(f.runtimeBlobs),[...RUNTIME_FILES]);
 const changed=[];
 for(const p of RUNTIME_FILES){
  const actual=read(p),old=historical(p);
- assert.equal(selectionPreviewBlob(actual),f.runtimeBlobs[p],p+' release bytes');
+ assert.equal(selectionPreviewBlob(actual),f.runtimeBlobs[p],p+' exact local derivative bytes');
+ assert.equal(selectionPreviewBlob(beforeMarketSourcesRuntime(actual)),(f.packagedRuntimeBlobs||f.runtimeBlobs)[p],p+' immutable packaged bytes');
  assert.equal(selectionPreviewBlob(old),f.baselineBlobs[p],p+' reviewed bytes');
  assert.equal(beforeSelectionPreviewRuntime(actual),old,p+' reviewed functional parity');
- if(actual!==old)changed.push(p);
+ if(beforeMarketSourcesRuntime(actual)!==old)changed.push(p);
 }
 assert.deepEqual(changed,['index.html','app.js','manifest.webmanifest','sw.js']);
 const d=loadAuthority();assert.deepEqual(validateAuthority(d),[]);

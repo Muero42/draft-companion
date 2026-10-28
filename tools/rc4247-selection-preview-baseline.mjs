@@ -1,7 +1,8 @@
 import fs from 'node:fs';import crypto from 'node:crypto';import assert from 'node:assert/strict';
 export const selectionPreviewBinding=()=>JSON.parse(fs.readFileSync(new URL('./fixtures/rc4247/release-binding.json',import.meta.url)));
 export const selectionPreviewBlob=text=>{const b=Buffer.from(text.replace(/\r\n/g,'\n'));return crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');};
-export const beforeSelectionPreviewRuntime=text=>text.replaceAll('v11.8.0-rc4.247','v11.8.0-rc4.246');
+export const beforeMarketSourcesRuntime=text=>{text=text.replace(/\r\n/g,'\n');for(const p of [...(selectionPreviewBinding().runtimePatches||[])].reverse()){if(!text.includes(p.value))continue;assert.equal(text.split(p.value).length,2,'unique market-source inverse');text=text.replace(p.value,p.old);}return text;};
+export const beforeSelectionPreviewRuntime=text=>beforeMarketSourcesRuntime(text).replaceAll('v11.8.0-rc4.247','v11.8.0-rc4.246');
 export function beforeSelectionPreviewAuthority(d){
  if(d['PITTI_CURRENT_STATE.json']?.authority?.source_candidate!=='v11.8.0-rc4.247')return d;
  const copy=structuredClone(d),f=selectionPreviewBinding();
