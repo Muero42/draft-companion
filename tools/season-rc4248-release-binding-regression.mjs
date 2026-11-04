@@ -1,10 +1,11 @@
+import {beforeDatePreviewRuntime,beforeDatePreviewAuthority} from './rc4249-date-preview-baseline.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {RUNTIME_FILES} from './runtime-files.mjs';
 import {loadAuthority,validateAuthority} from './postmerge-authority-contract.mjs';
 import {marketPreviewBinding,marketPreviewBlob,beforeMarketPreviewRuntime,beforeMarketPreviewAuthority} from './rc4248-market-preview-baseline.mjs';
-const f=marketPreviewBinding(),read=p=>fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n');
+const f=marketPreviewBinding(),read=p=>beforeDatePreviewRuntime(fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n'));
 const historical=p=>execFileSync('git',['show',f.parent+':'+p],{encoding:'utf8',maxBuffer:16*1024*1024}).replace(/\r\n/g,'\n');
 assert.equal(f.parent,'45354c955de9be4ef81791d87b3b7d6d9ba262a8');
 assert.equal(f.parentTree,'fb3098246a5ea065a1ab3cef432326cd37fc110d');
@@ -22,7 +23,7 @@ for(const p of RUNTIME_FILES){
  if(actual!==old)changed.push(p);
 }
 assert.deepEqual(changed,['index.html','app.js','manifest.webmanifest','sw.js']);
-const d=loadAuthority();assert.deepEqual(validateAuthority(d),[]);
+const d=beforeDatePreviewAuthority(loadAuthority());assert.deepEqual(validateAuthority(d),[]);
 const old=beforeMarketPreviewAuthority(d);assert.deepEqual(validateAuthority(old),[]);
 for(const [p,v]of Object.entries(old))assert.deepEqual(typeof v==='string'?v.replace(/\r\n/g,'\n'):v,p.endsWith('.json')?JSON.parse(historical(p)):historical(p),p+' authority reconstruction');
 let negatives=0;

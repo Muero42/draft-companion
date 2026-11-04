@@ -1,8 +1,10 @@
+import {beforeDatePreviewRuntime,beforeDatePreviewAuthority} from './rc4249-date-preview-baseline.mjs';
 import fs from 'node:fs';import crypto from 'node:crypto';import assert from 'node:assert/strict';
 export const marketPreviewBinding=()=>JSON.parse(fs.readFileSync(new URL('./fixtures/rc4248/release-binding.json',import.meta.url)));
 export const marketPreviewBlob=text=>{const b=Buffer.from(text.replace(/\r\n/g,'\n'));return crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');};
-export const beforeMarketPreviewRuntime=text=>{const patch=marketPreviewBinding().sourceDatePresentationPatch;if(patch)text=text.replace(patch.new,patch.old);return text.replaceAll('v11.8.0-rc4.248','v11.8.0-rc4.247');};
+export const beforeMarketPreviewRuntime=text=>{text=beforeDatePreviewRuntime(text);const patch=marketPreviewBinding().sourceDatePresentationPatch;if(patch)text=text.replace(patch.new,patch.old);return text.replaceAll('v11.8.0-rc4.248','v11.8.0-rc4.247');};
 export function beforeMarketPreviewAuthority(d){
+ d=beforeDatePreviewAuthority(d);
  if(d['PITTI_CURRENT_STATE.json']?.authority?.source_candidate!=='v11.8.0-rc4.248')return d;
  const copy=structuredClone(d),f=marketPreviewBinding();
  for(const e of [...f.patch].reverse()){
