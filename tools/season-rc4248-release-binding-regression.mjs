@@ -12,6 +12,8 @@ assert.equal(f.version,'v11.8.0-rc4.248');
 assert.equal(f.generation,'20261028T1719Z-v325');
 assert.deepEqual(Object.keys(f.runtimeBlobs),[...RUNTIME_FILES]);
 const changed=[];
+const packagedApp=execFileSync('git',['show','cf2ea12489c7c178d6a2e345af9ff0c0f0de1c9b:app.js'],{encoding:'utf8',maxBuffer:16*1024*1024}).replace(/\r\n/g,'\n');
+if(f.sourceDatePresentationPatch){const patch=f.sourceDatePresentationPatch;assert.equal(read('app.js').replace(patch.new,patch.old),packagedApp,'exact display-only inverse to immutable rc4248');assert.equal(marketPreviewBlob(packagedApp),f.packagedRuntimeBlobs['app.js']);}
 for(const p of RUNTIME_FILES){
  const actual=read(p),old=historical(p);
  assert.equal(marketPreviewBlob(actual),f.runtimeBlobs[p],p+' exact local derivative bytes');
@@ -33,4 +35,4 @@ const bad=structuredClone(d);bad['app.js']+='\n// unintended change\n';assert(va
 assert.deepEqual(d['PITTI_COMMAND_CONTRACTS.json'].codexBudgetGuard,old['PITTI_COMMAND_CONTRACTS.json'].codexBudgetGuard);
 assert.deepEqual(d['PITTI_CURRENT_STATE.json'].runtime.production_deployment,old['PITTI_CURRENT_STATE.json'].runtime.production_deployment);
 assert.deepEqual(d['PITTI_CURRENT_STATE.json'].runtime.latest_device_evidence,old['PITTI_CURRENT_STATE.json'].runtime.latest_device_evidence);
-console.log(JSON.stringify({status:'PASS',runtimeParity:18,changedFromReviewedParent:changed,localDerivative:'rc4248 packaging only; reviewed Boone functionality unchanged',authorityInverse:'exact',falsePromotionChecks:negatives,android:'PENDING'}));
+console.log(JSON.stringify({status:'PASS',runtimeParity:18,changedFromReviewedParent:changed,localDerivative:f.sourceDatePresentationPatch?'rc4248 local source-date display fix; packaged artifact unchanged':'rc4248 packaging only',authorityInverse:'exact',falsePromotionChecks:negatives,android:'PENDING'}));

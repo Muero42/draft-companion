@@ -3975,7 +3975,16 @@ function seasonAdvisoryIdentity(rows,context){
   return context===lastDraftContext&&seasonLiveAuthority(context?.season)&&rows.length>0&&new Set(rows.map(x=>String(x?.p?.id))).size===rows.length&&rows.every(x=>x?.p?.id&&x.p.name&&context.players?.[String(x.p.id)]?.position===x.p.pos);
 }
 function seasonAdvisoryEvidenceHtml(records){
-  return records.map(r=>`${esc(r.sourceId||'Quelle unbekannt')} · ${esc(r.sourceUrl||'')} · gültig bis ${esc(new Date(r.expiresAt).toLocaleString('de-DE'))}`).join('<br>');
+  const date=value=>{
+    if(value==null||typeof value==='boolean'||(typeof value==='string'&&!value.trim()))return 'unbekannt';
+    const time=typeof value==='number'?value:typeof value==='string'?Date.parse(value):NaN;
+    return Number.isFinite(time)&&Number.isFinite(new Date(time).getTime())?new Date(time).toLocaleString('de-DE'):'unbekannt';
+  };
+  return records.map(r=>{
+    const source=`${esc(r.sourceId||'Quelle unbekannt')} · ${esc(r.sourceUrl||'')}`;
+    if(r.sourceId==='yahoo_justin_boone_trade_values'&&r.freshnessPolicy==='LATEST_VERIFIED_REDAFT_EDITION')return `${source} · veröffentlicht ${esc(date(r.sourcePublishedAt))} · zuletzt geprüft ${esc(date(r.verifiedAt))} · Aufbewahrung: neueste verifizierte Ausgabe`;
+    return `${source} · gültig bis ${esc(date(r.expiresAt))}`;
+  }).join('<br>');
 }
 function seasonWaiverCurrentPairs(pairs){
   const c=lastDraftContext,rows=c?.seasonRows;

@@ -7,7 +7,7 @@
   "parentTree": "fb3098246a5ea065a1ab3cef432326cd37fc110d",
   "runtimeBlobs": {
     "index.html": "f9590f8a237d90ed6fbc92088c8ff8274bb7e9bd",
-    "app.js": "b92c7f564783e61213202b4942d47b13abfd1a7a",
+    "app.js": "3a47ecb7659791d80f7e7ffd291d0402277aa257",
     "season-decision-engine-v1.mjs": "74e905636ad702561ed78f15e1a94ab27f4461ad",
     "decision-policy.js": "d2e2f58b020e3c5c3f4c42c717677a4e81f0833a",
     "weekly-evidence-v2.js": "13e3d1b94e978c2f63baa4cf1d2f1ca8c251f414",
@@ -1343,5 +1343,29 @@
       "file": "README.md",
       "documentPrefix": "# RC4.248 isolated Preview packaging — 20261028T1719Z-v325\n\nGeneration: `20261028T1719Z-v325`\nHandoff generation: `20261028T1719Z-v325`\nReviewed functional source: 45354c955de9be4ef81791d87b3b7d6d9ba262a8. Local version v11.8.0-rc4.248.\nGate: RC4248_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.\nRelease/cache-only changes. See docs/PITTI_RC4248_PREVIEW_PREPARATION.md.\nStanding product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.\nHistorical evidence follows unchanged.\n\n"
     }
-  ]
+  ],
+  "packagedRuntimeBlobs": {
+    "index.html": "f9590f8a237d90ed6fbc92088c8ff8274bb7e9bd",
+    "app.js": "b92c7f564783e61213202b4942d47b13abfd1a7a",
+    "season-decision-engine-v1.mjs": "74e905636ad702561ed78f15e1a94ab27f4461ad",
+    "decision-policy.js": "d2e2f58b020e3c5c3f4c42c717677a4e81f0833a",
+    "weekly-evidence-v2.js": "13e3d1b94e978c2f63baa4cf1d2f1ca8c251f414",
+    "lineup-start-sit-v2.js": "bb9f7b08a6eb895f42f34abf8c2eb074a581a0e6",
+    "game-context-v1.js": "63423f0145908eed49d0a4d0c80e02f630dcb686",
+    "boone-trade-values-v1.mjs": "ca0974ba949348866a21767bdb2187bb4b755a93",
+    "styles.css": "19b36d1fad8d67d28e8f01a8440015b73202d667",
+    "manifest.webmanifest": "0b3fe78fb63882255b6fe271ada2cd8c6748a05d",
+    "sw.js": "e3f871864e1fb38dd07803c6b630d6d5929904c3",
+    "_worker.js": "9e13d8c5b36f7984b40a717a0fc7041d9bf2d2de",
+    "icon.svg": "14c9ef925901ed72ed38f30a512157e2d8c67f51",
+    "live-surface-v3.js": "23e0e2d34da2f392d1448cf0ef2de3282d6dc6f8",
+    "live-surface-v3.css": "800dfa60dc708196306642a145633086934a323a",
+    "expert-board-export.js": "86f9ab6deac3729328ae3506d6d04f940b733e90",
+    "expert-v2-board.js": "6920163c56e93306f9ab49ae7619ade724703830",
+    "expert-v3-board.js": "b8e869f5384e5dc2a0f353e632ecfabf7958debd"
+  },
+  "sourceDatePresentationPatch": {
+    "old": "function seasonAdvisoryEvidenceHtml(records){\n  return records.map(r=>`${esc(r.sourceId||'Quelle unbekannt')} · ${esc(r.sourceUrl||'')} · gültig bis ${esc(new Date(r.expiresAt).toLocaleString('de-DE'))}`).join('<br>');\n}",
+    "new": "function seasonAdvisoryEvidenceHtml(records){\n  const date=value=>{\n    if(value==null||typeof value==='boolean'||(typeof value==='string'&&!value.trim()))return 'unbekannt';\n    const time=typeof value==='number'?value:typeof value==='string'?Date.parse(value):NaN;\n    return Number.isFinite(time)&&Number.isFinite(new Date(time).getTime())?new Date(time).toLocaleString('de-DE'):'unbekannt';\n  };\n  return records.map(r=>{\n    const source=`${esc(r.sourceId||'Quelle unbekannt')} · ${esc(r.sourceUrl||'')}`;\n    if(r.sourceId==='yahoo_justin_boone_trade_values'&&r.freshnessPolicy==='LATEST_VERIFIED_REDAFT_EDITION')return `${source} · veröffentlicht ${esc(date(r.sourcePublishedAt))} · zuletzt geprüft ${esc(date(r.verifiedAt))} · Aufbewahrung: neueste verifizierte Ausgabe`;\n    return `${source} · gültig bis ${esc(date(r.expiresAt))}`;\n  }).join('<br>');\n}"
+  }
 }
