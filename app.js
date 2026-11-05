@@ -2,7 +2,7 @@ import {USER_DRAFT_QB_LIMIT,userDraftStrategyExcluded,safetyPromotionEligiblePol
 import * as SeasonDecision from './season-decision-engine-v1.mjs';
 import {CACHE_KEY as BOONE_TRADE_VALUE_CACHE_KEY,validateBooneTradeValueSnapshot,adaptBooneTradeEvidence,atomicWriteBooneTradeValues} from './boone-trade-values-v1.mjs';
 globalThis.PittiSeasonDecisionV1=SeasonDecision;
-const APP_VERSION='v11.8.0-rc4.249';
+const APP_VERSION='v11.8.0-rc4.250';
 const $=id=>document.getElementById(id);
 const ids=['onlineState','rankingAge','adpCount','qualityMini','seasonLiveStateAge','seasonLiveStateStatus','seasonRankingAge','seasonRankingStatus','apiQuickStatus','qualityStatus','panelSummary','dataSection','draftSection','coachSection','loadExpertsBtn','applyPresetBtn','loadAllRanksBtn','refreshAllBtn','expertDeltaBtn','presetStatus','panelStatus','adpFile','adpStatus','adpHelper','draftInput','slot','topN','snapshotMode','draftMode','replayCutoff','managerMap','stressMode','modeStatus','simulateBtn','simulationStatus','simulationResults','strategyMode','strategyStatus','refreshBtn','copyBtn','shareBtn','autoRefresh','draftStatus','draftSummary','teamSummary','favoritesBlock','coachList','snapshot','emptyCoach','logDecisionBtn','clearLogBtn','mockReview','decisionLog','apiKey','toggleKeyBtn','clearKeyBtn','season','scoring','activePanel','diagnoseBtn','diagnosticCopyBtn','diagnostic','expertSearch','expertsList','savePanelBtn','newPanelBtn','renamePanelBtn','deletePanelBtn','qbPanel','rbPanel','wrPanel','tePanel','backupBtn','restoreFile','decisionEvidenceBtn','decisionEvidenceStatus','clearDraftDataBtn','researchCacheStatus','watcherSyncStatus','rosterStatus','rosterSummary','rosterList','rosterBenchStatus','rosterBenchList','rosterFaStatus','rosterFaList','tradeStatus','tradeList','waiverStatus','waiverList','seasonActionStatus','seasonActionList','fpHandoff','fpOpenBtn','fpSetupBtn','fpImportFile','fpStatus','queueBtn','mockViewBtn','liveViewBtn','livePreviewCutoff','livePreviewBtn','livePreviewExitBtn','livePreviewStatus','liveLockStatus','expertProfile','analysisExpertProfile','analysisExpertAuditStatus','expertV3AuditBtn','expertV3AuditStatus','liveManagerModeControl','liveManagerGrid','liveManagerApply','liveManagerModeStatus'];
 const els=Object.fromEntries(ids.map(id=>[id,$(id)]));
@@ -21,7 +21,7 @@ const LIVE_DRAFT_ID_2026='1366053132970233856';
 const WATCHER_BASE_URL='https://pitti-watcher.tim-muero.workers.dev';
 const S='https://api.sleeper.app/v1';
 const SEASON_LEAGUE_ID_KEY='v118_seasonLeagueId',SEASON_USER_ID_KEY='v118_seasonUserId';
-function sleeperPlayerRow(pid,players){const p=players?.[String(pid)]||{};return{id:String(pid),name:p.full_name||[p.first_name,p.last_name].filter(Boolean).join(' ')||String(pid),pos:p.position||'',team:p.team||'FA',searchRank:Number(p.search_rank),injury:p.injury_status||null,bye:p.bye_week||null,yearsExp:Number.isFinite(Number(p.years_exp))?Number(p.years_exp):null};}
+function sleeperPlayerRow(pid,players){const p=players?.[String(pid)]||{};return{id:String(pid),name:p.full_name||[p.first_name,p.last_name].filter(Boolean).join(' ')||String(pid),pos:p.position||'',team:p.team||'FA',searchRank:Number(p.search_rank),injury:p.injury_status||null,availability:{status:p.status,active:p.active,activePresent:Object.hasOwn(p,'active'),injuryStatus:p.injury_status,injuryPresent:Object.hasOwn(p,'injury_status')},bye:p.bye_week||null,yearsExp:Number.isFinite(Number(p.years_exp))?Number(p.years_exp):null};}
 async function fetchSeasonLeagueState(draft){
   let draftMeta=(draft&&draft.draft_id)?draft:null;
   const persistedLeague=String(store.text(SEASON_LEAGUE_ID_KEY,'')||'').trim(),persistedUser=String(store.text(SEASON_USER_ID_KEY,'')||'').trim();
@@ -4144,7 +4144,7 @@ function renderQbOpportunityBoard(){
   const rosterHasDst=(ctx.seasonRows||[]).some(x=>['DEF','DST'].includes(String(x.p?.pos||'').toUpperCase())&&x.seasonStatus==='ACTIVE');
   const rows=qbs.map(x=>{
     const eligibility=seasonCurrentWeekEligibility({p:x.p,seasonStatus:'ACTIVE'},season),statusVerified=seasonLiveAuthority(season);
-    const statusLabel=statusVerified&&x.p.injury?' · Status '+esc(x.p.injury)+(eligibility.status==='NOT_STARTABLE'?' · derzeit nicht startfähig':''):!statusVerified?' · Status unbekannt / unverifiziert':'';
+    const statusLabel=eligibility.status==='NOT_STARTABLE'?' · Status '+esc(x.p.injury||eligibility.reason||'nicht verfügbar')+' · derzeit nicht startfähig':!statusVerified||eligibility.status==='AVAILABILITY_UNKNOWN'?' · Status unbekannt / unverifiziert':eligibility.status==='AVAILABILITY_UNCERTAIN'?' · Status '+esc(x.p.injury)+' · Einsatz unsicher; Bewertung bedingt':eligibility.status==='NO_KNOWN_AVAILABILITY_BLOCK'?' · Kein bekannter Verfügbarkeitsblock; Bewertung bedingt':'';
     const alternatives=(ctx.seasonRows||[]).map(drop=>({drop,...seasonAcquisitionDecision(drop,x,ctx.seasonRows,season)})).filter(d=>d.legal&&d.action!=='HOLD'&&Number.isFinite(d.utility)&&d.utility>0).sort((a,b)=>b.utility-a.utility);
     const structural=alternatives[0],drop1=structural?.drop,drop2=structural?.secondDrop;
     const marketSummary=waiverMarketSummary({fa:x,structural},ctx.players),market=marketSummary.opponents,sameBye=ownQbs.some(q=>q.p?.bye&&x.p?.bye&&Number(q.p.bye)===Number(x.p.bye));
@@ -4154,7 +4154,7 @@ function renderQbOpportunityBoard(){
     const opportunityPenalty=(!rosterHasDst?1:0)+(sameBye?1:0)+(secondDropProtected?1:0)+(noVerifiedWeeklyEdge?2:0);
     const bidAvailable=!noVerifiedWeeklyEdge&&marketSummary.sufficient;
     const ourBandHigh=bidAvailable?Math.max(1,marketClear-opportunityPenalty):null,ourBandLow=bidAvailable?Math.max(0,ourBandHigh-2):null;
-    const decision=noVerifiedWeeklyEdge?'WATCH — WEEKLY EDGE UNVERIFIED':!marketSummary.sufficient?'WATCH — MARKET EVIDENCE UNVERIFIED':ourBandHigh>=maxComp?'BID WINDOW':'PASS ABOVE CAP';
+    const decision=noVerifiedWeeklyEdge?'WATCH — WEEKLY EDGE UNVERIFIED':!marketSummary.sufficient?'WATCH — MARKET EVIDENCE UNVERIFIED':ourBandHigh>=maxComp?'BID WINDOW · bedingt, Einsatz vor Gebot prüfen':'PASS ABOVE CAP';
     const opponents=market.slice(0,3).map(m=>`${esc(m.manager_name)}: ${m.position_players.length?esc(m.position_players.join('/')):'kein aktiver QB'} · ${m.evaluation_status==='VERIFIED'?`Claim ~${m.claim_probability}% · ${m.bid_low_pct}–${m.bid_high_pct}% FAAB`:'Bedarf nicht verifizierbar'} · Restbudget ${Number.isFinite(m.faab_remaining)?m.faab_remaining:'–'}`).join('<br>');
     const cost=structural&&eligibility.eligible?` · ADD ${esc(x.p.name)} / DROP ${esc(drop1.p.name)}${drop2?' · 2-Slot-Kosten: spätere D/ST zusätzlich '+esc(drop2.p.name):''}`:' · HOLD: legaler Replacement und künftige Kapazität nicht bestätigt';
     return `<div class="coach-row"><div><b>${esc(x.p.name)}</b><div class="tiny">QB · Panel ${x.r.rank.toFixed(1)}${statusLabel}${Number.isFinite(x.weeklyRank)?' · '+weeklyRankLabel+' #'+x.weeklyRank:''}${sameBye?' · gleiche Bye wie aktueller QB':''}${cost}</div><div class="tiny">Stärkste Konkurrenz: ${opponents||'keine belastbare Konkurrenz aus Live-Kadern'}</div></div><div><b>${bidAvailable?ourBandLow+'–'+ourBandHigh+'%':'KEIN GEBOT'}</b><div class="tiny">${decision}${bidAvailable?' · Markt-Clear ~'+marketClear+'% · Opportunity-Cost-Abzug '+opportunityPenalty:' · Markt verifiziert '+marketSummary.evaluated+'/9'} · kein Autoclaim</div></div></div>`;
@@ -4424,6 +4424,14 @@ function seasonLegalDrop(drop,fa,rows){
   if(['QB','TE'].includes(d)&&d!==f&&rows.filter(x=>x.seasonStatus==='ACTIVE'&&x.p?.pos===d).length<=1)return false;
   return ['QB','RB','WR','TE'].includes(d)&&['QB','RB','WR','TE'].includes(f);
 }
+function seasonQbAvailability(p){
+  const evidence=p?.availability,status=typeof evidence?.status==='string'?evidence.status.toUpperCase():'',injury=typeof evidence?.injuryStatus==='string'?evidence.injuryStatus.toUpperCase():evidence?.injuryStatus;
+  if(/^(OUT|IR|INJURED RESERVE|PUP|SUSPENDED|INACTIVE)$/.test(status)||/^(OUT|IR|PUP|SUSPENDED|INACTIVE)$/.test(injury)||evidence?.active===false)return{eligible:false,status:'NOT_STARTABLE',reason:status==='ACTIVE'?'Inaktiver Verzeichniseintrag':status||injury};
+  if(status!=='ACTIVE'||!evidence?.injuryPresent||(evidence.activePresent&&evidence.active!==true))return{eligible:false,status:'AVAILABILITY_UNKNOWN'};
+  if(injury===null)return{eligible:true,status:'NO_KNOWN_AVAILABILITY_BLOCK'};
+  if(['QUESTIONABLE','DOUBTFUL','PROBABLE'].includes(injury))return{eligible:true,status:'AVAILABILITY_UNCERTAIN'};
+  return{eligible:false,status:'AVAILABILITY_UNKNOWN'};
+}
 function seasonCurrentWeekEligibility(row,season,now=Date.now()){
   if(['RESERVE','IR','TAXI'].includes(row?.seasonStatus))return{eligible:false,locked:false,status:'RESERVE'};
   const p=row?.p||row,injury=String(p?.injury||p?.injury_status||'').toUpperCase();
@@ -4432,8 +4440,11 @@ function seasonCurrentWeekEligibility(row,season,now=Date.now()){
   if(game?.status==='VERIFIED'&&game.locked)return{eligible:false,locked:true,status:'LOCKED',game};
   if(!seasonLiveAuthority(season,now))return{eligible:false,locked:false,status:'LIVE_STATUS_UNAVAILABLE',game};
   if(/^(OUT|PUP|IR|SUSPENDED)$/.test(injury))return{eligible:false,locked:false,status:'NOT_STARTABLE',game};
+  const qb=p?.pos==='QB'?seasonQbAvailability(p):null;
+  if(qb&&!qb.eligible)return{...qb,locked:false,game};
   if(game?.status==='BYE')return{eligible:false,locked:false,status:'BYE',game};
   if(game?.status!=='VERIFIED')return{eligible:false,locked:false,status:'GAME_CONTEXT_UNAVAILABLE',game};
+  if(qb)return{...qb,locked:false,game};
   return{eligible:true,locked:false,status:'ELIGIBLE',game};
 }
 function seasonProjectionLineup(rows,season){

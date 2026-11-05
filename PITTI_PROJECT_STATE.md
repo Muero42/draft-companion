@@ -1,3 +1,14 @@
+# RC4.250 local functional candidate — 20261105T1055Z-v327
+
+Generation: `20261105T1055Z-v327`
+Handoff generation: `20261105T1055Z-v327`
+Version v11.8.0-rc4.250. Source parent ef0fd8450f66b8415ae99eac721bf4f495c8080c.
+Gate RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED. Independent exact-commit review and Windows runtime acceptance pending.
+Scope: QB availability contract, waiver research invalidation, opponent FAAB presentation.
+Published rc4.249 remains commit 1c9743faaff671cfdc349e9bf94ba9798d7edd22 at https://49d5688b.draft-companion.pages.dev.
+See docs/PITTI_RC4250_LOCAL_CANDIDATE.md. FULL_STRICT_REVALIDATION_REQUIRED.
+Historical release records follow.
+
 # RC4.249 isolated Preview packaging — 20261104T1306Z-v326
 
 Generation: `20261104T1306Z-v326`

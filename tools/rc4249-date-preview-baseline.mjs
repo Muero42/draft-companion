@@ -1,7 +1,9 @@
+import {beforeAvailabilityRuntime,beforeAvailabilityAuthority} from './rc4250-availability-baseline.mjs';
 import fs from 'node:fs';import crypto from 'node:crypto';import assert from 'node:assert/strict';
 export const datePreviewBinding=()=>JSON.parse(fs.readFileSync(new URL('./fixtures/rc4249/release-binding.json',import.meta.url)));
 export const datePreviewBlob=text=>{const b=Buffer.from(text.replace(/\r\n/g,'\n'));return crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');};
 export function publishedDatePreviewRuntime(text){
+ text=beforeAvailabilityRuntime(text);
  if(!text.includes('function seasonWaiverResearchIdentity('))return text;
  for(const patch of [...datePreviewBinding().decisionQualityRepair.patches].reverse()){
   assert.equal(text.split(patch.new).length,2,'unique decision-quality inverse');
@@ -11,6 +13,7 @@ export function publishedDatePreviewRuntime(text){
 }
 export const beforeDatePreviewRuntime=text=>publishedDatePreviewRuntime(text).replaceAll('v11.8.0-rc4.249','v11.8.0-rc4.248');
 export function beforeDatePreviewAuthority(d){
+ d=beforeAvailabilityAuthority(d);
  if(d['PITTI_CURRENT_STATE.json']?.authority?.source_candidate!=='v11.8.0-rc4.249')return d;
  const copy=structuredClone(d),f=datePreviewBinding();
  for(const e of [...f.patch].reverse()){

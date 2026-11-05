@@ -785,7 +785,7 @@ async function handleSeasonPlayers(request){
     if(!response.ok)throw Error('DIRECTORY_HTTP_'+response.status);
     const raw=JSON.parse(await boundedText(response,32*1024*1024)),players={};
     if(!raw||Array.isArray(raw)||typeof raw!=='object')throw Error('DIRECTORY_SHAPE');
-    const fields=['full_name','first_name','last_name','position','team','active','search_rank','injury_status','bye_week','years_exp','fantasy_data_id'];
+    const fields=['full_name','first_name','last_name','position','team','active','status','search_rank','injury_status','bye_week','years_exp','fantasy_data_id'];
     for(const [id,p] of Object.entries(raw)){
       if(!/^[a-zA-Z0-9]+$/.test(id)||!p||!['QB','RB','WR','TE','K','DEF','DST'].includes(p.position))continue;
       const row={player_id:id};for(const key of fields){const value=p[key];if(value===null||typeof value==='boolean'||(typeof value==='number'&&Number.isFinite(value))||(typeof value==='string'&&value.length<=120))row[key]=value;}
