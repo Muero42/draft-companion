@@ -10,13 +10,13 @@ const setup=(values,patch={})=>cache.set('v190_seasonEvidence',[...mine.map(x=>r
 const score=()=>b.postDraftSwapScore(mine[2],fa,{rows:mine,season});
 let checks=0;const hold=reason=>{const x=score();assert.equal(x.action,'HOLD');assert.equal(x.structural.dropValue.reason,reason);assert.equal(x.structural.utility,10);checks++;return x;};
 setup([100,1]);hold('DROP_VALUE_LOSS');
-setup(null);let x=hold('DROP_VALUE_UNVERIFIED');b.lastPostDraftPairs=[x];b.lastPostDraftPairs.advisoryContext=b.lastDraftContext;b.renderWaiverWorkspace(true);assert.match(b.els.waiverList.innerHTML,/RECHERCHE/);assert.doesNotMatch(b.els.waiverList.innerHTML,/WATCH: ADD|CLEAR ADD:|WATCH ·|Beratungsnutzen/);checks++;
+setup(null);let x=hold('DROP_VALUE_UNVERIFIED');b.lastPostDraftPairs=[x];b.lastPostDraftPairs.diagnosticBinding=b.seasonWaiverDiagnosticBinding();b.lastPostDraftPairs.advisoryContext=b.lastDraftContext;b.renderWaiverWorkspace(true);assert.match(b.els.waiverList.innerHTML,/RECHERCHE/);assert.doesNotMatch(b.els.waiverList.innerHTML,/WATCH: ADD|CLEAR ADD:|WATCH ·|Beratungsnutzen/);checks++;
 for(const patch of [{expiresAt:1},{sourceEdition:'different'},{sourceId:'different'},{conflict:true},{playerId:'wrong'},{week:99},{sourceUrl:''}]){setup([1,10],patch);hold('DROP_VALUE_UNVERIFIED');}
 setup([1,10]);x=score();assert.equal(x.action,'CLEAR ADD');assert.equal(x.structural.dropValue.delta,9);assert.equal(x.structural.utility,10);checks++;
-b.lastPostDraftPairs=[x];b.lastPostDraftPairs.advisoryContext=b.lastDraftContext;
+b.lastPostDraftPairs=[x];b.lastPostDraftPairs.diagnosticBinding=b.seasonWaiverDiagnosticBinding();b.lastPostDraftPairs.advisoryContext=b.lastDraftContext;
 setup(null);b.renderWaiverWorkspace(true);assert.match(b.els.waiverList.innerHTML,/RECHERCHE/);assert.doesNotMatch(b.els.waiverList.innerHTML,/WATCH: ADD|CLEAR ADD:/);checks++;
 // Both original positive-card and P0 composite-HOLD advisory routes revalidate retention.
-b.lastPostDraftPairs=[{...x,action:'HOLD',suppressionReason:'NON_POSITIVE_COMPOSITE_SCORE'}];b.lastPostDraftPairs.advisoryContext=b.lastDraftContext;assert.doesNotMatch(b.seasonWaiverAdvisoryHtml(b.lastPostDraftPairs),/WATCH ·|Beratungsnutzen/);checks++;
+b.lastPostDraftPairs=[{...x,action:'HOLD',suppressionReason:'NON_POSITIVE_COMPOSITE_SCORE'}];b.lastPostDraftPairs.diagnosticBinding=b.seasonWaiverDiagnosticBinding();b.lastPostDraftPairs.advisoryContext=b.lastDraftContext;assert.doesNotMatch(b.seasonWaiverAdvisoryHtml(b.lastPostDraftPairs),/WATCH ·|Beratungsnutzen/);checks++;
 setup([10,10]);assert.equal(score().action,'CLEAR ADD');checks++;
 setup([100,1]);mine[2].p.bye=season.transaction_round;hold('DROP_VALUE_LOSS');mine[2].p.injury='OUT';hold('DROP_VALUE_LOSS');delete mine[2].p.injury;
 // No new BYE exception: unavailable authoritative game context remains unavailable.

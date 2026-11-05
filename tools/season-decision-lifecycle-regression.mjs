@@ -31,9 +31,9 @@ function fixture({warm=false,expiry=false,repeated=false,missing=false,expired=f
     refreshSeasonActualScores:()=>{},refreshSeasonWrMatchup:()=>{},renderRosterBenchAudit:()=>{passes++},
     // Domain acquisition/scoring is deliberately stubbed. Only orchestration and
     // actual Waiver rendering are under test; this cannot certify recommendations.
-    renderRosterFaAudit:()=>{box.lastPostDraftPairs=[]},
+    renderRosterFaAudit:()=>{box.lastPostDraftPairs=[];box.lastPostDraftPairs.diagnosticBinding={research:'[]'}},
     renderTradeWorkspace:()=>{els.tradeStatus.textContent='DOMAIN HOLD';els.tradeList.innerHTML='domain diagnostics';if(completion==='trade'&&!completed){completed=true;box.queueSeasonRerender()}},
-    seasonLiveAuthority:()=>true,renderQbOpportunityBoard:()=>'',renderSpecialTeamsBoard:()=>'',esc:String,
+    seasonWaiverResearchIdentity:()=> '[]',seasonLiveAuthority:()=>true,renderQbOpportunityBoard:()=>'',renderSpecialTeamsBoard:()=>'',esc:String,
     renderSeasonActionBoard:()=>{visibleBeforeExpiry=els.waiverList.innerHTML.includes('JETZT ENTSCHEIDEN');if(repeated||(expiry&&now===1000000))now+=10;if(completion==='weekly'&&!completed){completed=true;box.queueSeasonRerender()}},
     updateStatus:()=>{},renderSeasonRankingFreshness:()=>{},renderSeasonLiveStateFreshness:()=>{},localStorage:{setItem:()=>{}}};
   vm.createContext(box);

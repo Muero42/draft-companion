@@ -2,7 +2,7 @@ import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:asser
 const s=fs.readFileSync('tools/season-drop-value-gate-regression.mjs','utf8');
 const {b,cache,season,mine,fa,setup,score}=new Function('fs','vm','assert',s.slice(s.indexOf('const src='),s.indexOf('let checks='))+';return {b,cache,season,mine,fa,setup,score};')(fs,vm,assert);
 b.waiverOpponentMarket=()=>Array.from({length:9},()=>({evaluation_status:'VERIFIED',faab_remaining:50,bid_high_pct:1,bid_low_pct:0,manager_name:'fixture',need_label:'fixture'}));season.faab_budget=100;season.roster_id=1;season.league_rosters[0].faab_remaining=50;
-setup([1,10]);const stored=score();assert.equal(stored.action,'CLEAR ADD');assert.equal(stored.score,4);b.lastPostDraftPairs=[stored];b.lastPostDraftPairs.advisoryContext=b.lastDraftContext;
+setup([1,10]);const stored=score();assert.equal(stored.action,'CLEAR ADD');assert.equal(stored.score,4);b.lastPostDraftPairs=[stored];b.lastPostDraftPairs.diagnosticBinding=b.seasonWaiverDiagnosticBinding();b.lastPostDraftPairs.advisoryContext=b.lastDraftContext;
 let calls=0;const original=b.postDraftSwapScore;b.postDraftSwapScore=(...args)=>{calls++;return original(...args);};
 const render=()=>{calls=0;b.renderWaiverWorkspace(true);assert(calls<=1,'one full evaluation per pair, reused across cards');return b.els.waiverList.innerHTML;};
 assert.match(render(),/CLEAR ADD: ADD/);assert.match(b.els.waiverList.innerHTML,/class="score">4.0/);

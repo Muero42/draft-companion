@@ -61,10 +61,10 @@ b.seasonUiYield=async()=>{await new Promise(resolve=>setTimeout(resolve,0));slow
 await advisory([target]);assert.equal(slowCalls,3);assert(slowSentinel>=slowCalls);
 b.seasonTradeDecision=realDecision;b.seasonUiYield=normalYield;
 // Missing evidence and empty generation remain distinct from a negative utility verdict.
-b.lastPostDraftPairs=[{action:'HOLD',structural:{legal:true,reason:'MISSING_PROJECTION'}}];
+b.lastPostDraftPairs=[{action:'HOLD',structural:{legal:true,reason:'MISSING_PROJECTION'}}];b.lastPostDraftPairs.diagnosticBinding=b.seasonWaiverDiagnosticBinding();
 b.renderWaiverWorkspace(true);assert.match(b.els.waiverList.innerHTML,/KEINE BEURTEILBARE OPTION/);
-b.lastPostDraftPairs=[];b.renderWaiverWorkspace(true);assert.match(b.els.waiverList.innerHTML,/KEINE VERGLEICHE ERZEUGT/);
-b.lastPostDraftPairs=[{action:'HOLD',structural:{legal:true,utility:-13}},{action:'HOLD',structural:{legal:true,utility:2}}];
+b.lastPostDraftPairs=[];b.lastPostDraftPairs.diagnosticBinding=b.seasonWaiverDiagnosticBinding();b.renderWaiverWorkspace(true);assert.match(b.els.waiverList.innerHTML,/KEINE VERGLEICHE ERZEUGT/);
+b.lastPostDraftPairs=[{action:'HOLD',structural:{legal:true,utility:-13}},{action:'HOLD',structural:{legal:true,utility:2}}];b.lastPostDraftPairs.diagnosticBinding=b.seasonWaiverDiagnosticBinding();
 b.renderWaiverWorkspace(true);assert.doesNotMatch(b.els.waiverList.innerHTML,/KEIN POSITIVER NUTZEN/,'mixed results must not claim all utilities are nonpositive');
 
 // Build actual FA scoring/generation with no research bonuses; no hand-written HOLD.
