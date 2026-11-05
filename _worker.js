@@ -789,6 +789,8 @@ async function handleSeasonPlayers(request){
     for(const [id,p] of Object.entries(raw)){
       if(!/^[a-zA-Z0-9]+$/.test(id)||!p||!['QB','RB','WR','TE','K','DEF','DST'].includes(p.position))continue;
       const row={player_id:id};for(const key of fields){const value=p[key];if(value===null||typeof value==='boolean'||(typeof value==='number'&&Number.isFinite(value))||(typeof value==='string'&&value.length<=120))row[key]=value;}
+      // Preserve invalid presence instead of turning it into supported optional absence.
+      if(Object.hasOwn(p,'active')&&!Object.hasOwn(row,'active'))row.active=null;
       players[id]=row;
     }
     const count=Object.keys(players).length;if(!count||count>12000)throw Error('DIRECTORY_COUNT');

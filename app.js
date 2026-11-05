@@ -4427,7 +4427,8 @@ function seasonLegalDrop(drop,fa,rows){
 function seasonQbAvailability(p){
   const evidence=p?.availability,status=typeof evidence?.status==='string'?evidence.status.toUpperCase():'',injury=typeof evidence?.injuryStatus==='string'?evidence.injuryStatus.toUpperCase():evidence?.injuryStatus;
   if(/^(OUT|IR|INJURED RESERVE|PUP|SUSPENDED|INACTIVE)$/.test(status)||/^(OUT|IR|PUP|SUSPENDED|INACTIVE)$/.test(injury)||evidence?.active===false)return{eligible:false,status:'NOT_STARTABLE',reason:status==='ACTIVE'?'Inaktiver Verzeichniseintrag':status||injury};
-  if(status!=='ACTIVE'||!evidence?.injuryPresent||(evidence.activePresent&&evidence.active!==true))return{eligible:false,status:'AVAILABILITY_UNKNOWN'};
+  if(evidence?.activePresent&&typeof evidence.active!=='boolean')return{eligible:false,status:'AVAILABILITY_UNKNOWN',reason:'INVALID_ACTIVE_FIELD'};
+  if(status!=='ACTIVE'||!evidence?.injuryPresent)return{eligible:false,status:'AVAILABILITY_UNKNOWN'};
   if(injury===null)return{eligible:true,status:'NO_KNOWN_AVAILABILITY_BLOCK'};
   if(['QUESTIONABLE','DOUBTFUL','PROBABLE'].includes(injury))return{eligible:true,status:'AVAILABILITY_UNCERTAIN'};
   return{eligible:false,status:'AVAILABILITY_UNKNOWN'};
