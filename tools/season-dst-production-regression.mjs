@@ -12,6 +12,10 @@ const s={console,Date,Map,Set,Math,Number,String,Object,Array,lastDraftContext:c
   vm.createContext(s);
 for(const name of ['seasonEvidenceContext','seasonEvidenceValue','seasonEvidenceCache','seasonLiveAuthority','seasonRosterAuthority','seasonStructurallyDroppable','seasonCurrentWeekEligibility','seasonWeeklyMetric','seasonProjectionLineup','tradeBestLineup','tradeStarterSlots','seasonSlotEligible','seasonDstTeam','seasonDstEvidence','seasonDstPlan','renderSeasonDstPlanner','historicalSpecialTeamsBaselineAllowed','renderSpecialTeamsBoard'])vm.runInContext(source(name),s);
 vm.runInContext("const SPECIAL_TEAMS_W1_BASELINE_EXPIRES_AT=Date.parse('2026-09-08T12:00:00Z')",s);
+vm.runInContext(source('seasonQbAvailability'),s);
+rows[0].p.availability={status:'Active',active:true,activePresent:true,injuryStatus:null,injuryPresent:true};
+assert.equal(s.seasonCurrentWeekEligibility(rows[0],season).eligible,true,'actual QB dependency is loaded');
+assert.equal(s.seasonCurrentWeekEligibility({...rows[0],p:{...rows[0].p,availability:undefined}},season).eligible,false,'missing QB evidence stays blocked');
 const record=(id,week,value)=>({playerId:id,season:2026,week,metric:'projected_points',value,status:'VERIFIED',scoring:'HALF_PPR',confidence:.9,sourceId:'verified-fixture',sourceUrl:'https://example.test/fixture',publishedAt:now-1000,verifiedAt:now-500,expiresAt:now+60000,gameId:id+'-'+week});
 const evidence=rows.filter(x=>['QB','RB','WR','TE'].includes(x.p.pos)).map(x=>record(x.p.id,4,x.p.id==='bench'?1:10));
 for(const week of [4,5,6])for(const id of ['old','free'])evidence.push(record(id,week,id==='old'?7:week===4?7.2:week===5?10:11));

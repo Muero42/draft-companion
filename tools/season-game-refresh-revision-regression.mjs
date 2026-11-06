@@ -80,7 +80,8 @@ for(const change of ['venue','state','odds','odds-unavailable','weather','source
 // expiry still wins against that pass and retains the existing bounded retry.
 for(const expire of [false,true]){
  const f=await setup(),b=f.box;let finish,started;const entered=new Promise(r=>started=r);let once=false;
- b.renderRosterFaAudit=async()=>{if(!once){once=true;started();await new Promise(r=>finish=r);}};
+ const renderFa=b.renderRosterFaAudit;
+ b.renderRosterFaAudit=async()=>{if(!once){once=true;started();await new Promise(r=>finish=r);}return renderFa();};
  const before=f.stats().passes;b.queueSeasonRerender(false,'weekly');await entered;
  if(expire)f.setNow(1100000);
  const revision=f.trace().revision;await b.refreshSeasonGameContext({season:2026,week:5});assert.equal(f.trace().revision,revision);

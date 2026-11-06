@@ -40,6 +40,10 @@ const sandbox={Date:Clock,console,URL,Number,String,Array,Object,Math,Promise,Ma
 };sandbox.globalThis=sandbox;vm.createContext(sandbox);vm.runInContext(app.slice(app.indexOf('let seasonDecisionSources='),app.indexOf('function seasonDecisionReadLearning('))+source('diagnosticRetryAfter')+source('seasonAcquisitionHttpReason'),sandbox);
 vm.runInContext(source('tradeValueEdition'),sandbox);
 for(const name of ['seasonTradeBlocker','deriveSleeperNflWeek','currentSleeperNflWeek','isTransientSleeperNflStateError','deriveSleeperLeagueWeekFallback','seasonGameContextEquivalent','refreshSeasonGameContext','refreshSeasonRankings','seasonEvidenceContext','seasonEvidenceValue','seasonEvidenceCache','seasonWeeklyMetric','seasonWeeklyEvidenceValueMap','seasonCurrentWeekEligibility','seasonDstTeam','seasonSlotEligible','tradeStarterSlots','tradeBestLineup','seasonLiveAuthority','seasonRosterAuthority','seasonLegalDrop','seasonProjectionLineup','seasonAcquisitionDecision'])vm.runInContext(source(name),sandbox);
+vm.runInContext(source('seasonQbAvailability'),sandbox);
+rows[0].p.availability={status:'Active',active:true,activePresent:true,injuryStatus:null,injuryPresent:true};
+assert.equal(sandbox.seasonQbAvailability(rows[0].p).eligible,true,'actual QB dependency is loaded');
+assert.equal(sandbox.seasonQbAvailability({...rows[0].p,availability:undefined}).eligible,false,'missing QB evidence stays blocked');
 const initial=await sandbox.refreshSeasonRankings({auto:true});assert.equal(initial.ok,true);
 const week3=weekly.decodeStorageSnapshot(cache.get(weekly.CACHE_KEY));assert.equal(week3.week,3);assert.equal(week3.lanes.projections.status,'AVAILABLE');
 requests=[];const same=await sandbox.refreshSeasonRankings({auto:true});assert.equal(same.skipped,'fresh');assert.equal(requests.length,0);assert.equal(season.current_nfl_week,3,'never infer Week 4 from calendar date');

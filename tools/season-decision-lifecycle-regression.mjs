@@ -44,6 +44,8 @@ function fixture({warm=false,expiry=false,repeated=false,missing=false,expired=f
 }
 async function settle(f){
   for(let i=0;i<100;i++){await Promise.resolve();if(!vm.runInContext('seasonRenderRunning',f.box))return;}
+  const trace=f.box.seasonRenderPassCurrent?.diagnostic?.snapshot();
+  console.log('RENDER_SETTLE_DIAGNOSTIC '+JSON.stringify({stats:f.stats(),timers:[...f.timers.values()].map(t=>t.delay),research:f.box.seasonWaiverResearchIdentity(),bound:f.box.lastPostDraftPairs.diagnosticBinding?.research??null,revision:trace?.revision,events:trace?.events.slice(-8).map(({event,trigger,reason,revision})=>({event,trigger,reason,revision}))}));
   assert.fail('render queue did not settle');
 }
 // Preserve the pinned historical reproduction, then execute the real candidate.
