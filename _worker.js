@@ -177,27 +177,48 @@ async function boundedText(response,limit=BOONE_HTML_LIMIT){
   try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>limit)throw new Error('HTML_TOO_LARGE');parts.push(decoder.decode(value,{stream:true}));}parts.push(decoder.decode());return parts.join('');}
   finally{reader.releaseLock();}
 }
-async function fetchBooneHtml(url,cacheTtl=1800){
+function booneRetryAt(raw,now=Date.now()){
+  let delay=null;
+  if(typeof raw==='string'&&/^\d{1,6}$/.test(raw))delay=Number(raw)*1000;
+  else if(typeof raw==='string'&&/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(raw)){const date=Date.parse(raw);if(Number.isFinite(date)&&new Date(date).toUTCString()===raw)delay=date-now;}
+  return Number.isFinite(delay)&&delay>=0&&delay<=7*86400000?now+delay:null;
+}
+function booneErrorResponse(value,status,failures){
+  const response=json(value,status),now=Date.now();
+  const eligible=failures.filter(f=>Number.isFinite(f.retryAt)&&f.retryAt>now&&f.retryAt<=now+7*86400000).sort((a,b)=>b.retryAt-a.retryAt);
+  const failure=eligible[0]||failures[0];
+  if(failure){
+    response.headers.set('x-pitti-boone-upstream-error',failure.failureType);
+    if(failure.upstreamStatus!==null)response.headers.set('x-pitti-boone-upstream-status',String(failure.upstreamStatus));
+    if(eligible.length)response.headers.set('retry-after',String(Math.ceil((eligible[0].retryAt-now)/1000)));
+  }
+  return response;
+}
+async function fetchBooneHtml(url,cacheTtl=1800,failures=[]){
+  let retryAt=null;
+  try{
   const response=await fetch(url,{signal:AbortSignal.timeout(5000),headers:{accept:'text/html,application/xhtml+xml','user-agent':'Mozilla/5.0 (compatible; PITTI-Companion/11.8; +https://pages.dev)'},cf:{cacheTtl,cacheEverything:true}});
-  if(!response.ok)throw new Error(`HTTP_${response.status}`);return boundedText(response);
+  if([429,503].includes(response.status))retryAt=booneRetryAt(response.headers.get('retry-after'));
+  if(!response.ok)throw new Error(`HTTP_${response.status}`);return await boundedText(response);
+  }catch(error){failures.push({...booneFailure(error),retryAt});throw error;}
 }
 function booneFailure(error){
   const http=String(error?.message||'').match(/^HTTP_(\d{3})$/);
   if(http)return{failureType:'HTTP_'+http[1],upstreamStatus:Number(http[1])};
   return{failureType:['HTML_TOO_LARGE','HTML_BODY_MISSING'].includes(error?.message)?error.message:['TimeoutError','AbortError'].includes(error?.name)?'TIMEOUT':'NETWORK_ERROR',upstreamStatus:null};
 }
-async function discoverBooneCandidates({season,week}){
+async function discoverBooneCandidates({season,week},failures=[]){
   const candidates=Object.fromEntries(POSITIONS.map(p=>[p,[]])),attempts=[],pages=new Map(),seeded=new Set();
   const sourceWeek=url=>Number(url.match(/week[-_ ]+(\d+)/i)?.[1]||0);
   const merge=found=>{for(const p of POSITIONS)candidates[p]=[...new Set([...candidates[p],...found[p]])].sort((a,b)=>sourceWeek(b)-sourceWeek(a)).slice(0,2);};
   const complete=()=>POSITIONS.every(p=>candidates[p].length);
   const counts=()=>Object.fromEntries(POSITIONS.map(p=>[p,candidates[p].length]));
-  const article=url=>{if(!pages.has(url))pages.set(url,fetchBooneHtml(url));return pages.get(url);};
+  const article=url=>{if(!pages.has(url))pages.set(url,fetchBooneHtml(url,1800,failures));return pages.get(url);};
   for(const [i,url] of [BOONE_DISCOVERY_URL,...BOONE_NEWS_URLS].entries()){
     // A complete older index must not suppress newer editions on the other bounded indexes.
     const lane=['AUTHOR','FANTASY_NEWS','FANTASY_FOOTBALL_NEWS'][i];
     try{
-      const html=await fetchBooneHtml(url,900),found=discoverBooneTradeChartUrls(html,{season,week,latestPublished:true});merge(found);
+      const html=await fetchBooneHtml(url,900,failures),found=discoverBooneTradeChartUrls(html,{season,week,latestPublished:true});merge(found);
       const positions=POSITIONS.filter(p=>found[p].length);
       attempts.push({discoverySource:url,status:'FETCHED',failureType:positions.length?null:lane+'_NO_EXACT_WEEK_SEED',upstreamStatus:200,candidateCounts:counts(),positionsDiscovered:positions});
     }catch(error){const failure=booneFailure(error);attempts.push({discoverySource:url,status:'FAILED',...failure,failureType:lane+'_'+failure.failureType,candidateCounts:counts(),positionsDiscovered:[]});}
@@ -219,13 +240,13 @@ async function handleBooneTradeValues(request,url){
   if(request.method!=='GET')return json({error:'Nur GET ist erlaubt.'},405);
   const season=Number(url.searchParams.get('season')),week=Number(url.searchParams.get('week'));
   if(season!==2026||!Number.isInteger(week)||week<1||week>18)return json({error:'Boone-Kontext ungültig.'},400);
-  const verifiedAt=Date.now();
+  const verifiedAt=Date.now(),failures=[];
   try{
     const [discovery,playersResponse]=await Promise.all([
-      discoverBooneCandidates({season,week}),
+      discoverBooneCandidates({season,week},failures),
       fetch('https://api.sleeper.app/v1/players/nfl',{headers:{accept:'application/json'},cf:{cacheTtl:86400,cacheEverything:true}})
     ]);
-    if(!playersResponse.ok)return json({error:`Sleeper players HTTP ${playersResponse.status}`},502);
+    if(!playersResponse.ok)return booneErrorResponse({error:`Sleeper players HTTP ${playersResponse.status}`},502,failures);
     const sleeperPlayers=await playersResponse.json(),discovered=discovery.candidates,charts={},parsedCharts={};
     await Promise.all(POSITIONS.map(async position=>{
       const candidates=[...(discovered[position]||[]),...(week===1?[WEEK1_URLS[position]]:[])].filter((value,index,all)=>value&&all.indexOf(value)===index).slice(0,2),errors=[];parsedCharts[position]=[];
@@ -237,9 +258,9 @@ async function handleBooneTradeValues(request,url){
     const snapshot=buildBooneTradeValueSnapshot({charts,sleeperPlayers,season,week,verifiedAt,latestPublished:true});
     snapshot.editionSelection={selectedWeek:selected??null,observedWeeks:[...new Set(Object.values(parsedCharts).flat().map(c=>c.sourceWeek))].sort((a,b)=>b-a),policy:'LATEST_COMPLETE_DISCOVERED_EDITION',incompleteNewerEdition:Object.values(parsedCharts).flat().some(c=>c.sourceWeek>selected)};
     snapshot.acquisition={attempts:discovery.attempts,candidateCounts:Object.fromEntries(POSITIONS.map(p=>[p,Math.min(2,discovered[p].length+(week===1?1:0))])),terminal:Object.fromEntries(POSITIONS.map(p=>[p,charts[p].ok?'VALIDATED':charts[p].reason]))};
-    if(snapshot.status!=='AVAILABLE')return json({error:'Boone Trade Values unvollständig; keine Records freigegeben.',...snapshot,rejections:snapshot.rejections.slice(0,100)},422);
+    if(snapshot.status!=='AVAILABLE')return booneErrorResponse({error:'Boone Trade Values unvollständig; keine Records freigegeben.',...snapshot,rejections:snapshot.rejections.slice(0,100)},422,failures);
     return json(snapshot);
-  }catch(error){return json({error:'Boone Trade Values nicht erreichbar.',acquisition:booneFailure(error)},502);}
+  }catch(error){return booneErrorResponse({error:'Boone Trade Values nicht erreichbar.',acquisition:booneFailure(error)},502,failures);}
 }
 
 
