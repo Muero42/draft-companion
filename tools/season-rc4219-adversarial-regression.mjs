@@ -27,9 +27,22 @@ if(!process.argv.includes('--reviewed')&&!process.argv.includes('--rc4218-orderi
   const els=new Proxy({},{get(o,k){return o[k]??=element()}});
   const box={Date,navigator:{onLine:true},console:{error(){}},els,lastDraftContext:null,lastPostDraftPairs:[],seasonBootstrapBusy:false,seasonLiveRefreshPromise:null,seasonRenderRunning:false,seasonRenderQueued:false,seasonRenderRevision:0,seasonDecisionDeadline:()=>Infinity,seasonUiYield:async()=>{},seasonBootstrapWatchdogArm:()=>1,seasonBootstrapWatchdogClear:()=>watchdogCleared++,fetchSeasonLeagueState:async()=>({ok:true,league:{},my_roster:{}}),seasonDirectoryCached:async()=>({players:{},fetchedAt:Date.now()}),seasonDirectoryFresh:()=>true,seasonDirectoryBind:()=>{},seasonRosterShell:()=>[],seasonRosterRows:()=>[{p:{id:'drop'},seasonStatus:'ACTIVE'}],seasonAvailablePlayers:()=>[{id:'fa'}],seasonAvailableSpecialTeams:()=>[],postDraftRosterCounts:()=>({}),seasonLineupHtml:()=>'',LIVE_DRAFT_ID_2026:'fixture',SEASON_SPECIAL_TEAMS_MODEL:{},renderRosterBenchAudit:()=>{},renderRosterFaAudit:()=>{box.lastPostDraftPairs=[{action:'CLEAR ADD'}]},renderTradeWorkspace:async()=>{box.seasonRenderRevision++;box.seasonRenderQueued=true;throw Error('SEASON_RENDER_SUPERSEDED')},renderWaiverWorkspace:()=>waivers++,renderSeasonActionBoard:()=>{},queueSeasonRerender:()=>{followups++;box.seasonRenderQueued=false},renderSeasonLiveStateFreshness:()=>{},esc:String};
   box.refreshSeasonWrMatchup=async()=>({ok:false});box.refreshSeasonActualScores=async()=>({ok:false});vm.createContext(box);for(const name of ['seasonClearDecisionSurfaces','seasonRenderPassCurrent','seasonTradeDiagnostic','runSeasonSurface','blockSeasonDependentSurface','bootstrapSeasonWorkspace'])vm.runInContext(source(app,name),box);
-  assert.equal((await box.bootstrapSeasonWorkspace()).skipped,'render-superseded');
-  assert.equal(waivers,0);assert.equal(box.lastPostDraftPairs.length,0);assert.equal(box.seasonRenderRunning,false);assert.equal(box.seasonBootstrapBusy,false);assert.equal(watchdogCleared,1);assert.equal(followups,1);
-  console.log('RC4219_BOOTSTRAP_CANCEL_PASS: no dependent publication, busy/watchdog cleanup, exactly one deferred followup');
+  Object.assign(box,{store:{get:(_,fallback)=>fallback},seasonTradeInputIdentity:()=>null,seasonWaiverResearchIdentity:()=>null});
+  for(const name of ['seasonSemanticIdentity','seasonCurrentInputIdentity'])vm.runInContext(source(app,name),box);
+  const stages=[];
+  let releaseRanks;
+  box.refreshSeasonRankings=({auto})=>{assert.equal(auto,true);assert(box.lastDraftContext.players);stages.push('rank');return new Promise(r=>releaseRanks=r);};
+  box.refreshTradeValues=({auto})=>{assert.equal(auto,true);stages.push('trade-values');};
+  box.renderRosterBenchAudit=()=>stages.push('bench');
+  const pending=box.bootstrapSeasonWorkspace();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(stages,['rank','trade-values']);
+  releaseRanks();
+  const result=await pending;
+  assert.equal(result.skipped,'render-superseded',result.error);
+  assert.deepEqual(stages,['rank','trade-values','bench']);
+  assert.equal(waivers,0);assert.equal(box.lastPostDraftPairs.length,0);assert.equal(box.seasonRenderRunning,false);assert.equal(box.seasonBootstrapBusy,false);assert.equal(watchdogCleared,1);assert.equal(followups,0);assert.equal(box.seasonRenderQueued,false);
+  console.log('RC4219_BOOTSTRAP_CANCEL_PASS: no dependent publication, busy/watchdog cleanup, no passive followup after supersession');
 }
 // Real production scoring/lineup/legality/evidence functions on identical fixtures.
 // Only source adapters/research acquisition are fixture boundaries, as in the

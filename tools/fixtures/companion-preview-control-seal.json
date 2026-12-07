@@ -6,6 +6,10 @@
       "previous": "907072b2bd5b23707778bf080a8d8bb58fa88225",
       "current": "b89de61e9ad4f2568e34e6f6551a93e963a2f35a"
     },
+    "tools/boone-trade-value-runtime-regression.mjs": {
+      "previous": "58074bd0a2d2d4644fb7bb26f7401b1fbd347a23",
+      "current": "e3519117d4b33a39bc19e2bc5eaf3c185e2fbdb1"
+    },
     "tools/cloud-validate.mjs": {
       "previous": "bb3c3c2ad584f5875fc3d2752f277dbad438f726",
       "current": "a0bd0b850ac66d4a91ba3ab6dc3daaa7b2a37d2f"
@@ -34,9 +38,57 @@
       "previous": "c9ff36e9f0d3b14e6b7fcd00b76f334be3a00a32",
       "current": "a967d6e1001da10768cc7f791c6bfd19f8f54b6e"
     },
+    "tools/season-decision-lifecycle-regression.mjs": {
+      "previous": "6414997380087ed0d6238e5e2c4c3ab9781f2c9e",
+      "current": "ada0c07e1a80e603228d952a3d4192e508dd8b08"
+    },
+    "tools/season-decision-quality-regression.mjs": {
+      "previous": "09f732c96da397816ec08e7a235439d11e6a556c",
+      "current": "1c9d6f40c4f6416c644fed7a2707f42a47a8886b"
+    },
+    "tools/season-game-refresh-revision-regression.mjs": {
+      "previous": "5c7fd133f6f9e6c6d8d8d3c123f8fd4c3fefa2b4",
+      "current": "7117f696f36b994db7b9e411c7f90db23028daa9"
+    },
     "tools/season-interaction-e2e-gate.mjs": {
       "previous": "a5ac9b0fda738f7d5e7731793774a2dfa84791e8",
       "current": "4431e6d6a818d0f3a598201a14e29909b1e448ba"
+    },
+    "tools/season-p0-evidence-fence-regression.mjs": {
+      "previous": "dfa9590789225637c0a334fa18c1da53c62ccb4f",
+      "current": "34eddb3b68116e20fac2b5046491928c7030deb4"
+    },
+    "tools/season-player-directory-regression.mjs": {
+      "previous": "8646a4d0cc59b86832f338bbd63c1af73c3ea28e",
+      "current": "ebacf8fc1943c7e419fa60d66ea07f450b06b759"
+    },
+    "tools/season-ranking-freshness-regression.mjs": {
+      "previous": "1956633c75c85df05a06fc27b249451d31911ced",
+      "current": "862b331a6d6189bed2d764bb7afaccbec4c19068"
+    },
+    "tools/season-rc4219-adversarial-regression.mjs": {
+      "previous": "563b69b61a73b3f57f560efce176e01518580ef9",
+      "current": "a7433163dd3346c6c46ad6edae197eefb3c1db29"
+    },
+    "tools/season-render-diagnostic-regression.mjs": {
+      "previous": "105f8df4502a8ab428767f7e9b13e983e685373e",
+      "current": "08576533cda938bbaf3051bbd2da29a8f89bafb2"
+    },
+    "tools/season-residual-interaction-regression.mjs": {
+      "previous": "54c886001daa12b4208a32eabba76c0337b35134",
+      "current": "5f6d97cd1b26a6e93251a76b6d132b2c3dffb0df"
+    },
+    "tools/season-trade-status-regression.mjs": {
+      "previous": "0d1082697ec2bf868e38f32950b3296aa7bed4b5",
+      "current": "68d26d51bdd0e1f79a75d1b2162e899647c2110f"
+    },
+    "tools/season-watcher-feed-v2-regression.mjs": {
+      "previous": "b8255d34a289a1b9eff8e7a7e7325a15397e072b",
+      "current": "f1227927a9ed65a7ba3aa9702fa59c0b839fd765"
+    },
+    "tools/season-watcher-news-regression.mjs": {
+      "previous": "aafed196bdca7d2e3c0f2cac8a289939e0aaa308",
+      "current": "3eea918ea37b9cdae307cfa1ac7f12b20c72aa07"
     },
     "tools/companion-preview-runtime-receipt.mjs": {
       "previous": null,

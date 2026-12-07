@@ -8,7 +8,7 @@ for(const token of [
 "coverage.sourceLabel",
 "Expert-Ranks/Matchup-Lanes bleiben separat fail-closed.",
 // Manual Season controls were retired by rc4.176. Protect the automatic path.
-"void refreshSeasonRankings({auto:true});",
+"await Promise.allSettled([refreshSeasonRankings({auto:true}),refreshTradeValues({auto:true})])",
 "if(!force&&valid&&last&&now-last<SEASON_RANKING_AUTO_MS)",
 "if(auto&&sameContext&&attempt&&now-attempt<SEASON_RANKING_RETRY_MS)",
 "if(!navigator.onLine)"

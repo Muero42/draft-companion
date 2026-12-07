@@ -31,16 +31,16 @@ export async function run(){
  let opponents=Array.from({length:9},(_,i)=>({manager_name:'Manager '+i,position_players:[],evaluation_status:'VERIFIED',faab_remaining:50,bid_low_pct:2,bid_high_pct:4,claim_probability:20}));
  const qbContext={draftComplete:true,players:{},rankedAvailable:[{id:'fa-qb',name:'FA QB',pos:'QB',bye:8}],seasonRows:[qbOwn,qbDrop,qbDst],season:{ok:true,roster_id:1,faab_budget:100,league_rosters:[{roster_id:1,faab_remaining:50}]}};
  const q={seasonCurrentWeekEligibility:()=>({eligible:true,status:"ELIGIBLE"}),seasonLiveAuthority:()=>true,lastDraftContext:qbContext,esc:String,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),seasonEvidenceContext:()=>({week:4}),rankFor:()=>({rank:5}),seasonWeeklyMetric:()=>qbRank,seasonAcquisitionDecision:()=>acquisition,waiverOpponentMarket:()=>opponents};vm.createContext(q);for(const name of ['waiverMarketSummary','renderQbOpportunityBoard'])vm.runInContext(source(name),q);
- const render=()=>q.renderQbOpportunityBoard(),noBid=label=>{const h=render();assert(!/<b>\d+–\d+%<\/b>/.test(h),label+' must not recommend a PITTI bid');assert(h.includes('KEIN GEBOT'));return h;};
- acquisition={legal:false,action:'HOLD'};assert(noBid('no structural acquisition').includes('WATCH — WEEKLY EDGE UNVERIFIED'));
- acquisition={legal:true,action:'WATCH',lineupGain:2,utility:2};qbRank={status:'UNAVAILABLE',value:null};assert(noBid('no weekly rank').includes('WATCH — WEEKLY EDGE UNVERIFIED'));
+ const render=()=>q.renderQbOpportunityBoard(),noBid=label=>{const h=render();assert(!/<b>Gebot: \d+–\d+%<\/b>/.test(h),label+' must not recommend a PITTI bid');assert(h.includes('KEIN GEBOT'));return h;};
+ acquisition={legal:false,action:'HOLD'};assert(noBid('no structural acquisition').includes('Wochenvorteil nicht bestätigt'));
+ acquisition={legal:true,action:'WATCH',lineupGain:2,utility:2};qbRank={status:'UNAVAILABLE',value:null};assert(noBid('no weekly rank').includes('Wochenvorteil nicht bestätigt'));
  qbRank={status:'STALE_OR_UNVERIFIED',value:5};noBid('unverified numeric rank');qbRank={status:'VERIFIED',value:5};
- const completeOpponents=opponents;opponents=opponents.slice(0,8);assert(noBid('8/9 market').includes('MARKET EVIDENCE UNVERIFIED'));
+ const completeOpponents=opponents;opponents=opponents.slice(0,8);assert(noBid('8/9 market').includes('Marktdaten unvollständig'));
  opponents=completeOpponents.map((o,i)=>i===0?{...o,evaluation_status:'UNAVAILABLE'}:o);noBid('one unevaluated opponent');
  opponents=completeOpponents.map((o,i)=>i===0?{...o,faab_remaining:NaN}:o);noBid('unverified budget');
- opponents=completeOpponents;assert(render().includes('<b>3–5%</b>'),'verified QB policy must retain marketClear 5');
- qbContext.rankedAvailable[0].bye=7;assert(render().includes('<b>2–4%</b>'),'same-bye penalty retained');
- qbContext.seasonRows=[qbOwn,qbDrop];acquisition.secondDrop={p:{name:'Second Drop'},capitalScore:1};assert(render().includes('<b>0–2%</b>'),'D/ST and protected second-drop penalties retained');
+ opponents=completeOpponents;assert(render().includes('<b>Gebot: 3–5%</b>'),'verified QB policy must retain marketClear 5');
+ qbContext.rankedAvailable[0].bye=7;assert(render().includes('<b>Gebot: 2–4%</b>'),'same-bye penalty retained');
+ qbContext.seasonRows=[qbOwn,qbDrop];acquisition.secondDrop={p:{name:'Second Drop'},capitalScore:1};assert(render().includes('<b>Gebot: 0–2%</b>'),'D/ST and protected second-drop penalties retained');
  console.log('RC4217_QB_FAAB_FAIL_CLOSED_PASS missing structural/rank, incomplete market/budget, verified QB penalties');
  console.log('RC4216_DECISION_QUALITY_PASS waiver relevance/composite, DST acquisition/identity/chronology/ownership/ranking/dedup/compact horizons/skill isolation');
 }

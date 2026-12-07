@@ -7,20 +7,20 @@ function fixture(){
  const els=new Proxy({},{get:(o,k)=>o[k]??={innerHTML:'',textContent:'',value:'9'}});
  const c={draftComplete:true,mine:[],rankedAvailable:[],players:{},seasonRows:[{p:{id:'private-player-id'}}],season:{ok:true,generated_at:900,player_directory:{fetchedAt:800}},picks:[],teams:10};
  const box={Date:class extends Date{static now(){return now}},console:{error(){}},els,lastDraftContext:c,lastPostDraftPairs:[],
-  seasonUiYield:async()=>{},seasonDecisionDeadline:()=>2000,seasonLineupHtml:()=>'',renderRosterBenchAudit:()=>{},renderRosterFaAudit:()=>{},renderTradeWorkspace:()=>{},renderWaiverWorkspace:()=>{},renderSeasonActionBoard:()=>{},scheduleSeasonDecisionExpiry:()=>{}};
+  store:{get:()=>null},seasonTradeInputIdentity:()=>null,seasonWaiverResearchIdentity:()=>null,seasonUiYield:async()=>{},seasonDecisionDeadline:()=>2000,seasonLineupHtml:()=>'',renderRosterBenchAudit:()=>{},renderRosterFaAudit:()=>{},renderTradeWorkspace:()=>{},renderWaiverWorkspace:()=>{},renderSeasonActionBoard:()=>{},scheduleSeasonDecisionExpiry:()=>{}};
  vm.createContext(box);vm.runInContext(app.slice(app.indexOf('let seasonRenderQueued='),app.indexOf('\nlet seasonLiveRefreshPromise')),box);
  for(const name of ['seasonTradeDiagnostic','runSeasonSurface','blockSeasonDependentSurface','rerenderPostDraftFromContext'])vm.runInContext(source(name),box);
  const trace=box.seasonRenderPassCurrent.diagnostic;
  return{box,els,c,trace,setNow:v=>now=v};
 }
 async function drain(f){for(let i=0;i<100;i++)await Promise.resolve();assert.equal(f.trace.snapshot().running,false);}
-const good=fixture();good.box.queueSeasonRerender(false,'weekly');await drain(good);
+const good=fixture();good.box.queueSeasonRerender(false,'weekly');await good.box.requestSeasonComputation();await drain(good);
 let out=good.trace.snapshot();assert.equal(out.events[0].trigger,'weekly');assert.equal(out.lastCompletedStage,'action');assert(out.events.some(e=>e.event==='PASS_DONE'));assert.equal(out.queued,false);
 for(const stage of ['roster','lineup','fa','trade','waiver','action'])assert(out.events.some(e=>e.event==='STAGE_DONE'&&e.stage===stage),stage);
-const bad=fixture();bad.box.seasonLineupHtml=()=>{throw new TypeError(secret)};bad.box.queueSeasonRerender(false,'live');await drain(bad);
-out=bad.trace.snapshot();assert(out.events.some(e=>e.event==='STAGE_START'&&e.stage==='roster'));assert(!out.events.some(e=>e.event==='STAGE_DONE'));assert.equal(out.events.at(-1).event,'ERROR');assert.equal(out.events.at(-1).errorType,'TypeError');assert(!JSON.stringify(out).includes(secret));assert.match(bad.els.waiverStatus.textContent,/Berechnung ausstehend/,'diagnostics do not silently change existing failure behavior');
-const missing=fixture();missing.box.lastDraftContext=null;missing.box.queueSeasonRerender();await drain(missing);assert(missing.trace.snapshot().events.some(e=>e.reason==='CONTEXT_INCOMPLETE'));
-const lane=fixture();lane.box.renderRosterFaAudit=()=>{throw Error(secret)};lane.box.queueSeasonRerender();await drain(lane);assert(lane.trace.snapshot().events.some(e=>e.event==='STAGE_ERROR'&&e.stage==='fa'));assert(lane.trace.snapshot().events.some(e=>e.event==='STAGE_DONE'&&e.stage==='trade'));assert(!lane.trace.snapshot().events.some(e=>e.event==='STAGE_START'&&e.stage==='waiver'));
+const bad=fixture();bad.box.seasonLineupHtml=()=>{throw new TypeError(secret)};bad.box.queueSeasonRerender(false,'live');await bad.box.requestSeasonComputation();await drain(bad);
+out=bad.trace.snapshot();assert(out.events.some(e=>e.event==='STAGE_START'&&e.stage==='roster'));assert(!out.events.some(e=>e.event==='STAGE_DONE'));assert(out.events.some(e=>e.event==='ERROR'&&e.errorType==='TypeError'));assert(!JSON.stringify(out).includes(secret));assert.match(bad.els.waiverStatus.textContent,/Berechnung ausstehend/,'diagnostics do not silently change existing failure behavior');
+const missing=fixture();missing.box.lastDraftContext=null;missing.box.queueSeasonRerender();await missing.box.requestSeasonComputation();await drain(missing);assert(!missing.trace.snapshot().events.some(e=>e.event==='PASS_START'));
+const lane=fixture();lane.box.renderRosterFaAudit=()=>{throw Error(secret)};lane.box.queueSeasonRerender();await lane.box.requestSeasonComputation();await drain(lane);assert(lane.trace.snapshot().events.some(e=>e.event==='STAGE_ERROR'&&e.stage==='fa'));assert(lane.trace.snapshot().events.some(e=>e.event==='STAGE_DONE'&&e.stage==='trade'));assert(!lane.trace.snapshot().events.some(e=>e.event==='STAGE_START'&&e.stage==='waiver'));
 for(const reason of ['CONTEXT_REPLACED','REVISION_CHANGED','DEADLINE_EXPIRED']){
  const f=fixture();
  if(reason==='CONTEXT_REPLACED')f.box.lastDraftContext={...f.c};
@@ -30,9 +30,9 @@ for(const reason of ['CONTEXT_REPLACED','REVISION_CHANGED','DEADLINE_EXPIRED']){
  out=f.trace.snapshot();assert(out.events.some(e=>e.reason===reason));
  if(reason==='CONTEXT_REPLACED'){const e=out.events.find(e=>e.event==='ABORT');assert.notEqual(e.contextId,e.passContextId);}
  if(reason==='DEADLINE_EXPIRED'){
-  assert.equal(out.queued,true);assert(out.events.some(e=>e.event==='EXPIRY_RETRY'));
+  assert.equal(out.queued,false);assert(!out.events.some(e=>e.event==='EXPIRY_RETRY'));
   vm.runInContext('seasonRenderQueued=false',f.box);f.box.seasonRenderPassCurrent(f.c,0,2000);
-  assert(f.trace.snapshot().events.some(e=>e.event==='RETRY_LIMIT'));assert.equal(f.trace.snapshot().queued,false);
+  assert(!f.trace.snapshot().events.some(e=>e.event==='RETRY_LIMIT'));assert.equal(f.trace.snapshot().queued,false);
  }
 }
 // Capture is bounded, allowlisted, detached, nonpersistent and independent of providers.

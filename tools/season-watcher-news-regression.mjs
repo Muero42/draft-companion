@@ -1,3 +1,4 @@
+import {newsDocument,displayed} from './fixtures/watcher-news-dom.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -5,16 +6,32 @@ const app=fs.readFileSync('app.js','utf8'),at=Date.now();
 const event={version:'a'.repeat(64),articleId:'123',playerId:'11628',headline:'Marvin Harrison Jr. trade rumors continue',sourceUrl:'https://www.espn.com/nfl/story/_/id/123/fixture',sourcePublishedAt:at-60000,sourceUpdatedAt:at-1000,observedAt:at,classification:'REPORT_REQUIRES_EVALUATION'};
 const news={schema:'pitti.news-evidence.v1',status:'PASS',events:[event]};
 let cache=[],feed={schema:'draft-companion.watcher-feed.v2',gate:{overall:'FAIL',market:'FAIL',player_state_status:'FAIL'},newsEvidence:news};
-const c={Date,URL,AbortController,setTimeout,clearTimeout,Math,Number,String,Boolean,Set,
+let now=at,requests=0;
+const timers=new Map(),document=newsDocument(),invalidations=[];
+const c={Date:class extends Date{static now(){return now;}},URL,AbortController,TextDecoder,document,
+ setTimeout(fn,ms){const id=Symbol();timers.set(id,{fn,ms});return id;},clearTimeout(id){timers.delete(id);},Math,Number,String,Boolean,Set,
  WATCHER_FEED_URL:'https://watcher.test/companion-feed',WATCHER_SYNC_META_KEY:'meta',els:{watcherSyncStatus:{}},store:{set(){}},
- fetch:async()=>({ok:true,json:async()=>feed}),loadResearchEvents:()=>cache,saveResearchEvents:rows=>{cache=rows;return{ok:true};},
- updateResearchCacheStatus(){},queueSeasonRerender(){},clamp:(v,min,max)=>Math.min(max,Math.max(min,v)),norm:s=>String(s).toLowerCase()};
+ fetch:async()=>{requests++;if(feed instanceof Error)throw feed;return new Response(JSON.stringify(feed));},loadResearchEvents:()=>cache,saveResearchEvents:rows=>{cache=rows;return{ok:true};},
+ updateResearchCacheStatus(){},queueSeasonRerender(force,reason){invalidations.push([force,reason]);},clamp:(v,min,max)=>Math.min(max,Math.max(min,v)),norm:s=>String(s).toLowerCase()};
 vm.createContext(c);
 vm.runInContext(app.slice(app.indexOf('function evidenceIdentity('),app.indexOf('function updateResearchCacheStatus(')),c);
 const start=app.indexOf('async function syncWatcherFeed(');vm.runInContext(app.slice(start,app.indexOf('\n/*',start)),c);
 assert.equal(c.watcherNewsInputs(news,at).length,1);
 for(const status of ['FAIL','STALE','DISABLED'])assert.equal(c.watcherNewsInputs({...news,status},at).length,0);
 for(const change of [{sourcePublishedAt:0},{sourceUpdatedAt:at+1},{observedAt:at-2000},{sourceUrl:'https://evil.test'},{version:'bad'},{classification:'CONFIRMED'}])assert.equal(c.watcherNewsInputs({...news,events:[{...event,...change}]},at).length,0);
+const panel=()=>displayed(document.panel);
+const initialFeed=feed;
+feed=new Error('offline');
+assert.equal((await c.syncWatcherFeed()).gate,'UNAVAILABLE');
+assert.match(panel(),/Lokaler Feed nicht lesbar/);
+assert.match(panel(),/noch nicht gelesen/);
+assert.doesNotMatch(panel(),/Meldungen|Spielerhinweise|ausgeschlossen|erfolgreich gelesener Stand/);
+feed={...initialFeed,newsEvidence:{...news,events:[]}};
+await c.syncWatcherFeed();
+assert.match(panel(),/0 Meldungen .* 0 Spielerhinweise/);
+assert.match(panel(),/Keine zulässigen Meldungen/);
+assert.doesNotMatch(panel(),/noch nicht gelesen/);
+feed=initialFeed;
 assert.equal((await c.syncWatcherFeed()).newsAdded,1,'news is independent of failed Market/Player lanes');
 assert.equal(cache.length,1);assert.equal(cache[0].verified,false);assert.equal(cache[0].eventOccurredAt,null,'publication is not the event time');
 assert.equal(c.researchEventsAt(at-1).length,0,'no hindsight before observed/version time');
@@ -22,4 +39,34 @@ assert.equal(c.actionableResearchEvents({id:'11628',name:'Marvin Harrison'}).len
 assert.match(c.researchHint({id:'11628',name:'Marvin Harrison'}),/Nachrichtenhinweis/);
 assert.equal((await c.syncWatcherFeed()).newsAdded,0,'repeat poll is idempotent');assert.equal(cache.length,1);
 feed={...feed,newsEvidence:{...news,status:'FAIL',events:[]}};await c.syncWatcherFeed();assert.equal(cache.length,1,'outage preserves cache');
+feed=JSON.parse(fs.readFileSync('tools/fixtures/watcher-regular-news.json','utf8'));
+const accepted=feed;
+now=feed.generatedAt;
+const initial=requests;
+const results=await Promise.all([c.syncWatcherFeed(),c.syncWatcherFeed()]);
+assert.equal(requests,initial+1);
+assert.equal(results[0].newsAdded,7);
+
+assert.match(panel(),/5 Meldungen .* 7 Spielerhinweise/);
+assert.match(panel(),/Carson Beck/);
+assert.match(panel(),/Keine Handlungs- oder Aufstellungsempfehlung/);
+feed={...accepted,newsEvidence:{...accepted.newsEvidence,status:'STALE'}};
+await c.syncWatcherFeed();
+assert.match(panel(),/letzter erfolgreich gelesener Stand/);
+feed=new Error('offline');await c.syncWatcherFeed();
+assert.match(panel(),/gespeicherter Stand/);
+feed=accepted;assert.equal((await c.syncWatcherFeed()).newsAdded,0);
+assert.doesNotMatch(panel(),/gespeicherter Stand/);
+const latest=Math.max(...feed.newsEvidence.events.map(x=>x.sourcePublishedAt));
+now=latest+48*3600000;await c.syncWatcherFeed();assert.match(panel(),/Unbestätigter Bericht/);
+feed=new Error('offline');
+await c.syncWatcherFeed();
+assert.match(panel(),/letzter erfolgreich gelesener Stand/);
+assert.match(panel(),/gespeicherter Stand/);
+const beforeExpiry=requests;
+now++;assert.equal(timers.size,1);[...timers.values()][0].fn();
+assert.match(panel(),/0 Meldungen/);assert.equal(requests,beforeExpiry);
+assert.match(panel(),/letzter erfolgreich gelesener Stand/);
+assert.doesNotMatch(panel(),/Sleeper \d+/);
+assert.deepEqual(invalidations,[[false,'watcher-news'],[false,'watcher-news']]);
 console.log('SEASON_WATCHER_NEWS_PASS');
