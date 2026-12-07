@@ -5,8 +5,8 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {normalizedBlob,verifyCurrentRuntime} from './companion-preview-runtime-receipt.mjs';
 
-const FROZEN_HEAD='a9f8e55a4a1f25308d286dbce591db6bcb270cbf';
-const FROZEN_TREE='9116514ea4c5154f023e2435054650445167ede2';
+const FROZEN_HEAD='0543c15f5f47b441681a009d24bc08fa5c5f353d';
+const FROZEN_TREE='b0fa32a75dcac541c8314f6569e2cfde30c2e1fd';
 // Existing R1/U1 split. This allowlist is only for immutable release bindings;
 // current product checks and mixed behavior tests still run on the candidate.
 const frozenVersions=[4227,4228,4229,4230,4231,4232,4237,4238,4239,4240,4241,4242,4243,4244,4245,4246,4247,4248,4249,4250];
@@ -25,6 +25,7 @@ export function verifiedPreviewHistory(current=process.cwd(),supplied=process.en
   verifyCurrentRuntime({root:current});
   const git=(cwd,...args)=>execFileSync('git',['--no-optional-locks','-C',cwd,...args],{encoding:'utf8',maxBuffer:16e6}).trim();
   assert.equal(git(current,'rev-parse',FROZEN_HEAD+'^{tree}'),FROZEN_TREE);
+  git(current,'merge-base','--is-ancestor',FROZEN_HEAD,'HEAD');
   let historical;
   if(supplied){
     historical=fs.realpathSync(supplied);
