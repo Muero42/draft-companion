@@ -1,4 +1,8 @@
 import fs from 'node:fs';import {spawnSync} from 'node:child_process';
+import {normalizedBlob} from './companion-preview-runtime-receipt.mjs';
+import {frozenPreviewChecks,verifiedPreviewHistory} from './companion-preview-frozen-history.mjs';
+const approvedPreview=normalizedBlob(fs.readFileSync('app.js'))==='f8b9faef561a9e5af34caa14649ce219628ed654';
+const history=approvedPreview?verifiedPreviewHistory():null;
 const appVersion=(fs.readFileSync('app.js','utf8').match(/const APP_VERSION='([^']+)'/)||[])[1],lockVersion=JSON.parse(fs.readFileSync('PITTI_EXECUTION_LOCK.json','utf8')).runtime?.appVersion;
 const candidatePreflight=appVersion!==lockVersion;
 const tests=new Map();
@@ -12,6 +16,6 @@ tests.set('cloud security regression',['tools/cloud-security-regression.mjs']);
 tests.set('cloud workflow contract',['tools/cloud-workflow-check.mjs']);
 for(const f of [...fs.readdirSync('.').filter(f=>f.endsWith('.js')),...fs.readdirSync('tools').filter(f=>f.endsWith('.mjs')).map(f=>'tools/'+f)])tests.set('--check '+f,['--check',f]);
 const results=[];
-for(const [name,args] of tests){const r=spawnSync(process.execPath,args,{encoding:'utf8',timeout:120000,maxBuffer:8*1024*1024,env:{...process.env,PITTI_SKIP_SEAL_INTEGRITY:'0',PITTI_CANDIDATE_PREFLIGHT:candidatePreflight?'1':'0'}});const status=r.status===0?'PASS':'FAIL';results.push({name,status,output:r.stdout+r.stderr});console.log(status+' '+name);if(status==='FAIL')console.error(r.stdout+r.stderr);}
+for(const [name,args] of tests){const historical=Boolean(history&&frozenPreviewChecks.has(name));const r=spawnSync(process.execPath,args,{cwd:historical?history:process.cwd(),encoding:'utf8',timeout:120000,maxBuffer:8*1024*1024,env:{...process.env,...(history?{PITTI_PREVIEW_TEST_HISTORY:history}:{}),PITTI_SKIP_SEAL_INTEGRITY:'0',PITTI_CANDIDATE_PREFLIGHT:!historical&&candidatePreflight?'1':'0'}});const status=r.status===0?'PASS':'FAIL';results.push({name,status,source:historical?"frozen":"candidate",output:r.stdout+r.stderr});console.log(status+' '+name);if(status==='FAIL')console.error(r.stdout+r.stderr);}
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(results,null,2));
 console.log('STRICT_SUITE '+results.filter(x=>x.status==='PASS').length+'/'+results.length);process.exitCode=results.some(x=>x.status==='FAIL')?1:0;

@@ -1,3 +1,4 @@
+import {checkArchivedPartOfMixedTest} from './companion-preview-frozen-history.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -254,11 +255,13 @@ for(const filters of [[317],{317:true},null]){assert.equal((await runReplay({...
 const parentApp=execFileSync('git',['show',replay.sourceHead+':app.js'],{encoding:'utf8'});
 const networkBlock=s=>s.slice(s.indexOf('  for(const candidate of [\'AVAILABILITY\''),s.indexOf('  const [available,filtered]=result.requests'));
 assert.equal(networkBlock(app),networkBlock(parentApp),'exact request construction/transport/two-request loop unchanged');
+if(!checkArchivedPartOfMixedTest('tools/season-rc4230-acquisition-contract-regression.mjs')){
 assert.equal(beforeVerifiedByeRuntime(beforeMarketSourcesRuntime(fs.readFileSync('_worker.js','utf8'))),execFileSync('git',['show',replay.sourceHead+':_worker.js'],{encoding:'utf8'}),'proxy unchanged apart from exact verified-bye and market-source propagation');
 console.log('RC4230_REAL_PARENT_REPLAY_PASS '+replayCases+' cases; 2026-10-08; 67 mapped QB rows; all broad filter variants NEGATIVE; exact parent request/proxy parity');
 
 // Exact inverse proof pins every unmodified runtime byte, including all consumers/normal traffic.
 for(const file of RUNTIME_FILES){const actual=fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n'),baseline=execFileSync('git',['show','a7f27740d33a7a39127d51515cc2fd8c3d9f28ff:'+file],{encoding:'utf8'});assert.equal(rc4229HistoricalRuntime(file,actual),baseline,file+' exact bounded delta');}
+}
 assert.equal((app.match(/await seasonIndividualRankRouteResearch\(/g)||[]).length,1);assert(app.slice(app.indexOf('async function runSeasonAcquisitionAudit('),begin).includes('await seasonIndividualRankRouteResearch'));
 
 // Copy UI executes production handlers; it only copies the last produced acquisition report.

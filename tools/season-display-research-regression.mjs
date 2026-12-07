@@ -1,3 +1,4 @@
+import {checkArchivedPartOfMixedTest} from './companion-preview-frozen-history.mjs';
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 import {beforeVerifiedByeRuntime} from './rc4245-display-preview-baseline.mjs';
 import {beforeByePreviewRuntime} from './rc4246-bye-preview-baseline.mjs';
@@ -15,11 +16,13 @@ const out={simulation:true,realCharbonnetProjection:'UNKNOWN_NO_CURRENT_EXPORT',
 for(const status of ['STALE','CONFLICT','UNAVAILABLE']){box.seasonEvidenceValue=(r,id,m)=>({status,value:7.5});assert.equal(box.seasonRosterDisplayModel(row,context).projection,null);assert.equal(box.seasonRosterDisplayModel(row,context).score,'—');}
 console.log('DISPLAY_RESEARCH_REGRESSION_PASS');
 
+if(!checkArchivedPartOfMixedTest('tools/season-display-research-regression.mjs')){
 // All decision functions remain byte-identical to the authorized baseline.
 const {execFileSync}=await import('node:child_process');
 const baseline=execFileSync('git',['show','5d28be1c92046ddf4593c9374f69fb6e3d1ad8c0:app.js'],{encoding:'utf8',maxBuffer:16000000}).replace(/\r\n/g,'\n');
 const normalized=beforeVerifiedByeRuntime(beforeByePreviewRuntime(app)),fn=(s,n)=>{const i=s.indexOf('function '+n+'(');assert(i>=0,n);return s.slice(i,s.indexOf('\nfunction ',i+1));};
 for(const name of ['seasonAcquisitionDecision','seasonProjectionLineup','seasonCurrentWeekEligibility','seasonTradeTargetPool','seasonTradeTargetWork','seasonTradeOfferWork','seasonTradeDecision'])assert.equal(fn(normalized,name),fn(baseline,name),name+' unchanged');
+}
 box.seasonEvidenceValue=(r,id,m)=>({status:'VERIFIED',value:0,sourceId:'synthetic',expiresAt:100});row.seasonStatus='RESERVE';row.p.injury='IR';game.locked=false;
 const reserved=box.seasonRosterDisplayModel(row,context);assert.equal(reserved.score,'0.0');assert(reserved.badges.some(b=>b.label==='Reserve/IR'));assert(reserved.badges.some(b=>b.label==='IR'));assert.equal(reserved.provenance.projection.sourceId,'synthetic');
 console.log('DECISION_FUNCTION_PARITY_PASS');

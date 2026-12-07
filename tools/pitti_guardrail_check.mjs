@@ -262,7 +262,7 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===released.previewHead&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const requiredControl=['tools/companion-preview-runtime-receipt.mjs','tools/companion-preview-runtime-receipt-regression.mjs'];
+  const requiredControl=['tools/companion-preview-runtime-receipt.mjs','tools/companion-preview-runtime-receipt-regression.mjs','tools/companion-preview-frozen-history.mjs'];
   for(const p of requiredControl) must(Object.hasOwn(overlay,p),'preview control seal missing: '+p);
   for(const [p,entry] of Object.entries(overlay)){
     const sealed=Object.hasOwn(seal.integrity,p);

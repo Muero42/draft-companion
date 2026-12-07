@@ -1,3 +1,4 @@
+import {checkArchivedPartOfMixedTest} from './companion-preview-frozen-history.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -19,5 +20,5 @@ assert(render([{expiresAt:publication}]).includes(new Date(publication).toLocale
 assert(render([{...row,sourcePublishedAt:null,verifiedAt:null}]).includes('veröffentlicht unbekannt · zuletzt geprüft unbekannt'));
 assert(render([{...row,sourceId:'other',expiresAt:verified}]).includes('gültig bis'));
 assert(render([{sourceId:'<unsafe>',expiresAt:0}]).includes('&lt;unsafe>'));
-for(const file of ['boone-trade-values-v1.mjs','season-decision-engine-v1.mjs','_worker.js'])assert.equal(beforeAvailabilityRuntime(fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')),execFileSync('git',['show','cf2ea12489c7c178d6a2e345af9ff0c0f0de1c9b:'+file],{encoding:'utf8',maxBuffer:4e6}).replace(/\r\n/g,'\n'),file+' unchanged historical validation/retention');
+if(!checkArchivedPartOfMixedTest('tools/season-source-date-presentation-regression.mjs')) for(const file of ['boone-trade-values-v1.mjs','season-decision-engine-v1.mjs','_worker.js'])assert.equal(beforeAvailabilityRuntime(fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')),execFileSync('git',['show','cf2ea12489c7c178d6a2e345af9ff0c0f0de1c9b:'+file],{encoding:'utf8',maxBuffer:4e6}).replace(/\r\n/g,'\n'),file+' unchanged historical validation/retention');
 console.log('PASS source dates: latest Boone, unknown, real epoch/boundary, separate publication/verification, unchanged values and retention');

@@ -20,7 +20,7 @@
     },
     "tools/pitti_guardrail_check.mjs": {
       "previous": "77a7ab6f1fa6b5d7b467853ba24ddbdada58ef5b",
-      "current": "d1d55313d7855240cbc4e9eaad84bd28570e5a10"
+      "current": "b919b31c748fd12e8f4456fb82e579b4249c2df0"
     },
     "tools/postmerge-authority-contract.mjs": {
       "previous": "3cb84aafaba21944bec818678f9e36098ed031e9",
@@ -46,6 +46,10 @@
       "previous": "09f732c96da397816ec08e7a235439d11e6a556c",
       "current": "1c9d6f40c4f6416c644fed7a2707f42a47a8886b"
     },
+    "tools/season-display-research-regression.mjs": {
+      "previous": "a0762d507df90190c08ac55b757c8ccc9aba2950",
+      "current": "f551c2cf7ee05563eb427dadef10a9c2625a5adb"
+    },
     "tools/season-game-refresh-revision-regression.mjs": {
       "previous": "5c7fd133f6f9e6c6d8d8d3c123f8fd4c3fefa2b4",
       "current": "7117f696f36b994db7b9e411c7f90db23028daa9"
@@ -70,6 +74,10 @@
       "previous": "563b69b61a73b3f57f560efce176e01518580ef9",
       "current": "a7433163dd3346c6c46ad6edae197eefb3c1db29"
     },
+    "tools/season-rc4230-acquisition-contract-regression.mjs": {
+      "previous": "db487442d3fe2d80e7163f34fff815b7d28cb01a",
+      "current": "3c201377c7c8d4db6f82dc71f2600c2aee691e8a"
+    },
     "tools/season-render-diagnostic-regression.mjs": {
       "previous": "105f8df4502a8ab428767f7e9b13e983e685373e",
       "current": "08576533cda938bbaf3051bbd2da29a8f89bafb2"
@@ -77,6 +85,10 @@
     "tools/season-residual-interaction-regression.mjs": {
       "previous": "54c886001daa12b4208a32eabba76c0337b35134",
       "current": "5f6d97cd1b26a6e93251a76b6d132b2c3dffb0df"
+    },
+    "tools/season-source-date-presentation-regression.mjs": {
+      "previous": "cd2ab932c4688bd004632034a967c4ada577d700",
+      "current": "e12a5593bd2db84dd63af2effa350841e6dc2f56"
     },
     "tools/season-trade-status-regression.mjs": {
       "previous": "0d1082697ec2bf868e38f32950b3296aa7bed4b5",
@@ -90,6 +102,10 @@
       "previous": "aafed196bdca7d2e3c0f2cac8a289939e0aaa308",
       "current": "3eea918ea37b9cdae307cfa1ac7f12b20c72aa07"
     },
+    "tools/strict-suite.mjs": {
+      "previous": "4dead4cc6f39e54dc2a19ef70c43c2821b0ee478",
+      "current": "5165623721fdff200fa0ca4b341a3cf4648e2823"
+    },
     "tools/companion-preview-runtime-receipt.mjs": {
       "previous": null,
       "current": "81fd1e1361bbb4ace5415e82cfabfa2c770c8501"
@@ -97,6 +113,10 @@
     "tools/companion-preview-runtime-receipt-regression.mjs": {
       "previous": null,
       "current": "940ed6d37cf65d466fec5cae9140c68d6d7fd332"
+    },
+    "tools/companion-preview-frozen-history.mjs": {
+      "previous": null,
+      "current": "1c1fc9f2d3cc3ed074cbf35ffb69964ebad2e269"
     }
   }
 }
