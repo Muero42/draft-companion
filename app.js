@@ -6,6 +6,9 @@ const APP_VERSION='v11.8.0-rc4.250';
 const $=id=>document.getElementById(id);
 const ids=['onlineState','rankingAge','adpCount','qualityMini','seasonLiveStateAge','seasonLiveStateStatus','seasonRankingAge','seasonRankingStatus','apiQuickStatus','qualityStatus','panelSummary','dataSection','draftSection','coachSection','loadExpertsBtn','applyPresetBtn','loadAllRanksBtn','refreshAllBtn','expertDeltaBtn','presetStatus','panelStatus','adpFile','adpStatus','adpHelper','draftInput','slot','topN','snapshotMode','draftMode','replayCutoff','managerMap','stressMode','modeStatus','simulateBtn','simulationStatus','simulationResults','strategyMode','strategyStatus','refreshBtn','copyBtn','shareBtn','autoRefresh','draftStatus','draftSummary','teamSummary','favoritesBlock','coachList','snapshot','emptyCoach','logDecisionBtn','clearLogBtn','mockReview','decisionLog','apiKey','toggleKeyBtn','clearKeyBtn','season','scoring','activePanel','diagnoseBtn','diagnosticCopyBtn','diagnostic','expertSearch','expertsList','savePanelBtn','newPanelBtn','renamePanelBtn','deletePanelBtn','qbPanel','rbPanel','wrPanel','tePanel','backupBtn','restoreFile','decisionEvidenceBtn','decisionEvidenceStatus','clearDraftDataBtn','researchCacheStatus','watcherSyncStatus','rosterStatus','rosterSummary','rosterList','rosterBenchStatus','rosterBenchList','rosterFaStatus','rosterFaList','tradeStatus','tradeList','waiverStatus','waiverList','seasonActionStatus','seasonActionList','fpHandoff','fpOpenBtn','fpSetupBtn','fpImportFile','fpStatus','queueBtn','mockViewBtn','liveViewBtn','livePreviewCutoff','livePreviewBtn','livePreviewExitBtn','livePreviewStatus','liveLockStatus','expertProfile','analysisExpertProfile','analysisExpertAuditStatus','expertV3AuditBtn','expertV3AuditStatus','liveManagerModeControl','liveManagerGrid','liveManagerApply','liveManagerModeStatus'];
 const els=Object.fromEntries(ids.map(id=>[id,$(id)]));
+els.rosterList?.addEventListener('change',seasonDirectCompareHandle);
+els.rosterList?.addEventListener('click',seasonDirectCompareHandle);
+els.rosterList?.addEventListener('toggle',seasonDirectCompareHandle,true);
 els.seasonRefreshEvidenceBtn=$('seasonRefreshEvidenceBtn');
 els.seasonRefreshLiveBtn=$('seasonRefreshLiveBtn');
 const store={get(k,f=null){try{const v=localStorage.getItem(k);if(v===null)return f;const value=JSON.parse(v),weekly=globalThis.PittiWeeklyEvidenceV2;return k===weekly?.CACHE_KEY?weekly.decodeStorageSnapshot(value):value}catch{return f}},set(k,v){localStorage.setItem(k,JSON.stringify(v))},text(k,f=''){return localStorage.getItem(k)??f},setText(k,v){localStorage.setItem(k,v)}};
@@ -105,7 +108,7 @@ function seasonLineupHtml(rows,season){
   const slotClass=(slot,playerPos='')=>{const s=String(slot||'').toUpperCase(),p=String(playerPos||'').toUpperCase();if(s==='FLEX')return'flex-wrt';if(s==='WRRB_FLEX')return'flex-wr';if(s==='REC_FLEX')return'flex-wt';if(s==='SUPER_FLEX')return'flex-super';if(s==='BN'||s==='IR'||s==='TAXI')return s.toLowerCase();if(s==='DEF'||s==='DST')return'dst';if(['QB','RB','WR','TE','K'].includes(s))return s.toLowerCase();return ['QB','RB','WR','TE','K'].includes(p)?p.toLowerCase():'slot-neutral';};
   const display=seasonDisplayContext(season),models=new Map(rows.map(x=>[String(x.p.id),seasonRosterDisplayModel(x,display)]));
   const row=(x,label,alt='',slot='')=>seasonRosterCardHtml(models.get(String(x.p.id)),label||x.p.pos,slotClass(slot||label,x.p.pos));
-  let html='<div class="lineup-section-title">STARTER</div>';
+  let html=seasonDirectCompareHtml(rows,season)+'<div class="lineup-section-title">STARTER</div>';
   for(const pid of starters){const x=byId.get(pid),slot=slotMap.get(pid)?.slot;if(x)html+=row(x,seasonSlotLabel(slot,x.p.pos),'',slot);}
   if(!starters.length)html+='<div class="notice warn">Sleeper-Starter noch nicht verfügbar; Kader ist geladen.</div>';
   html+='<div class="lineup-section-title">BENCH</div>'+bench.map(x=>row(x,'BN','','BN')).join('');
@@ -114,6 +117,100 @@ function seasonLineupHtml(rows,season){
   const detail=$('seasonRosterProvenance');if(detail)detail.textContent=JSON.stringify([...models.values()].map(m=>({player:m.name,projection:{sourceId:m.provenance.projection.sourceId,sourceUrl:m.provenance.projection.sourceUrl,verifiedAt:m.provenance.projection.verifiedAt,status:m.provenance.projection.status},rank:{sourceId:m.provenance.rank.sourceId,sourceUrl:m.provenance.rank.sourceUrl,verifiedAt:m.provenance.rank.verifiedAt,status:m.provenance.rank.status},game:seasonRosterGameProvenance(m.provenance.game),matchup:m.provenance.matchup,role:m.provenance.role,actual:m.actual})),null,2);
   return html;
 }
+const seasonCompareFutureCache=new Map();
+let seasonCompareFutureBusy=false,seasonCompareFuturePauseUntil=0;
+function seasonCompareFutureWeeks(week,season){
+  const playoff=season?.league?.settings?.playoff_week_start;
+  return [...new Set([week,week+1,week+2,...(Number.isInteger(playoff)&&playoff>=1&&playoff<=18?[playoff,playoff+1,playoff+2]:[])])].filter(w=>w>=week&&w<=18).sort((a,b)=>a-b);
+}
+function seasonCompareFutureKey(season,context,week,pos){
+  return [String(season?.league_id||''),Number(season?.my_roster?.roster_id),context.season,week,pos].join('|');
+}
+function seasonCompareFutureModel(display,a,b,week){
+  const {season,context,now}=display, key=seasonCompareFutureKey(season,context,week,a.p.pos),entry=seasonCompareFutureCache.get(key);
+  const out=(title,...reasons)=>({title,reasons,watch:null});
+  const load=()=>({...out('Woche '+week+': noch keine belastbare Tendenz.',entry?.message||'Keine verifizierten Half-PPR-Projektionen für beide Spieler in dieser Woche.'),canLoad:true});
+  if(!seasonCompareFutureWeeks(context.week,season).includes(week))return out('Diese Woche ist im Vergleich nicht verfügbar.');
+  if(!entry||!entry.records?.length||entry.expiresAt<=now)return load();
+  const version={...context,week}, metric=x=>seasonEvidenceValue(entry.records.filter(r=>r.position===x.p.pos&&seasonDstTeam(r.team)===seasonDstTeam(x.p.team)&&PittiWeeklyEvidenceV2.weeklyRecordChronology(r,version,now)),x.p.id,'projected_points',version,now);
+  const pa=metric(a),pb=metric(b);
+  if(pa.status!=='VERIFIED'||pb.status!=='VERIFIED'||pa.sourceId!==pb.sourceId)return load();
+  const diff=Math.abs(pa.value-pb.value), lead=(pa.value>=pb.value?a:b).p.name;
+  return {title:'Woche '+week+': '+(diff<1?'Projektionen nah beieinander':lead+' nach Projektion vorn'),reasons:[a.p.name+' '+pa.value.toLocaleString('de-DE')+' · '+b.p.name+' '+pb.value.toLocaleString('de-DE')+' Half-PPR-Punkte (FantasyPros).','Frühe Prognose. Kein Start-/Sit-Urteil für diese Woche.'],watch:'Vor Kickoff Einsatzstatus, Rolle und Matchup prüfen.',canLoad:true};
+}
+async function seasonCompareFutureLoad(c,a,b,week){
+  const now=Date.now(),season=c?.season,context=seasonEvidenceContext(season),pos=a?.p?.pos;
+  if(seasonCompareFutureBusy||now<seasonCompareFuturePauseUntil||!a||!b||a.p.id===b.p.id||a.seasonStatus!=='ACTIVE'||b.seasonStatus!=='ACTIVE'||pos!==b.p.pos||!['QB','RB','WR','TE'].includes(pos)||!seasonLiveAuthority(season,now)||!Number.isInteger(context.season)||!Number.isInteger(context.week)||week<=context.week||!seasonCompareFutureWeeks(context.week,season).includes(week))return;
+  const key=seasonCompareFutureKey(season,context,week,pos),old=seasonCompareFutureCache.get(key);
+  if(old?.expiresAt>now&&old.records?.length||old?.nextTry>now)return;
+  const remember=value=>{seasonCompareFutureCache.delete(key);seasonCompareFutureCache.set(key,value);while(seasonCompareFutureCache.size>8)seasonCompareFutureCache.delete(seasonCompareFutureCache.keys().next().value);};
+  seasonCompareFutureBusy=true;
+  const current=()=>lastDraftContext===c&&seasonEvidenceContext(c.season).week===context.week;
+  try{
+    const reply=await fpProxyRequest('/nfl/'+context.season+'/projections?week='+week+'&position='+pos,{preserveMalformed:true});
+    const stamp=Date.now();
+    if(reply.status===429)seasonCompareFuturePauseUntil=stamp+Math.max(600000,reply.retryAfterMs||0);
+    if(!current())return;
+    if(!reply.ok){remember({nextTry:stamp+600000,message:reply.status===429?'Der Anbieter begrenzt Anfragen. Es wird nicht automatisch erneut versucht.':'Der Anbieter hat für diese Woche keine nutzbare Antwort geliefert.'});return;}
+    const req={season:context.season,week,position:pos,scope:'WEEKLY',queryShape:'EXPLICIT_WEEK_POSITION_ROS_OMITTED'};
+    const lane=PittiWeeklyEvidenceV2.projectionLane({[pos]:{providerPayload:reply.data,requestProvenance:req}},{season:context.season,week,scoring:'HALF_PPR',sleeperPlayers:c.players,verifiedAt:stamp,positions:[pos]});
+    const records=lane.records.filter(r=>r.status==='VERIFIED'&&r.expiresAt>stamp);
+    remember(lane.lane.status==='AVAILABLE'&&records.length?{records,expiresAt:Math.min(stamp+3600000,...records.map(r=>r.expiresAt))}:{nextTry:stamp+600000,message:'Der Anbieter liefert noch keine prüfbaren Projektionen für diese Woche und Position.'});
+  }catch(error){if(current())remember({nextTry:Date.now()+600000,message:error?.code==='NO_CREDENTIAL'?'Dafür fehlt der bereits unterstützte FantasyPros-Zugang.':'Die Projektionen konnten nicht abgerufen werden.'});}
+  finally{seasonCompareFutureBusy=false;}
+}
+
+function seasonDirectCompare(display,a,b,week){
+  const {season,context,records,now}=display;
+  const blocked=(title,...reasons)=>({title,reasons,watch:null});
+  if(!a||!b||a.p.id===b.p.id)return blocked('Wähle zwei verschiedene Spieler aus deinem Kader.');
+  if(a.p.pos!==b.p.pos)return blocked('Vergleiche zwei Spieler derselben Position.');
+  if(!display.live||a.seasonStatus!=='ACTIVE'||b.seasonStatus!=='ACTIVE')return blocked('Keine Tendenz: aktiver Kader nicht bestätigt.');
+  if(week!==context.week)return seasonCompareFutureModel(display,a,b,week);
+  const state=[a,b].map(x=>seasonCurrentWeekEligibility(x,season,now));
+  if(state.some(s=>!s.eligible))return blocked('Keine Tendenz: Spielstatus oder Einsatz nicht bestätigt.',...state.flatMap((s,i)=>s.eligible?[]:[([a,b][i].p.name)+': '+({LOCKED:'Spiel hat bereits begonnen.',BYE:'Spielfrei.',NOT_STARTABLE:'Nicht einsatzfähig.',RESERVE:'Nicht im aktiven Kader.'}[s.status]||'Einsatz oder Spielkontext offen.')]));
+  const metric=(x,k)=>seasonEvidenceValue(records,x.p.id,k,context,now);
+  const decimal=n=>n.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
+  let pa=metric(a,'projected_points'),pb=metric(b,'projected_points');
+  if(pa.status!=='VERIFIED'||pb.status!=='VERIFIED'||!pa.sourceId||pa.sourceId!==pb.sourceId)return blocked('Keine Tendenz: vergleichbare Wochenprojektionen fehlen.','Benötigt werden zwei aktuelle Half-PPR-Projektionen aus derselben Quelle.');
+  const gap=Math.abs(pa.value-pb.value),same=(gap<1),first=pa.value>=pb.value?a:b,second=first===a?b:a;
+  const rank1=metric(first,'weekly_rank'),rank2=metric(second,'weekly_rank');
+  const rankComparable=rank1.status==='VERIFIED'&&rank2.status==='VERIFIED'&&rank1.sourceId&&rank1.sourceId===rank2.sourceId;
+  const reasons=[a.p.name+' '+decimal(pa.value)+' · '+b.p.name+' '+decimal(pb.value)+' Half-PPR-Punkte.',
+    rankComparable?'Wochenranking: '+first.p.name+' #'+rank1.value+' · '+second.p.name+' #'+rank2.value+'.':'Spielkontext beider Spieler geprüft; kein vergleichbares Wochenranking.'];
+  const uncertain=state.findIndex(s=>s.status==='AVAILABILITY_UNCERTAIN');
+  return {title:same?'Knapp: kein klarer Vorsprung':first.p.name+(gap<2?' leicht vorn':' vorn'),reasons,
+    watch:uncertain>=0?'Einsatzstatus von '+[a,b][uncertain].p.name+' vor Kickoff prüfen.':same?'Schon ein kleines Update der Wochenprojektionen kann die Reihenfolge ändern.':'Sinkt der Vorsprung um '+decimal(gap)+' Punkte, ist der Projektionsvorteil weg.'};
+}
+let seasonDirectCompareSelection=null;
+function seasonDirectCompareHtml(rows,season){
+  const week=seasonEvidenceContext(season).week,league=String(season?.league_id||'');
+  if(!league||!Number.isInteger(week)||week<1||week>18)return '';
+  const usable=rows.filter(x=>x.seasonStatus==='ACTIVE'&&['QB','RB','WR','TE'].includes(x.p.pos));
+  if(usable.length<2)return '';
+  const saved=seasonDirectCompareSelection?.league===league?seasonDirectCompareSelection:{};
+  const picks=[saved.a,saved.b].map(id=>String(id??''));
+  const opts=(i)=>'<option value="">Spieler wählen</option>'+usable.map(x=>'<option value="'+esc(String(x.p.id))+'"'+(String(x.p.id)===picks[i]?' selected':'')+'>'+esc(x.p.name+' · '+x.p.pos)+'</option>').join('');
+  const weeks=seasonCompareFutureWeeks(week,season);
+  const selectedWeek=weeks.includes(saved.week)?saved.week:week;
+  const model=seasonDirectCompare(seasonDisplayContext(season),usable.find(x=>String(x.p.id)===picks[0]),usable.find(x=>String(x.p.id)===picks[1]),selectedWeek);
+  return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><label>Woche<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+'</select></label></div><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div></details>';
+}
+function seasonDirectCompareResultHtml(model){
+  return '<p><b>'+esc(model.title)+'</b></p>'+model.reasons.map(x=>'<div>'+esc(x)+'</div>').join('')+(model.watch?'<div><b>Vor Kickoff:</b> '+esc(model.watch)+'</div>':'')+(model.canLoad?'<button type="button" class="secondary" data-compare-load>Projektionen für diese Woche prüfen</button>':'');
+}
+async function seasonDirectCompareHandle(event){
+  const root=event.target.closest?.('[data-season-direct-compare]'),c=lastDraftContext;
+  if(!root||!c?.seasonRows)return;
+  const a=root.querySelector('[data-compare-a]').value,b=root.querySelector('[data-compare-b]').value,week=Number(root.querySelector('[data-compare-week]').value);
+  seasonDirectCompareSelection={league:String(c.season.league_id),a,b,week,open:root.open};
+  const left=c.seasonRows.find(x=>String(x.p.id)===a),right=c.seasonRows.find(x=>String(x.p.id)===b),output=root.querySelector('[data-compare-output]');
+  const draw=()=>{output.innerHTML=seasonDirectCompareResultHtml(seasonDirectCompare(seasonDisplayContext(c.season),left,right,week));};
+  if(event.type==='change')draw();
+  const button=event.type==='click'&&event.target.closest?.('[data-compare-load]');
+  if(button){button.disabled=true;const label=button.textContent;button.textContent='Projektionen werden geprüft …';await seasonCompareFutureLoad(c,left,right,week);if(button.isConnected&&root.querySelector('[data-compare-a]').value===a&&root.querySelector('[data-compare-b]').value===b&&Number(root.querySelector('[data-compare-week]').value)===week){button.textContent=label;draw();}}
+}
+
 function seasonRosterGameProvenance(game){
   if(!game)return null;const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o?.[k]!==undefined).map(k=>[k,o[k]]));return{...pick(game,['status','eventId','team','opponent','home','kickoffAt','venue','roof','gameState','locked','sourceId','sourceUrl','verifiedAt','expiresAt']),weather:pick(game.weather,['status','reason','sourceId','sourceUrl','forecastAt','verifiedAt','expiresAt','temperature','windKmh','gustKmh','precipitationProbability']),vegas:pick(game.vegas,['status','reason','provider','sourceId','sourceUrl','verifiedAt','expiresAt','total','homeSpread','awaySpread','homeImpliedTotal','awayImpliedTotal'])};
 }
