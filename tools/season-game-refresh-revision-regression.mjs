@@ -54,8 +54,8 @@ for(const change of ['venue','state','odds','odds-unavailable','weather','source
  if(change==='expired-odds')f.memory.get(game.CACHE_KEY).games[1].vegas.expiresAt=f.now();
  let release;b.seasonUiYield=()=>new Promise(r=>release=r);
  await b.refreshSeasonGameContext({season:2026,week:5});assert.equal(f.trace().revision,revision+1,change);
- assert.equal(f.els.waiverList.innerHTML,'');assert.equal(f.els.tradeList.innerHTML,'');assert.match(f.els.tradeStatus.textContent,/HOLD/);
- b.seasonUiYield=async()=>{};release();await settle(f);assert(!f.els.waiverList.innerHTML.includes('ACTIONABLE'));
+ assert.equal(f.els.waiverList.innerHTML,'');assert.equal(f.els.tradeList.innerHTML,'');assert.match(f.els.tradeStatus.textContent,/Berechnung ausstehend oder überholt/);
+ b.seasonUiYield=async()=>{};if(release)release();await settle(f);assert(!f.els.waiverList.innerHTML.includes('ACTIONABLE'));
 }
 // A response from a replaced league/context, even with the same season/week,
 // cannot write or invalidate the replacement. Flights bind to context identity.
@@ -72,7 +72,7 @@ for(const change of ['venue','state','odds','odds-unavailable','weather','source
  assert.equal(requests,1,'same-context overlapping refreshes share the request');
  b.lastDraftContext.seasonRows[0].p.injury='OUT';b.queueSeasonRerender(false,'live');
  const revision=f.trace().revision;complete({ok:true,json:async()=>f.payload});await Promise.all([a,other]);await settle(f);
- assert.equal(f.trace().revision,revision);assert.equal(f.counters().writes,0);assert(f.stats().passes>1);
+ assert.equal(f.trace().revision,revision);assert.equal(f.counters().writes,0);assert.equal(f.stats().passes,1);
  vm.runInContext(source('seasonCurrentWeekEligibility'),b);b.seasonDstTeam=x=>x;b.lastDraftContext.seasonRows[0].p.team='H1';
  assert.equal(b.seasonCurrentWeekEligibility(b.lastDraftContext.seasonRows[0],b.lastDraftContext.season).eligible,false);
 }
@@ -80,12 +80,13 @@ for(const change of ['venue','state','odds','odds-unavailable','weather','source
 // expiry still wins against that pass and retains the existing bounded retry.
 for(const expire of [false,true]){
  const f=await setup(),b=f.box;let finish,started;const entered=new Promise(r=>started=r);let once=false;
- b.renderRosterFaAudit=async()=>{if(!once){once=true;started();await new Promise(r=>finish=r);}};
- const before=f.stats().passes;b.queueSeasonRerender(false,'weekly');await entered;
+ const renderFa=b.renderRosterFaAudit;
+ b.renderRosterFaAudit=async()=>{if(!once){once=true;started();await new Promise(r=>finish=r);}return renderFa();};
+ const before=f.stats().passes;b.requestSeasonComputation();await entered;
  if(expire)f.setNow(1100000);
  const revision=f.trace().revision;await b.refreshSeasonGameContext({season:2026,week:5});assert.equal(f.trace().revision,revision);
- finish();await settle(f);assert.equal(f.stats().passes,before+(expire?2:1));
- if(expire)assert(f.trace().events.some(e=>e.event==='EXPIRY_RETRY'));
+ finish();await settle(f);assert.equal(f.stats().passes,before+1);
+ if(expire)assert(!f.trace().events.some(e=>e.event==='EXPIRY_RETRY'));
 }
 // Comparison does not hide nested provenance/time changes or extend old TTLs.
 {
@@ -96,5 +97,5 @@ for(const expire of [false,true]){
  }
  assert.equal(b.seasonGameContextEquivalent(old,fresh,{season:2026,week:5},old.expiresAt),false);
 }
-console.log('GAME_REFRESH_REVISION_PASS: identical/slow/repeated/navigation; changed state/odds/weather/source/failures; context, concurrent live update, expiry retry; no phantom authorization or TTL extension.');
+console.log('GAME_REFRESH_REVISION_PASS: identical/slow/repeated/navigation; changed state/odds/weather/source/failures; context, concurrent live update, expiry invalidation; no phantom authorization or TTL extension.');
 `).toString('base64'));

@@ -11,7 +11,7 @@ const sandbox={Date,console,BOONE_TRADE_VALUE_CACHE_KEY:'pitti.boone-trade-value
 Object.assign(sandbox,{seasonDstTeam:x=>x,PittiGameContextV1:{CACHE_KEY:'verified-future-game-fixture',validateSnapshot:()=>({ok:true}),contextForTeam:()=>({status:'VERIFIED',locked:false})}});vm.createContext(sandbox);
 for(const name of ['seasonSlotEligible','tradeStarterSlots','tradeBestLineup','seasonStructurallyDroppable'])vm.runInContext(functionSource(name),sandbox);
 vm.runInContext(app.slice(app.indexOf('function seasonEvidenceContext('),app.indexOf('function fpStoreKey(')),sandbox);
-const player=(id,pos,rank=50,status='ACTIVE')=>({p:{id,name:id,pos,bye:7},r:{rank},seasonStatus:status,pk:{pick_no:20}});
+const player=(id,pos,rank=50,status='ACTIVE')=>({p:{id,name:id,pos,bye:7,availability:{status:'Active',active:true,activePresent:true,injuryStatus:null,injuryPresent:true}},r:{rank},seasonStatus:status,pk:{pick_no:20}});
 const liveRosters=(mine,opponent=[])=>{season.league_rosters=Array.from({length:10},(_,i)=>({roster_id:i+1,players:(i===0?mine:i===1?opponent:[]).map(x=>x.p.id),reserve:(i===0?mine:i===1?opponent:[]).filter(x=>x.seasonStatus==='RESERVE').map(x=>x.p.id),taxi:[]}));season.my_roster=season.league_rosters[0];season.ownership=Object.fromEntries(season.league_rosters.flatMap(r=>r.players.map(id=>[id,{roster_id:r.roster_id,reserve:r.reserve.includes(id),taxi:false}])));};
 const record=(p,metric,value,extra={})=>({playerId:p.p.id,metric,value,season:2026,week:2,scoring:'HALF_PPR',status:'VERIFIED',confidence:.9,sourceId:'fixture-primary',sourceUrl:'https://example.test/fixture',publishedAt:now-1000,verifiedAt:now-500,expiresAt:now+10000,...extra});
 let assertions=0;const check=(v,message)=>{assert(v,message);assertions++;};
@@ -37,7 +37,7 @@ check(sandbox.seasonAcquisitionDecision(reserve,fa,rows,season).action==='HOLD',
 check(sandbox.seasonAcquisitionDecision(rb,fa,rows,{...season,ownership:{newRB:{}}}).action==='HOLD','owned player cannot become FA add');
 const qb2=player('QB2','QB');cache.set('v190_seasonEvidence',[...rows,qb2].map(p=>record(p,'projected_points',p===qb2?30:10)));
 const wr2=player('WR2','WR'),fullRows=[...rows,wr2];liveRosters(fullRows);season.league.roster_positions=['QB','RB','WR','TE','FLEX','DEF'];
-cache.set('v190_seasonEvidence',[...fullRows,qb2].map(p=>record(p,'projected_points',p===qb2?30:10)));
+cache.set('v190_seasonEvidence',[...fullRows,qb2].flatMap(p=>[record(p,'projected_points',p===qb2?30:10),record(p,'trade_value',p===qb2?100:20)]));
 const decision=sandbox.seasonAcquisitionDecision(te2,qb2,fullRows,season);
 check(decision.action==='CLEAR ADD','verified valuable season QB2 can be recommended while QB1 remains rostered');
 check(decision.sameBye===true,'same-bye priced');check(decision.secondDrop!==null,'future D/ST active drop priced');

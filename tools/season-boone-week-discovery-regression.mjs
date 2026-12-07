@@ -35,12 +35,12 @@ try{
   Date.now=()=>now;
   for(const week of [2,3,4]){
     const f=fixture(week),direct=await run(f,{modes:['ALL','EMPTY','EMPTY']});
-    assert.equal(direct.status,200);assert(!direct.requests.includes(surfaces[1]));
+    assert.equal(direct.status,200);assert(surfaces.every(url=>direct.requests.includes(url)),'all bounded indexes checked for newer editions');
     const fallback=await run(f);assert.equal(fallback.status,200);
     assert.equal(fallback.payload.acquisition.attempts[0].failureType,'AUTHOR_HTTP_429');
     assert.equal(fallback.payload.acquisition.attempts[0].upstreamStatus,429);
     assert(fallback.payload.acquisition.attempts.some(a=>a.status==='VALIDATED_SEED'));
-    assert(!fallback.requests.includes(surfaces[2]));
+    assert(surfaces.every(url=>fallback.requests.includes(url)),'validated seed does not suppress newer editions on remaining indexes');
     assert.equal(adaptBooneTradeEvidence(fallback.payload,{season:2026,week,scoring:'HALF_PPR'},now).available,true);
     for(const p of POSITIONS)assert.equal(fallback.payload.records.find(r=>r.playerId===p+'0').value,100);
   }

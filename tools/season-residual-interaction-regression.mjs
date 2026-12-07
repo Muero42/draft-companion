@@ -22,7 +22,7 @@ if(process.argv.includes('--baseline')){
   process.exit(0);
 }
 let yields=0,scoreAtSentinel=null,rankAtSentinel=null;
-box.lastSeasonTradeFunnel=null;box.store={get:(_k,f)=>f};box.seasonRenderRevision=0;
+box.BOONE_TRADE_VALUE_CACHE_KEY='trade';box.lastSeasonTradeFunnel=null;box.store={get:(_k,f)=>f};box.seasonRenderRevision=0;
 box.seasonDecisionDeadline=()=>Infinity;
 box.seasonUiYield=async()=>{yields++;await new Promise(r=>setImmediate(r));};
 for(const name of ['seasonReadUnit','seasonRunWork','seasonFaWork','seasonTradeOfferWork'])vm.runInContext(source(name),box);
@@ -56,7 +56,7 @@ box.els={tradeStatus:{},tradeList:{innerHTML:''}};
 Object.assign(box,{sleeperPlayerRow:id=>({id,name:id,pos:'WR'}),seasonWeeklyMetric:()=>({value:10,status:'VERIFIED'}),tradeMarginalLineupValue:()=>({delta:10,starts:true}),researchHint:()=>null,clamp:(n,lo,hi)=>Math.max(lo,Math.min(hi,n)),BOONE_TRADE_VALUE_CACHE_KEY:'trade',seasonEvidenceContext:()=>({}),validateBooneTradeValueSnapshot:()=>({ok:false}),seasonLiveAuthority:()=>true});
 box.seasonTradeDecision=()=>{packages++;if(packages===1)setImmediate(()=>tradeSentinel=packages);return{actionable:false};};
 box.seasonUiYield=async()=>{assert(packages-priorPackages<=4);priorPackages=packages;assert.equal(box.els.tradeList.innerHTML,'');await new Promise(r=>setImmediate(r));};
-for(const name of ['seasonSummarizeTradeFunnel','seasonTradeTargetPool','seasonTradeTargetWork','renderTradeWorkspace'])vm.runInContext(source(name),box);
+for(const name of ['seasonTradeResearchOpenState','seasonTradeResearchOwner','seasonTradeResearchIdentity','seasonTradeResearchWork','seasonTradeResearchPresentation','seasonTradeInputIdentity','seasonTradeDiagnostic','seasonTradeSummaryHtml','seasonSummarizeTradeFunnel','seasonTradeTargetPool','seasonTradeTargetWork','renderTradeWorkspace','seasonTradeAdvisoryWork'])vm.runInContext(source(name),box);
 await box.renderTradeWorkspace([],{},1,10,true,{cooperative:true});
 assert.equal(packages,9*6*126);assert(tradeSentinel>0&&tradeSentinel<=4);assert.match(box.els.tradeList.innerHTML,/TRADE HOLD/);
 // Storage reads and evidence adaptation are reused within a step, invalidated at
@@ -75,16 +75,20 @@ await assert.rejects(box.renderRosterFaAudit(rows,pool,true,{render:false,cooper
 assert.equal(box.lastPostDraftPairs.length,0);
 box.seasonDecisionDeadline=()=>Date.now();
 await assert.rejects(box.seasonRunWork(box.seasonFaWork(rows,pool)),/SUPERSEDED/);
-// Actual queue: Weekly/Trade/Watcher/failure/expiry requests coalesce while busy.
+// Passive notifications must not start or repeat a manual computation.
 const queueStart=app.indexOf('let seasonRenderQueued='),queueEnd=app.indexOf('\nlet seasonLiveRefreshPromise',queueStart);
 let runs=0,active=0,maxActive=0,release;
 const queue={console,setTimeout,els:{},lastPostDraftPairs:[],seasonUiYield:()=>new Promise(r=>setImmediate(r)),rerenderPostDraftFromContext:async()=>{runs++;active++;maxActive=Math.max(maxActive,active);if(runs===1)await new Promise(r=>release=r);active--;}};
+Object.assign(queue,{lastDraftContext:{players:{}},store:{get:(_,fallback)=>fallback},seasonTradeInputIdentity:()=>null,seasonWaiverResearchIdentity:()=>null});
 vm.createContext(queue);vm.runInContext(app.slice(queueStart,queueEnd),queue);
 queue.queueSeasonRerender();queue.queueSeasonRerender();queue.queueSeasonRerender();
-while(!release)await new Promise(r=>setImmediate(r));
-for(const lane of ['Weekly','Trade','Watcher','failure','expiry'])queue.queueSeasonRerender();
-release();while(runs<2||active)await new Promise(r=>setImmediate(r));
-await new Promise(r=>setImmediate(r));assert.equal(runs,2);assert.equal(maxActive,1);
+await new Promise(r=>setImmediate(r));assert.equal(runs,0);
+const manual=queue.requestSeasonComputation();
+assert.equal(typeof release,'function');
+for(const lane of ['weekly','trade-values','watcher','failure','expiry'])queue.queueSeasonRerender(false,lane);
+assert.equal(await queue.requestSeasonComputation(),false,'concurrent manual computation rejected');
+release();await manual;await new Promise(r=>setImmediate(r));
+assert.equal(runs,1);assert.equal(maxActive,1);
 assert(app.includes('function setWorkspace('));const navigation=source('setWorkspace');
 assert(!/seasonBootstrapBusy|seasonRenderRunning|seasonLiveRefreshPromise/.test(navigation),'navigation not gated by busy flags');
-console.log('RC4219_RESPONSIVENESS_PASS: 12000 candidates, 2400 FA scores, 6804 bounded full-renderer trade packages; sentinel inside ranking/scoring; identical complete ranking; per-step cache invalidation; supersession/expiry fail closed; five completion lanes coalesce 2 runs/max concurrency 1.');
+console.log('RC4219_RESPONSIVENESS_PASS: 12000 candidates, 2400 FA scores, 6804 bounded full-renderer trade packages; sentinel inside ranking/scoring; identical complete ranking; per-step cache invalidation; supersession/expiry fail closed; five completion lanes add zero runs/max concurrency 1.');

@@ -22,9 +22,9 @@ console.log('SEASON_BOOTSTRAP_RUNTIME_REGRESSION_PASS rc4.'+version);
 
 const startupTail=app.slice(app.lastIndexOf('rehydrateDerivedExpertPanelsOnStartup();'));
 const bootAt=startupTail.indexOf('await bootstrapSeasonWorkspace()');
-const rankAt=startupTail.indexOf('void refreshSeasonRankings({auto:true})',bootAt);
+await import('./season-automatic-refresh-contract.mjs');
 const watcherAt=startupTail.indexOf('void syncWatcherFeed()',bootAt);
-assert.ok(bootAt>=0&&rankAt>bootAt&&watcherAt>bootAt,'roster bootstrap must have first network priority before ranking/watcher background work');
+assert.ok(bootAt>=0&&watcherAt>bootAt,'roster bootstrap must have first network priority before ranking/watcher background work');
 assert.ok(!app.includes("seasonRefreshLiveBtn.addEventListener('click'"),'manual roster refresh wiring returned');
 assert.ok(!app.includes("seasonRefreshRanksBtn.addEventListener('click'"),'manual ranking refresh wiring returned');
 assert.ok(app.includes("1/3 Sleeper-Liga und Kader")&&app.includes("2/3 Sleeper-Spielerverzeichnis")&&app.includes("3/3 Kader und Saisonflächen"),'roster stage feedback missing');

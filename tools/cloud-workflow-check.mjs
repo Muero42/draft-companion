@@ -21,6 +21,7 @@ assert.deepEqual(validation.on.push.branches,['main'],'intermediate integration 
 assert.deepEqual(validation.permissions,{contents:'read'});
 const validationJob=validation.jobs['cloud-validation'];
 assert.equal(validationJob.name,'pitti-cloud-validation');
+assert.equal(validationJob['runs-on'],'ubuntu-24.04','isolated validation must use the reviewed runner family');
 const validationCheckout=validationJob.steps.find(s=>s.uses?.startsWith('actions/checkout@'));
 assert.equal(validationCheckout.with.ref,'${{ github.event.pull_request.head.sha || github.sha }}');
 assert.equal(validationCheckout.with['persist-credentials'],false);

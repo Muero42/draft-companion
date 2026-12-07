@@ -1,0 +1,13 @@
+# BYE conflict and equivalent-refresh repair — 2026-10-25
+
+Base daca69118db50e08b82f4a29efb5817dda4dec3c, tree 5c5a0478c5643097b19586ee21649030f8d9b0c6. Resolves the bounded P1/P2 findings in artifacts/verified-bye-review-daca6911-20261025/REVIEW.md. Local derivative only; rc4.245 deployed assets and cache identity are unchanged.
+
+P1: An explicit overlap between the game's teams and the provider's bye list now rejects the entire contradictory snapshot with GAME_BYE_CONFLICT. The rejection survives removal of invalid bye records. Both snapshot validation and direct team-context lookup reject the contradiction, including a conflict introduced into a cached snapshot. No automatic preference for game versus bye. Valid scheduled games and explicit valid byes still work; missing bye metadata is not inferred.
+
+P2: Equivalence validates every bye record through the actual context API before normalizing only its local verifiedAt/expiresAt. Original source/team/week/provider identities and any other source fields remain significant. Equivalent refresh returns the original object, bytes and deadline without persistence or a render request. Expiry, backward acquisition and material evidence changes still invalidate.
+
+The new deterministic regression uses the original review scenario and actual acquisition and refresh functions. Conflict: previously CLEAR ADD/+4, now HOLD/no computed utility at BEFORE_LINEUP. Valid recovery still CLEAR ADD/+4 in the synthetic case. Equivalent refresh: zero persistence calls, zero rerender requests, retained old deadline. Source/context/conflict/expiry mutations remain non-equivalent. No actual league recommendation or device acceptance is claimed.
+
+Scoring, ownership, legality, lock, capacity, Drop Value Preservation and action admission functions unchanged. Exact inverse binding extends the existing patch record; historical artifacts are preserved. Required focused tests, one final Strict run and final seal/Git parity are recorded under artifacts/bye-conflict-repair-20261025. Independent exact-commit review remains the next gate. No push, deployment, Watcher or News action.
+
+Final validation: **9/9 focused commands PASS; one complete Strict run 401/401 PASS** (strict-results.json and strict.log). No runtime or test changes after that run. Exact inverse comparison recovers all 18 parent runtime files and proves the bounded scope. Final documentation/seal update is checked separately by guardrails and release binding. Seal covers 355 files. This is new final-state runtime evidence, distinct from the parent's 397/399 plus targeted reruns.

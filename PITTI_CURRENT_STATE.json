@@ -1,13 +1,13 @@
 {
   "schema": "pitti.current-state.v1",
-  "handoff_generation": "20261011T2214Z-v312",
-  "updated_at": "2026-10-11T22:14:48Z",
+  "handoff_generation": "20261105T1055Z-v327",
+  "updated_at": "2026-11-05T10:55:00Z",
   "mode": "POST_DRAFT_SEASON_COMPANION",
   "authority": {
     "repo": "Muero42/draft-companion",
     "branch": "DYNAMIC_VERIFICATION_REQUIRED",
     "source_of_truth": "current Sleeper league state; draft roster is immutable historical baseline",
-    "source_candidate": "v11.8.0-rc4.235",
+    "source_candidate": "v11.8.0-rc4.250",
     "git_identity_rule": "Canonical main identity and candidate containment are freshly verified externally; no commit or mutable PR state is immutable checkpoint authority.",
     "reconciled_base_main": "d304b9f31547eb34fc7eb0037fab640497ed3360",
     "postmerge": {
@@ -2056,14 +2056,22 @@
       "scope": "GAME_CONTEXT_REVISION_REPAIR_ONLY",
       "productionBaseline": "USER_REPORTED_RC4234_MAIN_TREE_VERIFIED",
       "androidAcceptance": false
+    },
+    "rc4236_android_reliability": {
+      "version": "v11.8.0-rc4.236",
+      "parent": "309430900c32af7f2ae99b855bdd042aaf166bb7",
+      "scope": "ANDROID_RELIABILITY_REPAIR_ONLY",
+      "productionBaseline": "RC4235_MAIN_3094309_USER_TASK_AND_LOCAL_GIT",
+      "androidAcceptance": false,
+      "report": "docs/PITTI_RC4236_ANDROID_RELIABILITY.md"
     }
   },
   "runtime": {
     "accepted_android": "v11.8.0-rc4.211",
-    "season_candidate": "v11.8.0-rc4.235",
-    "candidate_branch": "codex/rc4235-game-context-revision-repair",
+    "season_candidate": "v11.8.0-rc4.250",
+    "candidate_branch": "codex/android-decision-reliability",
     "android_acceptance_pending": true,
-    "test_challenger": "v11.8.0-rc4.235",
+    "test_challenger": "v11.8.0-rc4.250",
     "ci": {
       "head": "d304b9f31547eb34fc7eb0037fab640497ed3360",
       "strict": "314/314 PASS",
@@ -2071,7 +2079,7 @@
       "cloud_validation": "PASS"
     },
     "android_accepted": "v11.8.0-rc4.211",
-    "preview_candidate": "v11.8.0-rc4.235",
+    "preview_candidate": "v11.8.0-rc4.250",
     "android_authority": "rc4.231 USER_REPORTED_PARTIAL_PASS roster/projections/Start-Sit; persistent generic HOLD on Waiver and Trades after loading; repair NOT physically accepted; exact deployed commit not verified.",
     "latest_package_sha256": null,
     "package_reference_run": "RUN_AND_ENVIRONMENT_SCOPED_ARCHIVE_SHA_NONCANONICAL",
@@ -2165,11 +2173,11 @@
     },
     "package_reference_scope": "rc4.230 local diagnostic runtime identity; no archive, publication or deployment claim",
     "local_candidate_package": {
-      "version": "v11.8.0-rc4.235",
+      "version": "v11.8.0-rc4.250",
       "files": 18,
       "sha256": null,
-      "status": "LOCAL_CANDIDATE_NOT_PUBLISHED",
-      "source_scope": "GAME_CONTEXT_REVISION_REPAIR_ONLY",
+      "status": "LOCAL_CANDIDATE_NOT_PACKAGED",
+      "source_scope": "QB_AVAILABILITY_WAIVER_RESEARCH_TRADE_FAAB_FUNCTIONAL_REPAIR",
       "runtime_identity_head": null,
       "head_binding": "LOCAL_COMMIT_HEAD_AFTER_VALIDATION"
     },
@@ -2248,12 +2256,12 @@
       }
     },
     "current_physical_acceptance": {
-      "version": "v11.8.0-rc4.235",
+      "version": "v11.8.0-rc4.250",
       "acceptance": "PENDING",
       "proven": false,
       "executable": false,
-      "prerequisite_gate": "RC4235_LOCAL_GAME_CONTEXT_REVISION_REPAIR_PUBLICATION_NOT_AUTHORIZED",
-      "scope": "NO_RC4235_PHYSICAL_EVIDENCE"
+      "prerequisite_gate": "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED",
+      "scope": "NO_RC4239_DEVICE_EVIDENCE"
     },
     "accepted_android_scope": "HISTORICAL_ONLY: RC4.211_PR205_PRODUCTION_BOONE_PHYSICAL_PASS_251_251_TRADE_CONSUMER on tree 8825347883a2eee0fd53f7d45514580b246de08e; current Production tree e496f5b8190b48c7a475bdba768b968575d40ca2 has the trade-rationale UI repair and awaits physical canary.",
     "androidAuthority": "rc4.231 USER_REPORTED_PARTIAL_PASS roster/projections/Start-Sit; persistent generic HOLD on Waiver and Trades after loading; repair NOT physically accepted; exact deployed commit not verified.",
@@ -2357,8 +2365,8 @@
     "faab_basis": "Recommendation percentages use original league FAAB budget; displayed units use the same basis and are capped by actual remaining FAAB."
   },
   "currentWork": {
-    "status": "LOCAL_GAME_CONTEXT_REVISION_REPAIR_CANDIDATE",
-    "nextGate": "RC4235_LOCAL_GAME_CONTEXT_REVISION_REPAIR_PUBLICATION_NOT_AUTHORIZED"
+    "status": "LOCAL_ANDROID_RELIABILITY_REPAIR_CANDIDATE",
+    "nextGate": "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED"
   },
   "invariants": {
     "league": "10-team Half-PPR 1QB",
@@ -2420,20 +2428,20 @@
     }
   },
   "handoff": {
-    "generation": "20261011T2214Z-v312",
+    "generation": "20261105T1055Z-v327",
     "status": "PASS",
     "ready": true,
     "secondPass": true,
-    "resume": "RC4.230 PR233 MERGED at d304b9f31547eb34fc7eb0037fab640497ed3360 / cebf9854f4e00422361d19eea557549c395f3988. Seven postmerge workflows PASS; Cloud Strict 314/314 PASS; Pages SUCCESS deployment b9f13bd5-6aa8-4688-a183-893aec8af333. Source Production proven; physical acceptance UNPROVEN. FILTER_NOT_HONORED / CONCLUSIVE_ROUTE_UNUSABLE; no adapter/persistence/consumer. No new Preview/provider audit. Publish authority-only branch, then external PR creation and exact-head CI; no further merge/deploy authorization.",
+    "resume": "v11.8.0-rc4.250; gate RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED. Local packaging only. Next: separately authorized read-only Cloudflare isolation preflight, then separate upload permission. No publication or device acceptance.",
     "transaction_in_progress": false,
     "qb_policy_reference": "PITTI_CURRENT_STATE.json:qb_policy",
-    "refresh_scope": "V306_RC4230_DIAGNOSTIC_RELEASE_BINDING",
+    "refresh_scope": "V317_RC4240_ACTIVE_CONTINUATION_RECONCILIATION",
     "readiness_scope": "STRUCTURAL_HANDOFF_ONLY_NOT_DEVICE_ACCEPTANCE"
   },
   "status": "RELEASE_CANDIDATE_UNMERGED",
-  "gate": "RC4235_LOCAL_GAME_CONTEXT_REVISION_REPAIR_PUBLICATION_NOT_AUTHORIZED",
-  "nextGate": "RC4235_LOCAL_GAME_CONTEXT_REVISION_REPAIR_PUBLICATION_NOT_AUTHORIZED",
-  "handoffGeneration": "20261011T2214Z-v312",
+  "gate": "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED",
+  "nextGate": "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED",
+  "handoffGeneration": "20261105T1055Z-v327",
   "codex": {
     "status": "HISTORICAL_AUDIT_RECORD",
     "local_expected_path": "C:\\Users\\timmu\\Documents\\PITTI-Codex",
@@ -4077,20 +4085,20 @@
     "season_exception_weakens_draft_rule": false
   },
   "candidate_work": {
-    "version": "v11.8.0-rc4.235",
-    "branch": "codex/rc4235-game-context-revision-repair",
-    "base": "e1c9af929e9c0080321e0e44876852e848942114",
-    "canonical_base": "e1c9af929e9c0080321e0e44876852e848942114",
+    "version": "v11.8.0-rc4.250",
+    "branch": "codex/p0-advisory-output",
+    "base": "ef0fd8450f66b8415ae99eac721bf4f495c8080c",
+    "canonical_base": "309430900c32af7f2ae99b855bdd042aaf166bb7",
     "status": "LOCAL_UNPUBLISHED",
     "head_binding": "LOCAL_COMMIT_HEAD_AFTER_VALIDATION",
     "head_sha": null,
     "tree_sha": null,
-    "gate": "RC4235_LOCAL_GAME_CONTEXT_REVISION_REPAIR_PUBLICATION_NOT_AUTHORIZED",
-    "next_gate": "RC4235_LOCAL_GAME_CONTEXT_REVISION_REPAIR_PUBLICATION_NOT_AUTHORIZED",
+    "gate": "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED",
+    "next_gate": "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED",
     "exact_head_ci": "NOT_RUN",
     "cloud_validation": "NOT_RUN",
     "parser_carry_forward_applies": false,
-    "scope": "GAME_CONTEXT_REVISION_REPAIR_ONLY",
+    "scope": "QB_AVAILABILITY_WAIVER_RESEARCH_TRADE_FAAB_FUNCTIONAL_REPAIR",
     "published": false,
     "merged": false,
     "deployed": false,
@@ -4104,10 +4112,11 @@
     "consumer_enabled": false,
     "news_bridge_implemented": true,
     "news_source_activated": false,
-    "background_push_proven": false
+    "background_push_proven": false,
+    "reviewed_functional_head": null
   },
-  "updatedAt": "2026-10-11T22:14:48Z",
-  "exactNextAction": "RC4.230 PR233 MERGED at d304b9f31547eb34fc7eb0037fab640497ed3360 / cebf9854f4e00422361d19eea557549c395f3988. Seven postmerge workflows PASS; Cloud Strict 314/314 PASS; Pages SUCCESS deployment b9f13bd5-6aa8-4688-a183-893aec8af333. Source Production proven; physical acceptance UNPROVEN. FILTER_NOT_HONORED / CONCLUSIVE_ROUTE_UNUSABLE; no adapter/persistence/consumer. No new Preview/provider audit. Publish authority-only branch, then external PR creation and exact-head CI; no further merge/deploy authorization.",
+  "updatedAt": "2026-11-05T10:55:00Z",
+  "exactNextAction": "v11.8.0-rc4.250; gate RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED. Local packaging only. Next: separately authorized read-only Cloudflare isolation preflight, then separate upload permission. No publication or device acceptance.",
   "week4_season_readiness": {
     "classification": "WEEK4_SEASON_READY_LOCAL_CANDIDATE",
     "version": "v11.8.0-rc4.212",
@@ -4169,31 +4178,31 @@
   },
   "authority_continuation": {
     "status": "LOCAL_UNPUBLISHED",
-    "branch": "codex/rc4235-game-context-revision-repair",
-    "current_gate": "RC4235_LOCAL_GAME_CONTEXT_REVISION_REPAIR_PUBLICATION_NOT_AUTHORIZED",
+    "branch": "codex/p0-advisory-output",
+    "current_gate": "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED",
     "physical_executable": false,
-    "canonical_main": "e1c9af929e9c0080321e0e44876852e848942114",
-    "canonical_tree": "637854eb4dac4f7206387e80ea9c72a859675bea",
+    "canonical_main": "309430900c32af7f2ae99b855bdd042aaf166bb7",
+    "canonical_tree": "6e32b4596986dd9f2e66220d807b92112d438c2e",
     "sequence": [
-      "RC4235_LOCAL_GAME_CONTEXT_REVISION_REPAIR_PUBLICATION_NOT_AUTHORIZED"
+      "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED"
     ],
-    "exact_head_rule": "Local rc4.235 game-context revision repair: retain existing still-fresh snapshot bytes and decision revision only when all decision content and nested source chronology are identical. Preserve fail-closed invalidation on changed data, expiry and source failure. Preserve rc4.231–rc4.234 and News Bridge. One tested local commit only; no push, PR, merge, deployment, News, Outbox or alert activation."
+    "exact_head_rule": "v11.8.0-rc4.250; gate RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED. Local packaging only. Next: separately authorized read-only Cloudflare isolation preflight, then separate upload permission. No publication or device acceptance."
   },
   "runtime_candidate": {
-    "version": "v11.8.0-rc4.235",
-    "branch": "codex/rc4235-game-context-revision-repair",
-    "base": "e1c9af929e9c0080321e0e44876852e848942114",
-    "canonical_base": "e1c9af929e9c0080321e0e44876852e848942114",
+    "version": "v11.8.0-rc4.250",
+    "branch": "codex/p0-advisory-output",
+    "base": "ef0fd8450f66b8415ae99eac721bf4f495c8080c",
+    "canonical_base": "309430900c32af7f2ae99b855bdd042aaf166bb7",
     "status": "LOCAL_UNPUBLISHED",
     "head_binding": "LOCAL_COMMIT_HEAD_AFTER_VALIDATION",
     "head_sha": null,
     "tree_sha": null,
-    "gate": "RC4235_LOCAL_GAME_CONTEXT_REVISION_REPAIR_PUBLICATION_NOT_AUTHORIZED",
-    "next_gate": "RC4235_LOCAL_GAME_CONTEXT_REVISION_REPAIR_PUBLICATION_NOT_AUTHORIZED",
+    "gate": "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED",
+    "next_gate": "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED",
     "exact_head_ci": "NOT_RUN",
     "cloud_validation": "NOT_RUN",
     "parser_carry_forward_applies": false,
-    "scope": "GAME_CONTEXT_REVISION_REPAIR_ONLY",
+    "scope": "QB_AVAILABILITY_WAIVER_RESEARCH_TRADE_FAAB_FUNCTIONAL_REPAIR",
     "published": false,
     "merged": false,
     "deployed": false,
@@ -4207,7 +4216,8 @@
     "consumer_enabled": false,
     "news_bridge_implemented": true,
     "news_source_activated": false,
-    "background_push_proven": false
+    "background_push_proven": false,
+    "reviewed_functional_head": null
   },
   "recovery_rc4219": {
     "case": "BRANCH_CREATED_ONLY_NO_MATERIAL_WORK",
@@ -4253,5 +4263,23 @@
     "weekly": "BLOCKED_NO_CURRENT_PRODUCTION_WEEKLY_SNAPSHOT",
     "next_gate": "RC4221_CORRECTED_LOCAL_REVIEW_COMPLETE_PUBLICATION_PENDING",
     "publication_authorized": false
+  },
+  "p0_advisory": {
+    "status": "LOCAL_FUNCTIONAL_CANDIDATE_REVIEW_PENDING",
+    "source_parent": "ef0fd8450f66b8415ae99eac721bf4f495c8080c",
+    "release_identity": "v11.8.0-rc4.250",
+    "generation": "20261105T1055Z-v327",
+    "scope": "QB availability semantics; research selection invalidation; opponent FAAB presentation",
+    "published_preview": {
+      "version": "v11.8.0-rc4.249",
+      "commit": "1c9743faaff671cfdc349e9bf94ba9798d7edd22",
+      "url": "https://49d5688b.draft-companion.pages.dev"
+    },
+    "review": "PENDING_INDEPENDENT_EXACT_COMMIT_REVIEW",
+    "functional_evidence": "23/23 focused checks PASS; FULL_STRICT_REVALIDATION_REQUIRED: temporary git config creation denied",
+    "publication_authorized": false,
+    "windows_acceptance": "NOT_PERFORMED",
+    "report": "docs/PITTI_RC4250_LOCAL_CANDIDATE.md",
+    "next_gate": "RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED"
   }
 }

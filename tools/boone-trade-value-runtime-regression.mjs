@@ -37,7 +37,7 @@ assert.equal(validateBooneTradeValueSnapshot(snapshot,{season,week,scoring:'HALF
 
 const worker=fs.readFileSync('_worker.js','utf8'),app=fs.readFileSync('app.js','utf8'),runtime=fs.readFileSync('tools/runtime-files.mjs','utf8');
 for(const token of ["from './boone-trade-values-v1.mjs'","url.pathname==='/api/boone-trade-values'",'handleBooneTradeValues','buildBooneTradeValueSnapshot'])assert(worker.includes(token),'production Worker ingestion missing '+token);
-for(const token of ["jf(`/api/boone-trade-values?season=${context.season}&week=${context.week}`",'atomicWriteBooneTradeValues','void refreshTradeValues({auto:true})','SEASON_TRADE_VALUE_AUTO_MS'])assert(app.includes(token),'automatic app ingestion missing '+token);
+for(const token of ["jf(`/api/boone-trade-values?season=${context.season}&week=${context.week}`",'atomicWriteBooneTradeValues','await Promise.allSettled([refreshSeasonRankings({auto:true}),refreshTradeValues({auto:true})])','SEASON_TRADE_VALUE_AUTO_MS'])assert(app.includes(token),'automatic app ingestion missing '+token);
 assert(runtime.includes("'boone-trade-values-v1.mjs'"),'production parser missing from runtime manifest');
 
 const moduleUrl=new URL('../boone-trade-values-v1.mjs',import.meta.url).href;

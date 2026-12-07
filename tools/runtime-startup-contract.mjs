@@ -52,8 +52,8 @@ const preBoot=startupTail.slice(0,bootAt);
 assert(!/els\.onlineState\.(?:textContent|className)/.test(preBoot.replace(/if\(els\.onlineState\)\{[^}]*\}/g,'')),'unguarded legacy onlineState access before Season bootstrap');
 
 // Automatic startup remains; rc4.215 adds explicit lightweight roster recovery.
-assert(app.includes("els.seasonRefreshLiveBtn.onclick=()=>void refreshSeasonLiveRoster({force:true,trigger:'manual'})")&&!app.includes("'seasonRefreshRanksBtn'"),'manual roster recovery must use the lightweight path');
+assert(app.includes("els.seasonRefreshLiveBtn.onclick=()=>void manualSeasonUpdate(()=>refreshSeasonLiveRoster({force:true,trigger:'manual'}))")&&!app.includes("'seasonRefreshRanksBtn'"),'manual roster recovery must use the lightweight path');
 assert(app.includes('const rosterResult=await bootstrapSeasonWorkspace();'),'automatic roster bootstrap missing');
-assert(app.includes('void refreshSeasonRankings({auto:true});'),'automatic ranking refresh missing');
+assert(app.includes('await Promise.allSettled([refreshSeasonRankings({auto:true}),refreshTradeValues({auto:true})])'),'automatic ranking refresh missing');
 
 console.log('RUNTIME_STARTUP_CONTRACT_PASS',version);

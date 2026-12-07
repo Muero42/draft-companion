@@ -1,3 +1,4 @@
+import {newsDocument} from './fixtures/watcher-news-dom.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -11,10 +12,10 @@ const syncSource=app.slice(start,end);
 async function run(feed){
   const writes=[],ingested=[];
   const context={
-    AbortController,clearTimeout,setTimeout,
+    AbortController,clearTimeout,setTimeout,TextDecoder,document:newsDocument(),loadResearchEvents:()=>ingested,
     WATCHER_FEED_URL:'https://watcher.test/companion-feed',WATCHER_SYNC_META_KEY:'watcher-meta',
     els:{watcherSyncStatus:{}},
-    fetch:async()=>{if(feed instanceof Error)throw feed;return{ok:true,json:async()=>feed};},
+    fetch:async()=>{if(feed instanceof Error)throw feed;return new Response(JSON.stringify(feed));},
     store:{set:(key,value)=>writes.push({key,value})},
     watcherEvidenceInput:row=>({id:`watcher_${row.id}`,playerId:String(row.player_id||''),critical:false}),
     appendResearchEvidence:input=>{ingested.push(input);return{added:true,event:input}},

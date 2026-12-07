@@ -1,0 +1,23 @@
+# rc4.237 local P0 release/cache preparation
+
+Reviewed functionality: cab53e003dd013b8687096dd024abcc0fd673de5, tree 07e6cf4e2c7f135acba13ac6bebc7f2aeee409ac. Independent PASS: PITTI_P0_FINAL_REVIEW_cab53e00_2026-10-15.md (preserved local review).
+
+Release identity v11.8.0-rc4.237; generation 20261015T1756Z-v314 allocated during preparation on October 15. Local verification completed October 16. The next identity is distinct from rc4.236 and its Preview. No functional changes are authorized in this preparation.
+
+Only index.html, app.js, manifest.webmanifest and sw.js change runtime version strings. All 18 runtime files must reconstruct the reviewed commit byte-for-byte after replacing rc4.237 with rc4.236. Evidence fencing, cooperative WATCH validation, strategy-HOLD, identity/ownership/legality, action admission and News boundaries therefore remain unchanged. The historical rc4.236 authority is reconstructed by an explicit inverse layer; its immutable release fixture is preserved.
+
+Validation receipts and exact artifact identity are recorded in artifacts/rc4237-release-preparation/. Release-binding, historical Android-binding, guardrail, release-contract, manifest, cache and package checks are required before the local commit. Reuse of the prior 356/356 strict receipt is conditional on exact normalized runtime parity and receipt integrity. This is not a new full Strict run. Two fixed-metadata ZIP serializations must agree; all 18 extracted runtime files must match Git blobs. Final commit/tree/parent and ZIP SHA-256 are recorded externally to avoid a self-referential commit hash.
+
+The deterministic package contains only the canonical 18 runtime files. It is an HTTPS Pages/PWA input, not an Android-installable ZIP. No upload or cloud configuration change is part of this work.
+
+Observed results: new release binding PASS (18-file parity, exact authority inverse, 32 false-promotion negatives); historical Android binding PASS (46 negatives); guardrails, postmerge authority, service-worker cache, package manifest and release-contract static checks PASS. The rc4230 no-Git package test initially failed because newly added helper files had not yet been staged and its git-ls-files copy omitted them. After staging the intended files, rc4230 and rc4229 package checks both passed; no test assertion was relaxed. Original failure logs remain preserved. The standard package/re-extraction check passed. P0 advisory, cooperative repair and evidence-fence behavioral regressions each passed against the deterministic re-extracted runtime bytes. All 14 original validation-receipt hashes were verified against reviewed Git blobs (with recorded checkout newline conventions) and original artifacts; the 356 entries all report PASS. The original rc4.236 ZIP hash remains unchanged.
+
+Deterministic ZIP SHA-256: `43911e659e240917a3ce2ede0e4661913be02f25bf4d588f40515fbbcdd3aab5`. The final exact-commit package must match this precommit artifact byte-for-byte. The separate standard package-gate ZIP uses ordinary timestamps and is only a test output, not the authorized Preview input. No new full Strict run was performed.
+
+## Remaining gate
+
+Request separate authorization for one isolated Cloudflare Pages Preview in project draft-companion, branch rc4237-android-acceptance-<release-commit-short>, using the exact artifact hash from the receipt. Before upload, reread preview configuration: production branch main, preview classification, no inherited productive credentials or write-capable resource bindings, separate origin/cache, and unchanged Production aliases/routing. Stop if isolation cannot be verified. Upload only extracted runtime files; verify exact version, assets, API and routing read-only. Current cloud configuration has not been reverified in this local work package.
+
+Preserve the existing rc4.236 Preview https://db557900.draft-companion.pages.dev and its artifact SHA-256 4de9db1dfc501b3d0cd3fff99d1b1e27e72ba8c6421ebb5df8f5e97ca834c59e. Rollback of the test means closing the new isolated Preview and returning to the existing accepted PWA; no Production rollback, cache clearing or reinstall. Never restore a pre-News-guarded Companion after News data exists.
+
+Android acceptance remains PENDING: correct fresh assets, cold/warm load, responsive scrolling/navigation, Waiver → Trades → Waiver, WATCH explanation with no executable controls, truthful strategy-HOLD, live replacement, expiry and background/resume. Existing evidence is synthetic/local, not physical. Unresolved expert rankings remain fail-closed; long synchronous calculation steps remain a documented risk. No News, Outbox or Push activation. No publication authorization is implied by local verification.

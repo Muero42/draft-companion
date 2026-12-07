@@ -2,11 +2,16 @@ import {USER_DRAFT_QB_LIMIT,userDraftStrategyExcluded,safetyPromotionEligiblePol
 import * as SeasonDecision from './season-decision-engine-v1.mjs';
 import {CACHE_KEY as BOONE_TRADE_VALUE_CACHE_KEY,validateBooneTradeValueSnapshot,adaptBooneTradeEvidence,atomicWriteBooneTradeValues} from './boone-trade-values-v1.mjs';
 globalThis.PittiSeasonDecisionV1=SeasonDecision;
-const APP_VERSION='v11.8.0-rc4.235';
+const APP_VERSION='v11.8.0-rc4.250';
 const $=id=>document.getElementById(id);
 const ids=['onlineState','rankingAge','adpCount','qualityMini','seasonLiveStateAge','seasonLiveStateStatus','seasonRankingAge','seasonRankingStatus','apiQuickStatus','qualityStatus','panelSummary','dataSection','draftSection','coachSection','loadExpertsBtn','applyPresetBtn','loadAllRanksBtn','refreshAllBtn','expertDeltaBtn','presetStatus','panelStatus','adpFile','adpStatus','adpHelper','draftInput','slot','topN','snapshotMode','draftMode','replayCutoff','managerMap','stressMode','modeStatus','simulateBtn','simulationStatus','simulationResults','strategyMode','strategyStatus','refreshBtn','copyBtn','shareBtn','autoRefresh','draftStatus','draftSummary','teamSummary','favoritesBlock','coachList','snapshot','emptyCoach','logDecisionBtn','clearLogBtn','mockReview','decisionLog','apiKey','toggleKeyBtn','clearKeyBtn','season','scoring','activePanel','diagnoseBtn','diagnosticCopyBtn','diagnostic','expertSearch','expertsList','savePanelBtn','newPanelBtn','renamePanelBtn','deletePanelBtn','qbPanel','rbPanel','wrPanel','tePanel','backupBtn','restoreFile','decisionEvidenceBtn','decisionEvidenceStatus','clearDraftDataBtn','researchCacheStatus','watcherSyncStatus','rosterStatus','rosterSummary','rosterList','rosterBenchStatus','rosterBenchList','rosterFaStatus','rosterFaList','tradeStatus','tradeList','waiverStatus','waiverList','seasonActionStatus','seasonActionList','fpHandoff','fpOpenBtn','fpSetupBtn','fpImportFile','fpStatus','queueBtn','mockViewBtn','liveViewBtn','livePreviewCutoff','livePreviewBtn','livePreviewExitBtn','livePreviewStatus','liveLockStatus','expertProfile','analysisExpertProfile','analysisExpertAuditStatus','expertV3AuditBtn','expertV3AuditStatus','liveManagerModeControl','liveManagerGrid','liveManagerApply','liveManagerModeStatus'];
 const els=Object.fromEntries(ids.map(id=>[id,$(id)]));
 els.seasonRefreshEvidenceBtn=$('seasonRefreshEvidenceBtn');
+if($('seasonBriefingBtn'))$('seasonBriefingBtn').onclick=toggleSeasonBriefing;
+els.rosterList?.addEventListener('change',seasonDirectCompareHandle);
+els.rosterList?.addEventListener('click',seasonDirectCompareHandle);
+els.rosterList?.addEventListener('toggle',seasonDirectCompareHandle,true);
+if($('seasonComputeBtn'))$('seasonComputeBtn').onclick=()=>void manualSeasonUpdate(async()=>{});
 els.seasonRefreshLiveBtn=$('seasonRefreshLiveBtn');
 const store={get(k,f=null){try{const v=localStorage.getItem(k);if(v===null)return f;const value=JSON.parse(v),weekly=globalThis.PittiWeeklyEvidenceV2;return k===weekly?.CACHE_KEY?weekly.decodeStorageSnapshot(value):value}catch{return f}},set(k,v){localStorage.setItem(k,JSON.stringify(v))},text(k,f=''){return localStorage.getItem(k)??f},setText(k,v){localStorage.setItem(k,v)}};
 let seasonDecisionTimer=null;
@@ -21,7 +26,7 @@ const LIVE_DRAFT_ID_2026='1366053132970233856';
 const WATCHER_BASE_URL='https://pitti-watcher.tim-muero.workers.dev';
 const S='https://api.sleeper.app/v1';
 const SEASON_LEAGUE_ID_KEY='v118_seasonLeagueId',SEASON_USER_ID_KEY='v118_seasonUserId';
-function sleeperPlayerRow(pid,players){const p=players?.[String(pid)]||{};return{id:String(pid),name:p.full_name||[p.first_name,p.last_name].filter(Boolean).join(' ')||String(pid),pos:p.position||'',team:p.team||'FA',searchRank:Number(p.search_rank),injury:p.injury_status||null,bye:p.bye_week||null,yearsExp:Number.isFinite(Number(p.years_exp))?Number(p.years_exp):null};}
+function sleeperPlayerRow(pid,players){const p=players?.[String(pid)]||{};return{id:String(pid),name:p.full_name||[p.first_name,p.last_name].filter(Boolean).join(' ')||String(pid),pos:p.position||'',team:p.team||'FA',searchRank:Number(p.search_rank),injury:p.injury_status||null,availability:{status:p.status,active:p.active,activePresent:Object.hasOwn(p,'active'),injuryStatus:p.injury_status,injuryPresent:Object.hasOwn(p,'injury_status')},bye:p.bye_week||null,yearsExp:Number.isFinite(Number(p.years_exp))?Number(p.years_exp):null};}
 async function fetchSeasonLeagueState(draft){
   let draftMeta=(draft&&draft.draft_id)?draft:null;
   const persistedLeague=String(store.text(SEASON_LEAGUE_ID_KEY,'')||'').trim(),persistedUser=String(store.text(SEASON_USER_ID_KEY,'')||'').trim();
@@ -105,7 +110,7 @@ function seasonLineupHtml(rows,season){
   const slotClass=(slot,playerPos='')=>{const s=String(slot||'').toUpperCase(),p=String(playerPos||'').toUpperCase();if(s==='FLEX')return'flex-wrt';if(s==='WRRB_FLEX')return'flex-wr';if(s==='REC_FLEX')return'flex-wt';if(s==='SUPER_FLEX')return'flex-super';if(s==='BN'||s==='IR'||s==='TAXI')return s.toLowerCase();if(s==='DEF'||s==='DST')return'dst';if(['QB','RB','WR','TE','K'].includes(s))return s.toLowerCase();return ['QB','RB','WR','TE','K'].includes(p)?p.toLowerCase():'slot-neutral';};
   const display=seasonDisplayContext(season),models=new Map(rows.map(x=>[String(x.p.id),seasonRosterDisplayModel(x,display)]));
   const row=(x,label,alt='',slot='')=>seasonRosterCardHtml(models.get(String(x.p.id)),label||x.p.pos,slotClass(slot||label,x.p.pos));
-  let html='<div class="lineup-section-title">STARTER</div>';
+  let html=seasonDirectCompareHtml(rows,season)+'<div class="lineup-section-title">STARTER</div>';
   for(const pid of starters){const x=byId.get(pid),slot=slotMap.get(pid)?.slot;if(x)html+=row(x,seasonSlotLabel(slot,x.p.pos),'',slot);}
   if(!starters.length)html+='<div class="notice warn">Sleeper-Starter noch nicht verfügbar; Kader ist geladen.</div>';
   html+='<div class="lineup-section-title">BENCH</div>'+bench.map(x=>row(x,'BN','','BN')).join('');
@@ -114,6 +119,102 @@ function seasonLineupHtml(rows,season){
   const detail=$('seasonRosterProvenance');if(detail)detail.textContent=JSON.stringify([...models.values()].map(m=>({player:m.name,projection:{sourceId:m.provenance.projection.sourceId,sourceUrl:m.provenance.projection.sourceUrl,verifiedAt:m.provenance.projection.verifiedAt,status:m.provenance.projection.status},rank:{sourceId:m.provenance.rank.sourceId,sourceUrl:m.provenance.rank.sourceUrl,verifiedAt:m.provenance.rank.verifiedAt,status:m.provenance.rank.status},game:seasonRosterGameProvenance(m.provenance.game),matchup:m.provenance.matchup,role:m.provenance.role,actual:m.actual})),null,2);
   return html;
 }
+
+
+const seasonCompareFutureCache=new Map();
+let seasonCompareFutureBusy=false,seasonCompareFuturePauseUntil=0;
+function seasonCompareFutureWeeks(week,season){
+  const playoff=season?.league?.settings?.playoff_week_start;
+  return [...new Set([week,week+1,week+2,...(Number.isInteger(playoff)&&playoff>=1&&playoff<=18?[playoff,playoff+1,playoff+2]:[])])].filter(w=>w>=week&&w<=18).sort((a,b)=>a-b);
+}
+function seasonCompareFutureKey(season,context,week,pos){
+  return [String(season?.league_id||''),Number(season?.my_roster?.roster_id),context.season,week,pos].join('|');
+}
+function seasonCompareFutureModel(display,a,b,week){
+  const {season,context,now}=display, key=seasonCompareFutureKey(season,context,week,a.p.pos),entry=seasonCompareFutureCache.get(key);
+  const out=(title,...reasons)=>({title,reasons,watch:null});
+  const load=()=>({...out('Woche '+week+': noch keine belastbare Tendenz.',entry?.message||'Keine verifizierten Half-PPR-Projektionen für beide Spieler in dieser Woche.'),canLoad:true});
+  if(!seasonCompareFutureWeeks(context.week,season).includes(week))return out('Diese Woche ist im Vergleich nicht verfügbar.');
+  if(!entry||!entry.records?.length||entry.expiresAt<=now)return load();
+  const version={...context,week}, metric=x=>seasonEvidenceValue(entry.records.filter(r=>r.position===x.p.pos&&seasonDstTeam(r.team)===seasonDstTeam(x.p.team)&&PittiWeeklyEvidenceV2.weeklyRecordChronology(r,version,now)),x.p.id,'projected_points',version,now);
+  const pa=metric(a),pb=metric(b);
+  if(pa.status!=='VERIFIED'||pb.status!=='VERIFIED'||pa.sourceId!==pb.sourceId)return load();
+  const diff=Math.abs(pa.value-pb.value), lead=(pa.value>=pb.value?a:b).p.name;
+  return {title:'Woche '+week+': '+(diff<1?'Projektionen nah beieinander':lead+' nach Projektion vorn'),reasons:[a.p.name+' '+pa.value.toLocaleString('de-DE')+' · '+b.p.name+' '+pb.value.toLocaleString('de-DE')+' Half-PPR-Punkte (FantasyPros).','Frühe Prognose. Kein Start-/Sit-Urteil für diese Woche.'],watch:'Vor Kickoff Einsatzstatus, Rolle und Matchup prüfen.',canLoad:true};
+}
+async function seasonCompareFutureLoad(c,a,b,week){
+  const now=Date.now(),season=c?.season,context=seasonEvidenceContext(season),pos=a?.p?.pos;
+  if(seasonCompareFutureBusy||now<seasonCompareFuturePauseUntil||!a||!b||a.p.id===b.p.id||a.seasonStatus!=='ACTIVE'||b.seasonStatus!=='ACTIVE'||pos!==b.p.pos||!['QB','RB','WR','TE'].includes(pos)||!seasonLiveAuthority(season,now)||!Number.isInteger(context.season)||!Number.isInteger(context.week)||week<=context.week||!seasonCompareFutureWeeks(context.week,season).includes(week))return;
+  const key=seasonCompareFutureKey(season,context,week,pos),old=seasonCompareFutureCache.get(key);
+  if(old?.expiresAt>now&&old.records?.length||old?.nextTry>now)return;
+  const remember=value=>{seasonCompareFutureCache.delete(key);seasonCompareFutureCache.set(key,value);while(seasonCompareFutureCache.size>8)seasonCompareFutureCache.delete(seasonCompareFutureCache.keys().next().value);};
+  seasonCompareFutureBusy=true;
+  const current=()=>lastDraftContext===c&&seasonEvidenceContext(c.season).week===context.week;
+  try{
+    const reply=await fpProxyRequest('/nfl/'+context.season+'/projections?week='+week+'&position='+pos,{preserveMalformed:true});
+    const stamp=Date.now();
+    if(reply.status===429)seasonCompareFuturePauseUntil=stamp+Math.max(600000,reply.retryAfterMs||0);
+    if(!current())return;
+    if(!reply.ok){remember({nextTry:stamp+600000,message:reply.status===429?'Der Anbieter begrenzt Anfragen. Es wird nicht automatisch erneut versucht.':'Der Anbieter hat für diese Woche keine nutzbare Antwort geliefert.'});return;}
+    const req={season:context.season,week,position:pos,scope:'WEEKLY',queryShape:'EXPLICIT_WEEK_POSITION_ROS_OMITTED'};
+    const lane=PittiWeeklyEvidenceV2.projectionLane({[pos]:{providerPayload:reply.data,requestProvenance:req}},{season:context.season,week,scoring:'HALF_PPR',sleeperPlayers:c.players,verifiedAt:stamp,positions:[pos]});
+    const records=lane.records.filter(r=>r.status==='VERIFIED'&&r.expiresAt>stamp);
+    remember(lane.lane.status==='AVAILABLE'&&records.length?{records,expiresAt:Math.min(stamp+3600000,...records.map(r=>r.expiresAt))}:{nextTry:stamp+600000,message:'Der Anbieter liefert noch keine prüfbaren Projektionen für diese Woche und Position.'});
+  }catch(error){if(current())remember({nextTry:Date.now()+600000,message:error?.code==='NO_CREDENTIAL'?'Dafür fehlt der bereits unterstützte FantasyPros-Zugang.':'Die Projektionen konnten nicht abgerufen werden.'});}
+  finally{seasonCompareFutureBusy=false;}
+}
+
+function seasonDirectCompare(display,a,b,week){
+  const {season,context,records,now}=display;
+  const blocked=(title,...reasons)=>({title,reasons,watch:null});
+  if(!a||!b||a.p.id===b.p.id)return blocked('Wähle zwei verschiedene Spieler aus deinem Kader.');
+  if(a.p.pos!==b.p.pos)return blocked('Vergleiche zwei Spieler derselben Position.');
+  if(!display.live||a.seasonStatus!=='ACTIVE'||b.seasonStatus!=='ACTIVE')return blocked('Keine Tendenz: aktiver Kader nicht bestätigt.');
+  if(week!==context.week)return seasonCompareFutureModel(display,a,b,week);
+  const state=[a,b].map(x=>seasonCurrentWeekEligibility(x,season,now));
+  if(state.some(s=>!s.eligible))return blocked('Keine Tendenz: Spielstatus oder Einsatz nicht bestätigt.',...state.flatMap((s,i)=>s.eligible?[]:[([a,b][i].p.name)+': '+({LOCKED:'Spiel hat bereits begonnen.',BYE:'Spielfrei.',NOT_STARTABLE:'Nicht einsatzfähig.',RESERVE:'Nicht im aktiven Kader.'}[s.status]||'Einsatz oder Spielkontext offen.')]));
+  const metric=(x,k)=>seasonEvidenceValue(records,x.p.id,k,context,now);
+  const decimal=n=>n.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
+  let pa=metric(a,'projected_points'),pb=metric(b,'projected_points');
+  if(pa.status!=='VERIFIED'||pb.status!=='VERIFIED'||!pa.sourceId||pa.sourceId!==pb.sourceId)return blocked('Keine Tendenz: vergleichbare Wochenprojektionen fehlen.','Benötigt werden zwei aktuelle Half-PPR-Projektionen aus derselben Quelle.');
+  const gap=Math.abs(pa.value-pb.value),same=(gap<1),first=pa.value>=pb.value?a:b,second=first===a?b:a;
+  const rank1=metric(first,'weekly_rank'),rank2=metric(second,'weekly_rank');
+  const rankComparable=rank1.status==='VERIFIED'&&rank2.status==='VERIFIED'&&rank1.sourceId&&rank1.sourceId===rank2.sourceId;
+  const reasons=[a.p.name+' '+decimal(pa.value)+' · '+b.p.name+' '+decimal(pb.value)+' Half-PPR-Punkte.',
+    rankComparable?'Wochenranking: '+first.p.name+' #'+rank1.value+' · '+second.p.name+' #'+rank2.value+'.':'Spielkontext beider Spieler geprüft; kein vergleichbares Wochenranking.'];
+  const uncertain=state.findIndex(s=>s.status==='AVAILABILITY_UNCERTAIN');
+  return {title:same?'Knapp: kein klarer Vorsprung':first.p.name+(gap<2?' leicht vorn':' vorn'),reasons,
+    watch:uncertain>=0?'Einsatzstatus von '+[a,b][uncertain].p.name+' vor Kickoff prüfen.':same?'Schon ein kleines Update der Wochenprojektionen kann die Reihenfolge ändern.':'Sinkt der Vorsprung um '+decimal(gap)+' Punkte, ist der Projektionsvorteil weg.'};
+}
+let seasonDirectCompareSelection=null;
+function seasonDirectCompareHtml(rows,season){
+  const week=seasonEvidenceContext(season).week,league=String(season?.league_id||'');
+  if(!league||!Number.isInteger(week)||week<1||week>18)return '';
+  const usable=rows.filter(x=>x.seasonStatus==='ACTIVE'&&['QB','RB','WR','TE'].includes(x.p.pos));
+  if(usable.length<2)return '';
+  const saved=seasonDirectCompareSelection?.league===league?seasonDirectCompareSelection:{};
+  const picks=[saved.a,saved.b].map(id=>String(id??''));
+  const opts=(i)=>'<option value="">Spieler wählen</option>'+usable.map(x=>'<option value="'+esc(String(x.p.id))+'"'+(String(x.p.id)===picks[i]?' selected':'')+'>'+esc(x.p.name+' · '+x.p.pos)+'</option>').join('');
+  const weeks=seasonCompareFutureWeeks(week,season);
+  const selectedWeek=weeks.includes(saved.week)?saved.week:week;
+  const model=seasonDirectCompare(seasonDisplayContext(season),usable.find(x=>String(x.p.id)===picks[0]),usable.find(x=>String(x.p.id)===picks[1]),selectedWeek);
+  return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><label>Woche<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+'</select></label></div><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div></details>';
+}
+function seasonDirectCompareResultHtml(model){
+  return '<p><b>'+esc(model.title)+'</b></p>'+model.reasons.map(x=>'<div>'+esc(x)+'</div>').join('')+(model.watch?'<div><b>Vor Kickoff:</b> '+esc(model.watch)+'</div>':'')+(model.canLoad?'<button type="button" class="secondary" data-compare-load>Projektionen für diese Woche prüfen</button>':'');
+}
+async function seasonDirectCompareHandle(event){
+  const root=event.target.closest?.('[data-season-direct-compare]'),c=lastDraftContext;
+  if(!root||!c?.seasonRows)return;
+  const a=root.querySelector('[data-compare-a]').value,b=root.querySelector('[data-compare-b]').value,week=Number(root.querySelector('[data-compare-week]').value);
+  seasonDirectCompareSelection={league:String(c.season.league_id),a,b,week,open:root.open};
+  const left=c.seasonRows.find(x=>String(x.p.id)===a),right=c.seasonRows.find(x=>String(x.p.id)===b),output=root.querySelector('[data-compare-output]');
+  const draw=()=>{output.innerHTML=seasonDirectCompareResultHtml(seasonDirectCompare(seasonDisplayContext(c.season),left,right,week));};
+  if(event.type==='change')draw();
+  const button=event.type==='click'&&event.target.closest?.('[data-compare-load]');
+  if(button){button.disabled=true;const label=button.textContent;button.textContent='Projektionen werden geprüft …';await seasonCompareFutureLoad(c,left,right,week);if(button.isConnected&&root.querySelector('[data-compare-a]').value===a&&root.querySelector('[data-compare-b]').value===b&&Number(root.querySelector('[data-compare-week]').value)===week){button.textContent=label;draw();}}
+}
+
 function seasonRosterGameProvenance(game){
   if(!game)return null;const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o?.[k]!==undefined).map(k=>[k,o[k]]));return{...pick(game,['status','eventId','team','opponent','home','kickoffAt','venue','roof','gameState','locked','sourceId','sourceUrl','verifiedAt','expiresAt']),weather:pick(game.weather,['status','reason','sourceId','sourceUrl','forecastAt','verifiedAt','expiresAt','temperature','windKmh','gustKmh','precipitationProbability']),vegas:pick(game.vegas,['status','reason','provider','sourceId','sourceUrl','verifiedAt','expiresAt','total','homeSpread','awaySpread','homeImpliedTotal','awayImpliedTotal'])};
 }
@@ -202,11 +303,13 @@ function seasonRoleSignal(p,context){
 }
 function seasonRosterDisplayModel(row,context){
   const p=row.p,metric=m=>seasonEvidenceValue(context.records,p.id,m,context.context,context.now),points=metric('projected_points'),selected=metric('weekly_rank'),broad=metric('broad_weekly_ecr_rank'),rank=selected.status==='VERIFIED'?selected:broad,game=context.valid?context.api.contextForTeam(context.snapshot,seasonDstTeam(p.team),context.now):null,actual=seasonActualPoints(context.actual,p,context.season,game,context.now),injury=String(p.injury||''),badges=[];
-  if(row.seasonStatus==='RESERVE'||/\b(IR|PUP)\b/i.test(injury))badges.push({label:/PUP/i.test(injury)?'IR/PUP':'IR',kind:'risk'});
+  if(row.seasonStatus==='RESERVE')badges.push({label:'Reserve/IR',kind:'risk'});
+  if(/\b(IR|PUP)\b/i.test(injury))badges.push({label:/PUP/i.test(injury)?'IR/PUP':'IR',kind:'risk'});
   else if(context.live&&/^(out|suspended)$/i.test(injury))badges.push({label:'OUT',kind:'risk'});else if(context.live&&/questionable/i.test(injury))badges.push({label:'Q',kind:'mixed'});
+  if(game?.status==='BYE')badges.push({label:'BYE',kind:'game'});
   if(game?.locked)badges.push({label:['LIVE','FINAL'].includes(game.gameState)?game.gameState:'LOCKED',kind:'game'});
   if(game?.roof==='DOME')badges.push({label:'DOME',kind:'dome'});
-  const projection=points.status==='VERIFIED'?points.value:null,score=actual.status==='VERIFIED'?(projection!==null?projection.toFixed(1)+' → ':'')+actual.value.toFixed(1):game?.locked?(projection!==null?projection.toFixed(1):'—'):context.live&&game&&!badges.some(b=>b.kind==='risk')&&projection!==null?projection.toFixed(1):'—';
+  const projection=points.status==='VERIFIED'?points.value:null,reserveProjection=row.seasonStatus==='RESERVE'||/\b(IR|PUP)\b/i.test(injury),score=actual.status==='VERIFIED'?(projection!==null?projection.toFixed(1)+' → ':'')+actual.value.toFixed(1):reserveProjection?(projection!==null?projection.toFixed(1):'—'):game?.locked?(projection!==null?projection.toFixed(1):'—'):context.live&&game&&!badges.some(b=>b.kind==='risk')&&projection!==null?projection.toFixed(1):'—';
   const decision=typeof seasonDecisionCached==='function'?seasonDecisionCached(p.id,context.season):null,weighted=decision?.weightedExpertPanel;
   const rankText=weighted?.status==='VERIFIED'?p.pos+weighted.rank:rank.status==='VERIFIED'?(['DEF','DST'].includes(p.pos)?'DST':p.pos)+rank.value:null;
   const matchup=seasonMatchupSignal(p,game,context),environment=seasonEnvironmentSignal(p,game,context),weather=seasonWeatherSignal(p,game),role=seasonRoleSignal(p,context),signals=[];
@@ -228,6 +331,7 @@ function seasonRosterDecisionHealth(season,snapshot,now=Date.now()){
   for(const row of rows){
     if(['RESERVE','IR','TAXI'].includes(row.seasonStatus)||/^(out|ir|pup|suspended)$/i.test(row.p.injury||''))continue;
     const game=api?.contextForTeam?.(snapshot,seasonDstTeam(row.p.team),now),player=row.p.name;
+    if(game?.status==='BYE'&&api?.validateSnapshot?.(snapshot,seasonEvidenceContext(season),now)?.ok===true)continue;
     if(game?.status!=='VERIFIED'||typeof game.locked!=='boolean'||!Number.isFinite(Date.parse(game.kickoffAt||''))){reasons.push({player,code:'CURRENT_GAME_CONTEXT_UNRESOLVED'});continue;}
     if(game.locked){if(['LIVE','FINAL'].includes(game.gameState)&&seasonActualPoints(actual,row.p,season,game,now).status!=='VERIFIED')reasons.push({player,code:game.gameState+'_ACTUAL_UNAVAILABLE_OR_STALE'});else if(!['LIVE','FINAL'].includes(game.gameState))reasons.push({player,code:'LOCKED_GAME_STATE_UNRESOLVED'});continue;}
     const projection=seasonWeeklyMetric(row.p,'projected_points',season);
@@ -2204,10 +2308,28 @@ function renderPanelSummary(){
 function updateStatus(){const rankTime=Number(store.get('v7_lastRankingUpdate',0)),hours=rankTime?(Date.now()-rankTime)/3600000:null;const hasKey=Boolean(els.apiKey.value.trim());if(els.apiQuickStatus){els.apiQuickStatus.className=`notice ${hasKey?'ok':'bad'}`;els.apiQuickStatus.textContent=hasKey?'FantasyPros API-Key gespeichert. „Alles aktualisieren“ lädt Experten, Preset und Rankings.':'FantasyPros API-Key fehlt. Unter „Erweitert“ einmalig eintragen.';}if(els.onlineState){els.onlineState.textContent=navigator.onLine?'Online':'Offline';els.onlineState.className=navigator.onLine?'ok':'bad';}els.rankingAge.textContent=hours==null?'Wartet auf Draft':hours<1?`${Math.max(1,Math.round(hours*60))} Min.`:hours<24?`${Math.round(hours)} Std.`:`${Math.floor(hours/24)} Tag(e)`;els.rankingAge.className=hours==null?'bad':hours>24?'warn':'ok';els.adpCount.textContent=Object.keys(adp).length?String(Object.keys(adp).length):'Wartet auf Draft';els.adpCount.className=Object.keys(adp).length?'ok':'bad';const ready=experts.length&&Object.keys(panelRanks).length&&Object.keys(adp).length;els.qualityMini.textContent=ready?'Bereit':'Unvollständig';els.qualityMini.className=ready?'ok':'warn';const issues=[];if(!els.apiKey.value.trim())issues.push('API-Key fehlt');if(!experts.length)issues.push('Experten fehlen');if(!Object.keys(panelRanks).length)issues.push('Panel-Rankings fehlen');if(!Object.keys(adp).length)issues.push('Sleeper-ADP fehlt');const poolHealth=desiredExpertPoolHealth();const activeHealth=activePanelHealthState();const healthDegraded=activeHealth.degraded;els.qualityStatus.className=`notice ${issues.length||healthDegraded?'warn':'ok'}`;els.qualityStatus.textContent=issues.length?`Noch nicht draftbereit: ${issues.join(' · ')}`:`Draftbereit${healthDegraded?' (aktive Panels degradiert)':''}: ${experts.length} Experten · ${activePanelHealthSummaryText()} · ${Object.keys(panelRanks).length} Panels · ${Object.keys(adp).length} Sleeper-ADPs.`;if(Object.keys(adp).length){els.adpStatus.className='notice ok';els.adpStatus.textContent=`${Object.keys(adp).length} Sleeper-ADPs aktiv · Quelle: ${adpMeta.source||'verifizierter Import'}.`;if(els.adpHelper)els.adpHelper.textContent=`Sleeper-ADP aktiv (${Object.keys(adp).length}). Reach und Return nutzen diese Marktwerte zusätzlich zum Expertenpanel.`}else{els.adpStatus.className='notice warn';els.adpStatus.textContent='Keine verifizierte Sleeper-ADP vorhanden. Reach und Return werden konservativ behandelt.';if(els.adpHelper)els.adpHelper.textContent='Keine verifizierte Sleeper-ADP vorhanden. Das Expertenpanel bleibt Baseline; Reach und Return werden bewusst konservativ behandelt.'}}
 
 const draftId=v=>(String(v||'').match(/(\d{10,})/)||[])[1]||String(v||'').trim();
-async function jf(url,label,timeoutMs=6500){
+async function jf(url,label,timeoutMs=6500,boone=false){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
-  try{const r=await fetch(url,{cache:'no-store',signal:controller.signal});if(!r.ok)throw new Error(`${label}: HTTP ${r.status}`);return await r.json()}
-  catch(e){if(e?.name==='AbortError')throw new Error(`${label}: Timeout nach ${Math.round(timeoutMs/1000)}s`);throw e}
+  let httpStatus=null,retryAt=null,upstreamFailure=null;
+  try{const r=await fetch(url,{cache:'no-store',signal:controller.signal});
+    if(boone){
+      httpStatus=r.status;if(typeof boone==='object')boone.httpStatus=httpStatus;
+      // Only fixed same-origin error headers; never read an HTTP failure body.
+      if(!r.ok&&[422,502].includes(r.status)){
+        const kind=r.headers?.get('x-pitti-boone-upstream-error'),status=r.headers?.get('x-pitti-boone-upstream-status');
+        if(typeof kind==='string'&&/^HTTP_[45]\d{2}$/.test(kind)&&status===kind.slice(5))upstreamFailure={failureType:kind,upstreamStatus:Number(status)};
+        else if(['TIMEOUT','NETWORK_ERROR','HTML_TOO_LARGE','HTML_BODY_MISSING'].includes(kind)&&status===null)upstreamFailure={failureType:kind,upstreamStatus:null};
+      }
+      if(!r.ok){const raw=r.headers?.get('retry-after'),now=Date.now();let delay=null;
+        if(typeof raw==='string'&&/^\d{1,6}$/.test(raw))delay=Number(raw)*1000;
+        else if(typeof raw==='string'&&/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(raw)){const date=Date.parse(raw);if(Number.isFinite(date)&&new Date(date).toUTCString()===raw)delay=date-now;}
+        if(Number.isFinite(delay)&&delay>=0&&delay<=7*86400000)retryAt=now+delay;
+      }
+    }
+    if(!r.ok){if(boone)throw Object.assign(new Error('BOONE_REQUEST_FAILED'),{booneFailure:{stage:'http',httpStatus,retryAt,...(upstreamFailure?{upstreamFailure}:{})}});throw new Error(`${label}: HTTP ${r.status}`);}
+    return await r.json();
+  }
+  catch(e){if(boone){if(e?.booneFailure)throw e;throw Object.assign(new Error('BOONE_REQUEST_FAILED'),{booneFailure:{stage:e?.name==='AbortError'?'timeout':e?.name==='SyntaxError'?'schema':'network',httpStatus,retryAt}});}if(e?.name==='AbortError')throw new Error(`${label}: Timeout nach ${Math.round(timeoutMs/1000)}s`);throw e}
   finally{clearTimeout(timer)}
 }
 async function fetchDraft(id){const bust=`${Date.now()}-${Math.random().toString(36).slice(2)}`;const[draft,picks,players]=await Promise.all([jf(`${S}/draft/${id}?_=${bust}`,'Draft'),jf(`${S}/draft/${id}/picks?_=${bust}`,'Picks'),jf(`${S}/players/nfl?_=${bust}`,'Spieler',9000)]);return{draft,picks,players}}
@@ -2215,9 +2337,15 @@ async function runSeasonSurface(label,render,statusEl,listEl){
   const trace=typeof seasonRenderPassCurrent==='function'?seasonRenderPassCurrent.diagnostic:null;
   const stage=({'Aufstellung':'lineup','FA-vs-Roster':'fa','Trades':'trade','Waiver/FA':'waiver','Action Board':'action'})[label];
   trace?.record('STAGE_START',{stage});
-  try{await render();trace?.record('STAGE_DONE',{stage});return{ok:true,label}}
+  if(statusEl){statusEl.className='notice';statusEl.textContent=label+' wird berechnet · noch kein Ergebnis, keine Aktion freigegeben.';}
+  if((stage==='fa'||stage==='trade')&&els.waiverStatus){els.waiverStatus.className='notice';els.waiverStatus.textContent=stage==='fa'?'Waiver/FA wird berechnet · noch kein Ergebnis, keine Aktion freigegeben.':'Trades werden berechnet · Waiver-Prüfung noch nicht abgeschlossen; keine Aktion freigegeben.';}
+  let tradeJob;
+  try{const pending=render();if(stage==='trade')tradeJob=seasonTradeDiagnostic.active;const value=await pending;trace?.record('STAGE_DONE',{stage});return{ok:true,label,value}}
   catch(e){
     trace?.record('STAGE_ERROR',{stage,reason:e?.message==='SEASON_RENDER_SUPERSEDED'?'SUPERSEDED':'UNEXPECTED_ERROR',errorType:e?.name});
+    // An older rejected promise must not clear a newer Trade publication.
+    if(stage==='trade'&&tradeJob&&seasonTradeDiagnostic.active!==tradeJob)return{ok:false,label,reason:'SEASON_RENDER_SUPERSEDED'};
+    if(stage==='trade'&&typeof seasonTradeDiagnostic==='function'){seasonTradeDiagnostic.state=e?.message==='SEASON_RENDER_SUPERSEDED'?'SUPERSEDED':'FAILED';seasonTradeDiagnostic.binding=null;}
     const reason=e?.message||String(e);console.error('PITTI season surface failed',label,e);
     if(statusEl){statusEl.className='notice bad';statusEl.textContent=label+' FAIL-CLOSED · '+reason+' · keine Aktion freigegeben.';}
     if(listEl)listEl.innerHTML='';
@@ -2232,7 +2360,13 @@ function blockSeasonDependentSurface(label,reason,statusEl,listEl){
 const SEASON_LIVE_REFRESH_MS=240000,SEASON_LIVE_RETRY_MS=60000,SEASON_PLAYERS_MAX_AGE_MS=6*60*60*1000;
 
 const SEASON_DIRECTORY_CACHE='pitti-player-directory-v1',SEASON_DIRECTORY_URL='/api/season-players',SEASON_DIRECTORY_BYTES=2*1024*1024;
-function seasonUiYield(){return new Promise(resolve=>setTimeout(resolve,0));}
+function seasonUiYield(){
+  // Native continuations avoid nested-timer clamping; periodically yield to the
+  // timer queue too, so refresh/cancellation and input timers cannot starve.
+  const clock=globalThis.performance,now=typeof clock?.now==='function'?clock.now():NaN;
+  if(typeof globalThis.scheduler?.yield==='function'&&Number.isFinite(now)&&Number.isFinite(seasonUiYield.timerAt)&&now>=seasonUiYield.timerAt&&now-seasonUiYield.timerAt<16)return globalThis.scheduler.yield();
+  return new Promise(resolve=>setTimeout(()=>{seasonUiYield.timerAt=typeof clock?.now==='function'?clock.now():NaN;resolve();},0));
+}
 function seasonDirectoryFresh(snapshot,now=Date.now()){return snapshot?.schema==='pitti.players.v1'&&Number.isFinite(snapshot.fetchedAt)&&snapshot.fetchedAt<=now&&now-snapshot.fetchedAt<SEASON_PLAYERS_MAX_AGE_MS&&snapshot.players&&typeof snapshot.players==='object'&&!Array.isArray(snapshot.players);}
 async function seasonDirectoryDecode(response){
   if(!response?.ok)throw Error('PLAYER_DIRECTORY_HTTP');
@@ -2288,6 +2422,10 @@ seasonRenderPassCurrent.diagnostic=(()=>{
     revision:seasonRenderRevision,queued:seasonRenderQueued,running:seasonRenderRunning,lastCompletedStage,events:events.map(e=>({...e}))})};
 })();
 function seasonClearDecisionSurfaces(message='HOLD · Berechnung ausstehend oder überholt; keine Aktion freigegeben.'){
+  if(typeof seasonTradeDiagnostic==='function')seasonTradeDiagnostic.state='SUPERSEDED';
+  if(els.rosterBenchList)delete els.rosterBenchList.briefingLineup;
+  const briefingPlan=typeof $==='function'&&$('seasonBriefingLineup');
+  if(briefingPlan)briefingPlan.textContent='Aufstellungsentscheidung ausstehend.';
   lastPostDraftPairs=[];
   for(const [status,list] of [[els.rosterBenchStatus,els.rosterBenchList],[els.rosterFaStatus,els.rosterFaList],[els.tradeStatus,els.tradeList],[els.waiverStatus,els.waiverList],[els.seasonActionStatus,els.seasonActionList]]){
     if(list)list.innerHTML='';
@@ -2298,23 +2436,39 @@ function seasonRenderPassCurrent(c,revision,deadline){
   if(lastDraftContext===c&&seasonRenderRevision===revision&&Date.now()<deadline)return true;
   seasonRenderPassCurrent.diagnostic?.record('ABORT',{context:c,revision,deadline,reason:lastDraftContext!==c?'CONTEXT_REPLACED':seasonRenderRevision!==revision?'REVISION_CHANGED':'DEADLINE_EXPIRED'});
   seasonClearDecisionSurfaces();
-  if(lastDraftContext===c&&seasonRenderRevision===revision&&Date.now()>=deadline){
-    // One expiry retry per externally requested generation; never reuse old results.
-    const retry=seasonRenderPassCurrent.expiryRetry;
-    if(retry?.context!==c||retry.revision!==revision){
-      seasonRenderPassCurrent.expiryRetry={context:c,revision};seasonRenderQueued=true;
-      seasonRenderPassCurrent.diagnostic?.record('EXPIRY_RETRY',{context:c,revision,deadline});
-    }else{seasonClearDecisionSurfaces('HOLD · Evidenz während der Berechnung erneut abgelaufen; bitte aktualisieren. Keine Aktion freigegeben.');seasonRenderPassCurrent.diagnostic?.record('RETRY_LIMIT',{context:c,revision,deadline});}
-  }
   return false;
 }
-function queueSeasonRerender(resume=false,trigger='unspecified'){
-  seasonRenderQueued=true;if(!resume)seasonRenderRevision++;
+// Passive source/render events invalidate decisions, but never schedule full work.
+let seasonInputIdentity=null,seasonCompletedDeadline=0,seasonManualPromise=null;
+function seasonSemanticIdentity(value){
+  const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+  return JSON.stringify(canonical(value));
+}
+function seasonCurrentInputIdentity(){
+  const c=lastDraftContext;
+  return seasonSemanticIdentity([{...c?.season,generated_at:null},c?.players,c?.seasonRows,c?.rankedAvailable,seasonTradeInputIdentity(),seasonWaiverResearchIdentity(),
+    ['v190_seasonEvidence','v190_gameContext','v190_roleGraphs'].map(k=>store.get(k,[]))]);
+}
+function queueSeasonRerender(beforeWrite=false,trigger='unspecified'){
+  const identity=beforeWrite?null:seasonCurrentInputIdentity(),expired=seasonCompletedDeadline>0&&Date.now()>=seasonCompletedDeadline;
   seasonRenderPassCurrent.diagnostic?.record('REQUEST',{trigger});
+  if(!beforeWrite&&identity===seasonInputIdentity&&!expired)return false;
+  seasonInputIdentity=identity;seasonCompletedDeadline=0;seasonRenderRevision++;
   seasonClearDecisionSurfaces();
-  if(seasonRenderRunning)return;
-  seasonRenderRunning=true;
-  void (async()=>{try{do{await seasonUiYield();seasonRenderQueued=false;await rerenderPostDraftFromContext();}while(seasonRenderQueued);}finally{seasonRenderRunning=false;seasonRenderPassCurrent.diagnostic?.record('DRAIN_END');}})().catch(error=>{seasonRenderPassCurrent.diagnostic?.record('ERROR',{reason:'UNEXPECTED_ERROR',errorType:error?.name});console.error('Season rerender failed',error);});
+  return true;
+}
+async function requestSeasonComputation(){
+  if(seasonRenderRunning||!lastDraftContext?.players)return false;
+  queueSeasonRerender(false,'manual');
+  seasonRenderRunning=true;seasonRenderQueued=false;
+  try{return await rerenderPostDraftFromContext();}
+  catch(error){seasonClearDecisionSurfaces();seasonRenderPassCurrent.diagnostic?.record('ERROR',{reason:'UNEXPECTED_ERROR',errorType:error?.name});return false;}
+  finally{seasonRenderRunning=false;seasonRenderPassCurrent.diagnostic?.record('DRAIN_END');}
+}
+function manualSeasonUpdate(operation){
+  if(seasonManualPromise)return seasonManualPromise;
+  seasonManualPromise=refreshOpenSeasonBriefingAfter(async()=>{await operation();while(seasonRenderRunning)await seasonUiYield();await requestSeasonComputation();}).finally(()=>{seasonManualPromise=null;});
+  return seasonManualPromise;
 }
 
 let seasonLiveRefreshPromise=null,seasonLiveRefreshAttempt=0;
@@ -2342,10 +2496,12 @@ function refreshSeasonLiveRoster({force=false,trigger='timer'}={}){
       if(!rows||!available?.length||!seasonRosterAuthority(rows,season,season.roster_id))throw new Error('LIVE_ROSTER_MODEL_INVALID');
       if(lastDraftContext!==c)return{ok:false,skipped:'context-replaced'};
       if(Number(season.transaction_round)===Number(c.season?.transaction_round)&&c.season?.current_nfl_week)season.current_nfl_week=c.season.current_nfl_week;
-      lastDraftContext={...c,season,players,playersLoadedAt,seasonRows:rows,rankedAvailable:available,availableDST,availableK};
+      const next={...c,season,players,playersLoadedAt,seasonRows:rows,rankedAvailable:available,availableDST,availableK};
+      // Preserve object identity for equivalent live responses; never extend an existing result deadline.
+      if(seasonSemanticIdentity([{...c.season,generated_at:null},c.players])===seasonSemanticIdentity([{...season,generated_at:null},players]))Object.assign(c,next);else lastDraftContext=next;
       refreshSeasonActualScores(season);
       void refreshSeasonWrMatchup(season);
-      if(typeof refreshSeasonDecisionSources==='function')void refreshSeasonDecisionSources(season);
+      if(typeof refreshSeasonDecisionSources==='function')await refreshSeasonDecisionSources(season);
       queueSeasonRerender(false,'live');scheduleSeasonDecisionExpiry();
       if(els.seasonLiveStateStatus){els.seasonLiveStateStatus.className='notice ok';els.seasonLiveStateStatus.textContent='Live-Kader direkt von Sleeper aktualisiert.';}
       return{ok:true,trigger};
@@ -2419,7 +2575,10 @@ async function bootstrapSeasonWorkspace({force=false}={}){
     lastPostDraftPairs=[];
     refreshSeasonActualScores(season);
     void refreshSeasonWrMatchup(season);
-    if(typeof refreshSeasonDecisionSources==='function')void refreshSeasonDecisionSources(season);
+    if(typeof refreshSeasonDecisionSources==='function')await refreshSeasonDecisionSources(season);
+    // Hydrate the existing startup source lanes before the single initial computation.
+    if(typeof refreshSeasonRankings==='function')await Promise.allSettled([refreshSeasonRankings({auto:true}),refreshTradeValues({auto:true})]);
+    seasonInputIdentity=seasonCurrentInputIdentity();
     stage='season-surfaces';seasonRenderRunning=true;
     const renderContext=lastDraftContext,renderRevision=seasonRenderRevision,renderDeadline=seasonDecisionDeadline(renderContext,Date.now());
     seasonRenderPassCurrent.diagnostic?.record('PASS_START',{stage:'bootstrap',context:renderContext,revision:renderRevision,deadline:renderDeadline});
@@ -2427,7 +2586,7 @@ async function bootstrapSeasonWorkspace({force=false}={}){
     for(const el of [els.waiverList,els.tradeList,els.seasonActionList])if(el)el.innerHTML='';
     await seasonUiYield();
     if(!current())return{ok:false,skipped:'render-superseded'};
-    await runSeasonSurface('Aufstellung',()=>renderRosterBenchAudit(rows,players,total,true),els.rosterBenchStatus,els.rosterBenchList);
+    const lineupLane=await runSeasonSurface('Aufstellung',()=>renderRosterBenchAudit(rows,players,total,true),els.rosterBenchStatus,els.rosterBenchList);
     await seasonUiYield();
     if(!current())return{ok:false,skipped:'render-superseded'};
     const faLane=await runSeasonSurface('FA-vs-Roster',()=>renderRosterFaAudit(rows,available||[],true,{render:false,cooperative:true}),els.rosterFaStatus,els.rosterFaList);
@@ -2447,6 +2606,12 @@ async function bootstrapSeasonWorkspace({force=false}={}){
     }
     if(!current())return{ok:false,skipped:'render-superseded'};
     updateStatus();renderSeasonRankingFreshness();
+    seasonCompletedDeadline=renderDeadline;
+  if(els.rosterBenchList){
+    els.rosterBenchList.briefingLineup=lineupLane?.value?{plan:lineupLane.value,context:renderContext,revision:renderRevision,deadline:renderDeadline}:null;
+    const open=typeof $==='function'&&$('seasonBriefingOutput');
+    if(open?.hidden===false)renderSeasonBriefing();
+  }
     scheduleSeasonDecisionExpiry();
     localStorage.setItem('v118_seasonBootstrapAt',String(Date.now()));
     if(els.seasonLiveStateStatus){els.seasonLiveStateStatus.className='notice ok';els.seasonLiveStateStatus.textContent='Live-Kader direkt von Sleeper aktualisiert.';}
@@ -2461,7 +2626,7 @@ async function bootstrapSeasonWorkspace({force=false}={}){
     if(els.seasonLiveStateStatus){els.seasonLiveStateStatus.className='notice bad';els.seasonLiveStateStatus.textContent='Kader-Aktualisierung fehlgeschlagen · '+reason;}
     return{ok:false,error:reason};
   }finally{
-    seasonBootstrapBusy=false;seasonRenderRunning=false;if(seasonRenderQueued)queueSeasonRerender(true,'bootstrap-handoff');
+    seasonBootstrapBusy=false;seasonRenderRunning=false;seasonRenderQueued=false;
     if(els.seasonRefreshLiveBtn){els.seasonRefreshLiveBtn.disabled=false;els.seasonRefreshLiveBtn.textContent='Kader aktualisieren';}
     seasonBootstrapWatchdogClear(bootstrapWatchdogToken);
     renderSeasonLiveStateFreshness(els.seasonLiveStateStatus?.textContent||'');
@@ -3574,6 +3739,23 @@ function renderRosterBenchAudit(rows,players,current,draftComplete){
 
   const advanced=typeof $==='function'?$('seasonOptimizerDetails'):null;if(advanced)advanced.textContent=JSON.stringify({decisionEngine:decisionApi?seasonDecisionDiagnostic(active):null,decisionEvidence:decisions,decisionCalls:result?.decisionCalls,week,gameValid,complete,presentation:lean||presentation,currentAssignments,optimalAssignments:result?.lineup?.assignments?.map(x=>({slot:x.slot,player:x.player?.p?.name})),alternatives:result?.alternatives,missingProjection:missingProjection.map(x=>x.p.name),missingRank:missingRank.map(x=>x.p.name),changes:changes.map(m=>({slot:m.slot,start:m.start.p.name,sit:m.sit.p.name,delta:m.delta,startEvidence:m.startEvidence,sitEvidence:m.sitEvidence}))},null,2);
   els.rosterBenchList.innerHTML=unavailable+hold+(cards||(!hold&&!unavailable?'<div class="notice">Entscheidungsevidence offen · aktuelle Aufstellung prüfen.</div>':''));
+  if(complete&&gameValid&&!missingProjection.length&&lean&&presentation.status!=='OPEN')return seasonBriefingLineup(result,active);
+}
+function seasonBriefingLineup(result,active){
+  const assignments=result.lineup.assignments,starters=new Set(),slots=[];
+  for(const {slot,player,evidence} of assignments){
+    const id=String(player?.p?.id||'');
+    if(!id||!player.p.name||starters.has(id)||!evidence||evidence.locked||evidence.available!==true)return null;
+    starters.add(id);slots.push({slot,name:player.p.name});
+  }
+  if(!slots.length)return null;
+  const bench=active.filter(x=>['QB','RB','WR','TE'].includes(x.p.pos)&&!starters.has(String(x.p.id)));
+  const names=new Map(active.map(x=>[String(x.p.id),x.p.name])),holds=new Map();
+  for(const call of result.decisionCalls||[]){
+    if(call.action!=='HOLD'||call.reason!=='ZU_KNAPP'||call.winner!==call.sitId||!starters.has(call.sitId)||!bench.some(x=>String(x.p.id)===call.startId))continue;
+    holds.set(JSON.stringify([call.sitId,call.startId]),{starter:names.get(call.sitId),alternative:names.get(call.startId),margin:call.nearTie,forAlternative:call.reasonsFor,forStarter:call.reasonsAgainst});
+  }
+  return{slots,bench:bench.map(x=>x.p.name),holds:[...holds.values()]};
 }
 function postDraftRosterCounts(rows){
   const c={QB:0,RB:0,WR:0,TE:0};for(const x of rows)if(c[x.p?.pos]!=null)c[x.p.pos]++;return c;
@@ -3676,6 +3858,7 @@ async function seasonRunWork(work,c=lastDraftContext,revision=seasonRenderRevisi
   finally{work.return?.();}
 }
 function seasonFaWork(rows,rankedAvailable){return(function*(){
+  const diagnosticBinding=typeof seasonWaiverDiagnosticBinding==='function'?seasonWaiverDiagnosticBinding():null;
   const counts={...postDraftRosterCounts(rows.filter(x=>x.seasonStatus==='ACTIVE')),rows,season:lastDraftContext?.season};
   const liveSeason=rows.some(x=>x?.seasonStatus);
   const drops=rows.filter(x=>['QB','RB','WR','TE'].includes(x.p?.pos)).filter(x=>!liveSeason||x.seasonStatus==='ACTIVE').filter(x=>liveSeason||((Number(x.pk?.pick_no)||999)>80&&(!x.r||Number(x.r?.rank)>90))).map(x=>({...x,capitalScore:liveSeason?seasonRosterCapitalScore(x):rosterBenchCapitalScore(x)})).sort((a,b)=>b.capitalScore-a.capitalScore);
@@ -3688,16 +3871,31 @@ function seasonFaWork(rows,rankedAvailable){return(function*(){
   const priority=x=>x.action==='CLEAR ADD'?2:x.action==='WATCH'?1:0;
   const compare=(a,b)=>priority(b)-priority(a)||(b.structural.utility??-Infinity)-(a.structural.utility??-Infinity)||b.score-a.score;
   let units=0;
-  for(const fa of fas){let best=null;for(const drop of drops){if(!seasonLegalDrop(drop,fa,rows))continue;const z=postDraftSwapScore(drop,fa,counts);if(!best||compare(z,best)<0)best=z;if(++units%4===0)yield;}if(best)pairs.push(best);}
+  // Observe existing comparisons only: no extra scoring, provider reads or admission effect.
+  const text=v=>typeof v==='string'?v.replace(/[\u0000-\u001f]/g,'').slice(0,100):null;
+  const id=v=>/^[A-Za-z0-9_-]{1,80}$/.test(String(v??''))?String(v):null;
+  const number=v=>Number.isFinite(v)?v:null;
+  const summary=z=>z?{dropPlayerId:id(z.drop.p.id),dropName:text(z.drop.p.name),action:text(z.action),utility:number(z.structural?.utility),score:number(z.score),capitalOrder:drops.indexOf(z.drop),capitalScore:number(z.drop.capitalScore),blocker:text(z.structural?.diagnostic?.reason),dropValue:z.structural?.dropValue?.diagnostic??null}:null;
+  const decidingKey=(a,b)=>!b?'ONLY_EVALUATED_PAIR':priority(a)!==priority(b)?'ACTION_PRIORITY':(a.structural.utility??-Infinity)!==(b.structural.utility??-Infinity)?'STRUCTURAL_UTILITY':a.score!==b.score?'COMPOSITE_SCORE':'CAPITAL_ORDER_TIE';
+  let faIndex=0;
+  for(const fa of fas){let best=null,runner=null,bestPositive=null,bestHold=null,evaluated=0,illegal=0;const reasons={};
+    for(const drop of drops){if(!seasonLegalDrop(drop,fa,rows)){illegal++;continue;}const z=postDraftSwapScore(drop,fa,counts);evaluated++;
+      const reason=text(z.structural?.diagnostic?.reason)||'UNKNOWN';reasons[reason]=(reasons[reason]||0)+1;
+      if(z.action==='HOLD'){if(!bestHold||compare(z,bestHold)<0)bestHold=z;}else if(!bestPositive||compare(z,bestPositive)<0)bestPositive=z;
+      if(!best||compare(z,best)<0){runner=best;best=z;}else if(!runner||compare(z,runner)<0)runner=z;
+      if(++units%4===0)yield;
+    }
+    if(best){Object.defineProperty(best,'selectionDiagnostic',{value:{addPlayerId:id(fa.p.id),addName:text(fa.p.name),addPosition:text(fa.p.pos),faOrder:faIndex,evaluated,structurallyExcluded:illegal,reasons,winner:summary(best),runnerUp:summary(runner),bestPositive:summary(bestPositive),bestHold:summary(bestHold),decidingKey:decidingKey(best,runner)}});pairs.push(best);}faIndex++;
+  }
   pairs.sort(compare);
 
-  return{fas,pairs,drops};
+  return{fas,pairs,drops,diagnosticBinding};
 })();}
 function seasonTradeOfferWork(mine,opponent,target){return(function*(){
   // Six live skill assets per side before expansion: at most 126 evaluations per target.
   const pool=rows=>rows.filter(x=>x.seasonStatus==='ACTIVE'&&['QB','RB','WR','TE'].includes(x.p.pos)).sort((a,b)=>opponent.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===a.p.pos).length-opponent.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===b.p.pos).length||mine.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===b.p.pos).length-mine.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===a.p.pos).length).slice(0,6);
-  const sells=pool(mine),seconds=pool(opponent).filter(x=>String(x.p.id)!==String(target.p.id)).slice(0,5),offers=[];
-  const funnel={evaluations:0,legal:0,scored:0,evidence:0,utility:0,acceptance:0,credible:0,combined:0,admitted:0,withoutCredible:0,rankingOnly:0,packages:[],topSuppressed:[]};
+  const sells=pool(mine),seconds=pool(opponent).filter(x=>String(x.p.id)!==String(target.p.id)).slice(0,5),offers=[],advisories=[];
+  const funnel={categories:{},blockers:[],evaluations:0,legal:0,scored:0,evidence:0,utility:0,acceptance:0,credible:0,combined:0,admitted:0,withoutCredible:0,rankingOnly:0,packages:[],topSuppressed:[]};
   const oppNeeds=['RB','WR','TE','QB'].map(pos=>({pos,count:opponent.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===pos).length}));
   let units=0;
   for(let i=0;i<sells.length;i++){
@@ -3705,14 +3903,25 @@ function seasonTradeOfferWork(mine,opponent,target){return(function*(){
     for(const gives of giving)for(const gets of [[target],...seconds.map(x=>[target,x])]){
       const decision=seasonTradeDecision(mine,opponent,gives,gets,lastDraftContext?.season);
       funnel.evaluations++;funnel.packages.push(gives.map(x=>x.p.id).sort().join(',')+'>'+gets.map(x=>x.p.id).sort().join(','));
-      if(!['CAPACITY_BLOCKED','STRUCTURAL_BLOCKED','TEMPORAL_STATE_UNVERIFIED','DRAFT_PREFERENCE_UNRESOLVED'].includes(decision.status))funnel.legal++;
-      if(Number.isFinite(decision.ourUtility)){funnel.scored++;const utility=decision.ourUtility>.5,acceptance=decision.acceptance?.score>=18,credible=decision.credible===true;funnel.utility+=!utility;funnel.acceptance+=!acceptance;funnel.credible+=!credible;funnel.combined+=!utility||!acceptance||!credible;funnel.admitted+=decision.actionable;funnel.withoutCredible+=utility&&acceptance;funnel.rankingOnly+=utility;if(utility&&!decision.actionable)funnel.topSuppressed.push({give:gives.map(x=>x.p.id),get:gets.map(x=>x.p.id),utility:decision.ourUtility,acceptance:decision.acceptance?.score,credible,reason:decision.status});}else funnel.evidence++;
+      if(decision.diagnostic?.legal===true)funnel.legal++;
+      const category=decision.diagnostic?.category||'UNAVAILABLE';funnel.categories[category]=(funnel.categories[category]||0)+1;
+      // Dedicated bounded evidence samples cannot be crowded out by lock/legality examples.
+      if(category==='EVIDENCE_BLOCKED'){
+        const id=x=>/^[A-Za-z0-9_-]{1,80}$/.test(String(x??''))?String(x):null;
+        const sample={roster:id(lastDraftContext?.season?.ownership?.[String(gets[0]?.p?.id)]?.roster_id),give:gives.map(x=>id(x.p.id)).sort(),get:gets.map(x=>id(x.p.id)).sort()};
+        const key=JSON.stringify(sample),samples=funnel.evidenceSamples||(funnel.evidenceSamples=[]),prior=samples.find(x=>x.key===key);
+        if(prior)prior.occurrences++;
+        else if(samples.length<4)samples.push({...sample,key,occurrences:1,blockers:(decision.diagnostic.blockers||[]).slice(0,4).map(x=>seasonTradeBlocker(x.reason,{p:{id:x.playerId,name:x.player,team:x.team}},x.phase,x.evidence))});
+      }
+      for(const blocker of decision.diagnostic?.blockers||[])if(funnel.blockers.length<8&&!funnel.blockers.some(x=>JSON.stringify(x)===JSON.stringify(blocker)))funnel.blockers.push(blocker);
+      if(Number.isFinite(decision.ourUtility)){funnel.scored++;const utility=decision.ourUtility>.5,acceptance=decision.acceptance?.score>=18,credible=decision.credible===true;funnel.utility+=!utility;funnel.acceptance+=!acceptance;funnel.credible+=!credible;funnel.combined+=!utility||!acceptance||!credible;funnel.admitted+=decision.actionable;funnel.withoutCredible+=utility&&acceptance;funnel.rankingOnly+=utility;if(utility&&!decision.actionable)funnel.topSuppressed.push({give:gives.map(x=>x.p.id),get:gets.map(x=>x.p.id),utility:decision.ourUtility,acceptance:decision.acceptance?.score,credible,reason:decision.status});}else if(category==='EVIDENCE_BLOCKED')funnel.evidence++;
       if(decision.actionable)offers.push({give:gives[0],gives,gets,fairness:decision.fairnessPct,opponentUtility:decision.opponentGain,ourCost:decision.ourGain,acceptance:decision.acceptance,decision});
+      else if(decision.status==='ACCEPTANCE_UNSUPPORTED'&&decision.ourUtility>.5){advisories.push({gives,gets,decision,mine,opponent,context:lastDraftContext});advisories.sort((a,b)=>b.decision.ourUtility-a.decision.ourUtility);advisories.length=Math.min(advisories.length,3);}
       if(++units%4===0)yield;
     }
   }
   offers.sort((a,b)=>(b.acceptance?.score??0)-(a.acceptance?.score??0)||(b.decision.ourUtility??0)-(a.decision.ourUtility??0)||a.fairness-b.fairness||a.gives.map(x=>x.p.id).join().localeCompare(b.gives.map(x=>x.p.id).join()));
-  funnel.topSuppressed.sort((a,b)=>b.utility-a.utility);funnel.topSuppressed=funnel.topSuppressed.slice(0,3);return{oppNeeds,offers:offers.slice(0,12),evaluated:units,funnel};
+  funnel.topSuppressed.sort((a,b)=>b.utility-a.utility);funnel.topSuppressed=funnel.topSuppressed.slice(0,3);return{oppNeeds,offers:offers.slice(0,12),advisories,evaluated:units,funnel};
 })();}
 function seasonTradeTargetPool(roster,mine,live){
   // Six targets: current market leaders plus evidence-backed position coverage.
@@ -3756,16 +3965,18 @@ function renderRosterFaAudit(rows,rankedAvailable,draftComplete,opts={render:tru
   if(opts.cooperative&&draftComplete){lastPostDraftPairs=[];return seasonRunWork(seasonFaWork(rows,rankedAvailable)).then(prepared=>renderRosterFaAudit(rows,rankedAvailable,draftComplete,{...opts,cooperative:false,prepared}));}
   if(opts.render&&(!els.rosterFaStatus||!els.rosterFaList))return;
   if(!draftComplete){els.rosterFaStatus.className='notice';els.rosterFaStatus.textContent='FA-Vergleich wird nach Draftabschluss aktiv.';els.rosterFaList.innerHTML='';return;}
-  const {fas,pairs,drops}=opts.prepared||seasonDrainWorkSync(seasonFaWork(rows,rankedAvailable));
+  const {fas,pairs,drops,diagnosticBinding}=opts.prepared||seasonDrainWorkSync(seasonFaWork(rows,rankedAvailable));
   if(rankedAvailable.length>0&&fas.length===0){
     lastPostDraftPairs=[];
+    lastPostDraftPairs.advisoryContext=lastDraftContext;
+    lastPostDraftPairs.diagnosticBinding=diagnosticBinding;
     if(!opts.render)return;
     els.rosterFaStatus.className='notice warn';
     els.rosterFaStatus.textContent=`FA-vs-Roster v2 · Live FA-Pool ${rankedAvailable.length} Spieler erkannt · Expertenrankings für den FA-Vergleich noch nicht verfügbar · kein HOLD/ADD-Urteil.`;
     els.rosterFaList.innerHTML='<div class="notice warn"><b>FA-POOL LIVE, RANKINGS NOCH NICHT BEREIT</b> · Ownership-Sync ist gültig; Bewertung wird nach Ranking-Hydration automatisch neu gerechnet.</div>';
     return;
   }
-  const surfaced=pairs.filter(x=>x.action!=='HOLD').slice(0,5);lastPostDraftPairs=pairs.slice(0,20);
+  const surfaced=pairs.filter(x=>x.action!=='HOLD').slice(0,5);lastPostDraftPairs=pairs.slice(0,20);lastPostDraftPairs.advisoryContext=lastDraftContext;lastPostDraftPairs.diagnosticBinding=diagnosticBinding;
   if(!opts.render){if(els.rosterFaStatus){els.rosterFaStatus.style.display='none';}if(els.rosterFaList){els.rosterFaList.style.display='none';els.rosterFaList.innerHTML='';}return;}
   const panelAge=Number(store.get('v7_lastRankingUpdate',0)),adpAge=Number(adpMeta.updated||0);
   const provenance=`Panel ${panelAge?new Date(panelAge).toLocaleString('de-DE'):'Zeit unbekannt'} · Sleeper-ADP ${adpAge?new Date(adpAge).toLocaleString('de-DE'):'Zeit unbekannt'} · Research Cache append-only`;
@@ -3794,7 +4005,14 @@ function seasonDstEvidence(p,season,week,now){
     const dst=store.get('pitti.weekly-dst.v1.current',null),records=dst?.season===context.season&&dst.week===week&&dst.status==='AVAILABLE'?(dst.records||[]).filter(r=>seasonDstTeam(r.team)===team):[];
     const mapped=projection.status==='VERIFIED'?projection:records.length===1&&globalThis.PittiWeeklyEvidenceV2?.weeklyRecordChronology?.(records[0],context,now)?seasonEvidenceValue(records,records[0].playerId,'projected_points',context,now):projection;
     const missing=[];if(game?.locked)missing.push('LOCKED / Spiel bereits begonnen');if(mapped.status!=='VERIFIED')missing.push('verifizierte D/ST-Projektion');if(!game)missing.push('frischer kanonischer Gegner-/Spielkontext');if(game&&mapped.gameId&&String(mapped.gameId)!==String(game.eventId))missing.push('übereinstimmende Spiel-ID');
-    return{available:missing.length===0,projection:mapped.value,opponent:game?.opponent||null,missing,source:mapped.sourceId||null,verifiedAt:mapped.verifiedAt||null,optional:'Team Total / Wetter nicht bewertet; kein Einfluss auf den Projektionsvergleich'};
+    const odds=game?.vegas,own=game?.impliedTeamTotal,opponent=game?.home?odds?.awayImpliedTotal:odds?.homeImpliedTotal,spread=game?.spread;
+    const verifiedLine=odds?.status==='VERIFIED'&&!game.locked&&odds.sourceId==='espn_current_odds'&&odds.eventId===game.eventId&&
+      odds.sourceUrl===game.sourceUrl&&odds.provider&&Number.isFinite(odds.verifiedAt)&&odds.verifiedAt<=now&&Number.isFinite(odds.expiresAt)&&
+      odds.expiresAt>now&&odds.expiresAt<=odds.verifiedAt+1800000&&[own,opponent,spread,odds.total].every(Number.isFinite)&&
+      own>=0&&opponent>=0&&own+opponent===odds.total&&opponent-own===spread;
+    const formatTotal=value=>Number.isInteger(value)?value.toFixed(1):String(value);
+    const marketContext=verifiedLine?'Implizite Punkte: '+team+' '+formatTotal(own)+' · Gegner '+game.opponent+' '+formatTotal(opponent)+' · Spread '+team+' '+(spread>0?'+':'')+spread+' · O/U '+odds.total:null;
+    return{marketContext,available:missing.length===0,projection:mapped.value,opponent:game?.opponent||null,missing,source:mapped.sourceId||null,verifiedAt:mapped.verifiedAt||null,optional:'Team Total / Wetter nicht bewertet; kein Einfluss auf den Projektionsvergleich'};
   }
   const games=store.get('v190_gameContext',[]),matching=(Array.isArray(games)?games:[]).filter(g=>String(g.playerId)===String(p.id)&&g.season===context.season&&g.week===week);
   const valid=matching.filter(g=>g.status==='VERIFIED'&&g.sourceId&&/^https:\/\//.test(g.sourceUrl||'')&&g.gameId&&g.opponent&&Number.isFinite(g.publishedAt)&&g.publishedAt<=g.verifiedAt&&g.verifiedAt<=now&&now-g.publishedAt<=21600000&&g.expiresAt>now&&g.expiresAt-g.publishedAt<=21600000);
@@ -3849,7 +4067,13 @@ function renderSeasonDstPlanner(c,now=Date.now()){
   const header='<div class="coach-section-title">D/ST · Saisonplanung</div><div class="notice"><b>Aktueller D/ST: '+esc(name)+'</b> · Aktueller Kicker: '+esc(kicker)+'. Kicker nur gegen Kicker; ohne verifizierten Vergleich HOLD.</div>';
   if(!plan.live)return header+'<div class="notice warn">MONITOR · Frische vollständige Live-Sleeper-Ownership und aktiver Kader fehlen.</div>';
   if(!plan.horizons.length)return header+'<div class="notice warn">MONITOR · Verifizierte Sleeper-Woche fehlt.</div>';
-  return header+plan.horizons.map(h=>'<details class="notice" open><summary><b>WEEK '+h.week+' · '+(h.week===plan.week?'JETZT':'VORAUSPLANUNG')+'</b></summary>'+(h.decisions.some(d=>Number.isFinite(d.net))?h.decisions.filter(d=>Number.isFinite(d.net)).slice(0,8).map(d=>'<article class="coach trade-offer-card"><b>'+esc(d.status)+' · '+esc(d.p.name)+'</b><div>W'+h.week+' · '+(d.evidence.available?esc(d.evidence.opponent)+' · '+d.evidence.projection+' Pkt · '+esc(d.evidence.source)+' · '+esc(new Date(d.evidence.verifiedAt).toISOString()):'Evidence fehlt: '+esc(d.evidence.missing.join(', ')))+'</div><div>'+esc(d.missing.length?d.missing.join(' · '):'Netto-Vorteil '+d.net.toFixed(2)+' Pkt; Schwelle '+d.threshold)+'</div><div>'+esc(d.capacity.legal?(d.capacity.drop?'Erforderlicher DROP: '+d.capacity.drop.p.name:'Kein DROP; freier aktiver Platz')+' · Kapazitätskosten '+d.capacity.cost.toFixed(2)+' Pkt':d.capacity.reason)+'</div><div class="tiny">'+esc(d.evidence.optional)+'</div></article>').join(''):'<div>MONITOR · D/ST-Vergleich nicht verfügbar: verifizierte Projektionen, Spielkontext oder legaler Vergleich unvollständig.</div>')+'</details>').join('')+'<div class="tiny">Nur Entscheidungshilfe. Vor Erwerb erneut prüfen; keine automatische Transaktion. STASH hält den aktuellen D/ST und kostet einen zusätzlichen aktiven Platz (0,5 Pkt pro Vorlaufwoche plus verifizierter Lineup-Verlust).</div>';
+  const league=c.season.league, settings=league.settings;
+  const start=settings?.playoff_week_start, teams=settings?.playoff_teams;
+  const playoffStart=typeof c.season.league_id==='string'&&c.season.league_id.trim()!==''&&league.league_id===c.season.league_id&&
+    league.sport==='nfl'&&/^\d{4}$/.test(league.season)&&Number.isInteger(start)&&start>=1&&start<=18&&
+    (teams===undefined||(Number.isInteger(teams)&&teams>=2&&teams<=c.season.league_rosters.length))?start:null;
+  const kickoffNote=playoffStart===plan.week+3?'<div class="notice"><b>WEEK '+playoffStart+' · Playoff-Auftakt</b> · Termin laut Ligaeinstellungen.</div>':'';
+  return header+plan.horizons.map(h=>'<details class="notice" open><summary><b>WEEK '+h.week+' · '+(h.week===plan.week?'JETZT':'VORAUSPLANUNG')+(h.week===playoffStart?' · Playoff-Auftakt':'')+'</b></summary>'+(h.baseline?'<div class="tiny">Roster-D/ST · '+esc(h.baseline.marketContext||'Marktlinie nicht verfügbar')+'</div>':'')+(h.decisions.some(d=>Number.isFinite(d.net))?h.decisions.filter(d=>Number.isFinite(d.net)).slice(0,8).map(d=>'<article class="coach trade-offer-card"><b>'+esc(d.status)+' · '+esc(d.p.name)+'</b><div>W'+h.week+' · '+(d.evidence.available?esc(d.evidence.opponent)+' · '+d.evidence.projection+' Pkt · '+esc(d.evidence.source)+' · '+esc(new Date(d.evidence.verifiedAt).toISOString()):'Evidence fehlt: '+esc(d.evidence.missing.join(', ')))+'</div><div>'+esc(d.missing.length?d.missing.join(' · '):'Netto-Vorteil '+d.net.toFixed(2)+' Pkt; Schwelle '+d.threshold)+'</div><div>'+esc(d.capacity.legal?(d.capacity.drop?'Erforderlicher DROP: '+d.capacity.drop.p.name:'Kein DROP; freier aktiver Platz')+' · Kapazitätskosten '+d.capacity.cost.toFixed(2)+' Pkt':d.capacity.reason)+'</div><div class="tiny">'+esc(d.evidence.marketContext||'Marktlinie nicht verfügbar')+' · '+esc(d.evidence.optional)+'</div></article>').join(''):'<div>MONITOR · D/ST-Vergleich nicht verfügbar: verifizierte Projektionen, Spielkontext oder legaler Vergleich unvollständig.</div>')+'</details>').join('')+kickoffNote+'<div class="tiny">Nur Entscheidungshilfe. Vor Erwerb erneut prüfen; keine automatische Transaktion. STASH hält den aktuellen D/ST und kostet einen zusätzlichen aktiven Platz (0,5 Pkt pro Vorlaufwoche plus verifizierter Lineup-Verlust).</div>';
 }
 const SPECIAL_TEAMS_W1_BASELINE_EXPIRES_AT=Date.parse('2026-09-08T12:00:00Z');
 function historicalSpecialTeamsBaselineAllowed({week,now}={}){
@@ -3899,7 +4123,16 @@ function renderWaiverWorkspace(draftComplete){
   if(!els.waiverStatus||!els.waiverList)return;
   if(lastDraftContext?.season?.ok&&!seasonLiveAuthority(lastDraftContext.season)){els.waiverStatus.className='notice warn';els.waiverStatus.textContent='HOLD · Live-Ownership abgelaufen; Kader neu verifizieren';els.waiverList.innerHTML='';return;}
   if(!draftComplete){els.waiverStatus.className='notice';els.waiverStatus.textContent='Waiver-Priorität wird nach Draftabschluss aktiv.';els.waiverList.innerHTML='';return;}
-  const candidates=lastPostDraftPairs.filter(x=>x.action!=='HOLD'&&x.freshEvidencePresent&&x.score>0).slice(0,8).map(x=>({...x,market:waiverMarketSummary(x,lastDraftContext?.players)}));
+  const research=seasonWaiverResearchIdentity(),boundResearch=lastPostDraftPairs.diagnosticBinding?.research;
+  if(typeof research!=='string'||research!==boundResearch){
+    els.waiverStatus.className='notice warn';
+    els.waiverStatus.textContent='HOLD · Research-Evidenz geändert oder nicht verifizierbar; vollständige Kandidatenauswahl ausstehend.';
+    els.waiverList.innerHTML='';
+    if(typeof research==='string')queueSeasonRerender(false,'waiver-research');
+    return;
+  }
+  const c=lastDraftContext,revision=seasonRenderRevision,deadline=seasonDecisionDeadline(c,Date.now()),storedCount=lastPostDraftPairs.length,currentPairs=seasonWaiverCurrentPairs(lastPostDraftPairs);
+  const candidates=currentPairs.filter(x=>x.action!=='HOLD'&&x.freshEvidencePresent&&x.score>0).slice(0,8).map(x=>({...x,market:waiverMarketSummary(x,lastDraftContext?.players)}));
   const q=candidates.map(x=>({...x,displayAction:x.action==='CLEAR ADD'&&x.market.sufficient&&!x.market.overMarket?'CLEAR ADD':'WATCH'}));
   els.waiverStatus.className=`notice ${q.some(x=>x.displayAction==='CLEAR ADD')?'warn':'ok'}`;
   els.waiverStatus.textContent='Waiver/FA Decision Board v3 · tatsächliche freie Sleeper-Spieler × aktueller PITTI-Kader × verifizierte Weekly Evidence × alle 9 Gegnerkader und deren verbleibendes FAAB. Fehlt eine dieser Evidenzen, bleibt die Entscheidung WATCH/HOLD und ein Gebot wird nicht erfunden.';
@@ -3912,10 +4145,86 @@ function renderWaiverWorkspace(draftComplete){
     const provenance=[x.structural?.reason,h.rosSource?`ROS ${h.rosSource.sourceId} · ${new Date(h.rosSource.publishedAt).toLocaleString('de-DE')}`:'ROS nicht verfügbar',`Live-State ${new Date(lastDraftContext.season.generated_at).toLocaleTimeString('de-DE')}`].filter(Boolean).join(' · ');
     return `<article class="coach waiver-decision-card"><div class="coach-head"><div><h3>${i+1}. ${action}: ADD ${esc(x.fa.p.name)} / DROP ${esc(x.drop.p.name)}</h3><div class="tiny">${x.fa.p.pos} ${x.fa.p.team} für ${x.drop.p.pos} ${x.drop.p.team} · ${urgency} · Confidence ${x.confidence}%</div></div><div class="score">${x.score.toFixed(1)}</div></div><div class="tiny"><b>Horizont:</b> ${horizon}</div><div class="tiny"><b>FAAB:</b> ${faab}</div><div class="tiny"><b>Stärkste Konkurrenz:</b> ${rivals||'nicht belastbar verfügbar'}</div><div class="tiny"><b>Warum:</b> ${esc(provenance)}</div><div class="tiny"><b>Invalidator:</b> ${esc(invalidator)}</div><div class="tiny">Keine automatische Transaktion.</div></article>`;
   }).join('');
-  const skill=cards||'<div class="notice ok"><b>SKILL-POSITION HOLD</b> · Kein evidenzgestützter ADD/DROP-Swap. Fehlende Daten werden nicht durch Draft-Ranks oder Scheingenauigkeit ersetzt.</div>';
-  els.waiverList.innerHTML='<div class="coach-section-title">JETZT ENTSCHEIDEN · SKILL-POSITIONEN</div>'+skill+renderQbOpportunityBoard()+renderSpecialTeamsBoard();
+  const advisory=seasonWaiverAdvisoryHtml(currentPairs,true),scored=currentPairs.filter(x=>Number.isFinite(x.structural?.utility)).length;
+  els.waiverStatus.textContent+=` Gespeicherte Vergleichsauswahl: ${storedCount} Paare; ${currentPairs.length} aktuell geprüft, ${scored} mit berechnetem strukturellem Nutzen; keine vollständige Marktsuche.`;
+  const nonpositive=currentPairs.filter(x=>x.structural?.legal&&Number.isFinite(x.structural.utility)&&x.structural.utility<=0).length;
+  const emptyTitle=!storedCount?'KEINE VERGLEICHE ERZEUGT':nonpositive&&nonpositive===scored?'STRATEGIE-HOLD · KEIN POSITIVER NUTZEN':scored?'HOLD · KEINE AKTUELL BESTÄTIGTE WATCH-OPTION':'KEINE BEURTEILBARE OPTION';
+  const emptyReason=!storedCount?'Kein Vergleichspaar vorhanden: Live-FA-Pool, aktuelle Relevanzbelege und legale aktive Drop-Optionen prüfen.':`${nonpositive} legale Vergleiche mit berechnetem Nutzen ≤ 0; ${scored-nonpositive} weitere berechnete Vergleiche ohne aktuell bestätigte Freigabe oder WATCH-Ausgabe; ${storedCount-scored} Vergleiche mangels erforderlicher Evidenz oder Legalität nicht beurteilbar. Neue Evidenz oder geänderten Kader erneut prüfen. Keine Aktion freigegeben.`;
+  const skill=(cards||'')+advisory||`<div class="notice warn"><b>${emptyTitle}</b> · ${emptyReason}</div>`;
+  const heading=q.some(x=>x.displayAction==='CLEAR ADD')?'JETZT ENTSCHEIDEN':q.length?'BEOBACHTEN':advisory?'RECHERCHE · HOLD':'HOLD';
+  const completeHtml='<div class="coach-section-title">'+heading+' · SKILL-POSITIONEN</div>'+skill+renderQbOpportunityBoard()+renderSpecialTeamsBoard();
+  if(c!==lastDraftContext||revision!==seasonRenderRevision||Date.now()>=deadline||research!==seasonWaiverResearchIdentity()){els.waiverStatus.textContent='HOLD · Bewertung überholt; keine Aktion freigegeben.';els.waiverList.innerHTML='';return;}
+  els.waiverList.innerHTML=completeHtml;
 }
 
+// Advisory presentation never changes the original action or admission result.
+// Revalidate the bounded shortlist through the existing decision gates at display time.
+function seasonAdvisoryIdentity(rows,context){
+  return context===lastDraftContext&&seasonLiveAuthority(context?.season)&&rows.length>0&&new Set(rows.map(x=>String(x?.p?.id))).size===rows.length&&rows.every(x=>x?.p?.id&&x.p.name&&context.players?.[String(x.p.id)]?.position===x.p.pos);
+}
+function seasonAdvisoryEvidenceHtml(records){
+  const date=value=>{
+    if(value==null||typeof value==='boolean'||(typeof value==='string'&&!value.trim()))return 'unbekannt';
+    const time=typeof value==='number'?value:typeof value==='string'?Date.parse(value):NaN;
+    return Number.isFinite(time)&&Number.isFinite(new Date(time).getTime())?new Date(time).toLocaleString('de-DE'):'unbekannt';
+  };
+  return records.map(r=>{
+    const source=`${esc(r.sourceId||'Quelle unbekannt')} · ${esc(r.sourceUrl||'')}`;
+    if(r.sourceId==='yahoo_justin_boone_trade_values'&&r.freshnessPolicy==='LATEST_VERIFIED_REDAFT_EDITION')return `${source} · veröffentlicht ${esc(date(r.sourcePublishedAt))} · zuletzt geprüft ${esc(date(r.verifiedAt))} · Aufbewahrung: neueste verifizierte Ausgabe`;
+    return `${source} · gültig bis ${esc(date(r.expiresAt))}`;
+  }).join('<br>');
+}
+function seasonWaiverCurrentPairs(pairs){
+  const c=lastDraftContext,rows=c?.seasonRows;
+  if(pairs.advisoryContext!==c||!Array.isArray(rows))return [];
+  const current=pairs.slice(0,20).filter(x=>seasonAdvisoryIdentity([x.fa,x.drop],c)).map(x=>seasonReadUnit(()=>postDraftSwapScore(x.drop,x.fa,{rows,season:c.season})));
+  current.advisoryContext=c;return current;
+}
+function seasonWaiverAdvisoryHtml(pairs,evaluated=false){
+  if(!evaluated)pairs=seasonWaiverCurrentPairs(pairs);
+  const c=lastDraftContext,rows=c?.seasonRows;
+  if(pairs.advisoryContext!==c||!Array.isArray(rows))return '';
+  const cards=[],seenResearch=new Set();
+  // Retention-blocked pairs may expose the FA's verified facts, never a positive swap.
+  for(const x of pairs.slice(0,20)){
+    if(seenResearch.size>=5||seenResearch.has(String(x.fa?.p?.id))||!seasonAdvisoryIdentity([x.fa,x.drop],c))continue;
+    const d=x.structural,points=seasonWeeklyMetric(x.fa.p,'projected_points',c.season);
+    if(!d.legal||d.action!=='HOLD'||!d.dropValue||d.dropValue.status==='PRESERVED'||!seasonWaiverRelevance(x.fa,x.drop,c.season).available||points.status!=='VERIFIED')continue;
+    const dropPoints=seasonWeeklyMetric(x.drop.p,'projected_points',c.season);
+    const comparable=dropPoints.status==='VERIFIED'&&Number.isFinite(dropPoints.value)&&Number.isFinite(points.value);
+    const format=value=>value.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const delta=comparable?points.value-dropPoints.value:null;
+    const comparison=comparable?'Einzelprojektionen (FA / Drop): '+format(points.value)+' / '+format(dropPoints.value)+' · Differenz '+(delta>=0?'+':'')+format(delta)+' Punkte. Kein Netto-Lineup-Gewinn.':'Projektionsvergleich offen.';
+    seenResearch.add(String(x.fa.p.id));
+    cards.push(`<article class="coach research-card"><h3>RECHERCHE · ${esc(x.fa.p.name)}</h3><div>Wochenprojektion ${points.value.toFixed(1)} · ${esc(x.fa.p.pos)} · ${esc(x.fa.p.team||'')}</div><div>Prüf-Drop: ${esc(x.drop.p.name)} · ${comparison}</div><div>Drop-HOLD · ${esc(d.dropValue.reason)}. Langfristiger Werterhalt nicht bestätigt; keine positive ADD/DROP- oder WATCH-Empfehlung.</div><div class="tiny">${seasonAdvisoryEvidenceHtml(comparable?[points,dropPoints]:[points])}</div></article>`);
+  }
+  for(const x of pairs.filter(x=>x.action==='HOLD'&&x.suppressionReason==='NON_POSITIVE_COMPOSITE_SCORE'&&x.structural?.utility>0).slice(0,3)){
+    if(!seasonAdvisoryIdentity([x.fa,x.drop],c))continue;
+    const d=x.structural,relevance=x.relevance;
+    const evidence=[x.fa,x.drop].map(y=>seasonWeeklyMetric(y.p,'projected_points',c.season));
+    if(!d.legal||d.action==='HOLD'||!Number.isFinite(d.utility)||d.utility<=0||!relevance.available||evidence.some(r=>r.status!=='VERIFIED'))continue;
+    cards.push(`<article class="coach advisory-card"><h3>WATCH · ${esc(x.fa.p.name)} im Vergleich zu ${esc(x.drop.p.name)}</h3><div class="tiny"><b>Evidenz:</b> aktuelle Wochenprojektionen; Einzel-Expertenabdeckung daraus nicht ableitbar.</div><div class="tiny"><b>Beratungsnutzen:</b> +${d.utility.toFixed(1)} nach Kapazitäts-/Bye-Kosten · ${esc(d.reason)}</div><div class="tiny"><b>Freigabe: HOLD · nicht ausführbar.</b> Der zusätzliche Gesamtscore hat diesen Tausch nicht zugelassen (${esc(x.suppressionReason||'ADMISSION_HOLD')}). Kein ADD/DROP-Auftrag, kein FAAB-Gebot.</div><div class="tiny"><b>Nächster Prüfpunkt:</b> aktuelle Rollen-/Ranking-Evidenz und Wochenprojektionen erneut vergleichen; Gegner-FAAB und Gesamtbewertung müssen eine Freigabe separat tragen.</div><div class="tiny">${seasonAdvisoryEvidenceHtml(evidence)}</div></article>`);
+  }
+  return cards.join('');
+}
+function seasonTradeAdvisoryWork(targets){return(function*(){
+  const c=lastDraftContext,cards=[],seen=new Set();let inspected=0;
+  for(const t of targets)for(const offer of t.advisories||[]){
+    if(cards.length>=3||inspected>=6)return cards.join('');
+    const rows=[...offer.gives,...offer.gets],key=offer.gives.map(x=>x.p.id).sort().join(',')+'>'+offer.gets.map(x=>x.p.id).sort().join(',');
+    if(seen.has(key)||offer.context!==c||!seasonAdvisoryIdentity(rows,c))continue;seen.add(key);inspected++;
+    // One complete decision per cached work unit; no evidence cache crosses a yield.
+    yield;
+    if(offer.context!==lastDraftContext||!seasonAdvisoryIdentity(rows,c))continue;
+    const d=seasonTradeDecision(offer.mine,offer.opponent,offer.gives,offer.gets,c.season);
+    if(d.actionable||d.status!=='ACCEPTANCE_UNSUPPORTED'||!Number.isFinite(d.ourUtility)||d.ourUtility<=.5)continue;
+    const evidence=rows.map(x=>seasonWeeklyMetric(x.p,'trade_value',c.season));
+    if(evidence.some(r=>r.status!=='VERIFIED'))continue;
+    const reason=[!d.credible?'Gegner-Nutzen nicht ausreichend belegt':null,d.acceptance?.score<18?'Gegner-Plausibilität unter der Zulassungsschwelle':null].filter(Boolean).join(' · ');
+    cards.push(`<article class="coach advisory-card"><h3>WATCH · ${esc(offer.gets.map(x=>x.p.name).join(' + '))}</h3><div class="tiny">Vergleich: ${esc(offer.gives.map(x=>x.p.name).join(' + '))} an ${esc(t.manager?.manager_name||'Roster '+t.slot)}</div><div class="tiny"><b>Evidenz:</b> aktuelle Wochenprojektionen und gemeinsame Marktwertedition.</div><div class="tiny"><b>Beratungsnutzen:</b> PITTI +${d.ourUtility.toFixed(1)} Nutzenindex; Gegner-Wochenänderung ${d.opponentGain.toFixed(1)} Punkte. Keine ROS-Prognose oder Annahmewahrscheinlichkeit.</div><div class="tiny"><b>Freigabe: HOLD · nicht ausführbar.</b> ${esc(reason)} (ACCEPTANCE_UNSUPPORTED).</div><div class="tiny"><b>Nächster Prüfpunkt:</b> Gegner-Lineup oder Marktpreis muss den beidseitigen Fit verbessern; Paket danach vollständig neu bewerten. Kein Versand.</div><div class="tiny">${seasonAdvisoryEvidenceHtml(evidence)}</div></article>`);
+  }
+  return cards.join('');
+})();}
 function renderSeasonActionBoard(draftComplete){
   if(!els.seasonActionStatus||!els.seasonActionList)return;
   if(!draftComplete){els.seasonActionStatus.className='notice';els.seasonActionStatus.textContent='Action Board wird nach Draftabschluss aktiv.';els.seasonActionList.innerHTML='';return;}
@@ -3935,7 +4244,7 @@ async function rerenderPostDraftFromContext(){
   seasonRenderPassCurrent.diagnostic?.record('STAGE_DONE',{stage:'roster'});
   await seasonUiYield();
   if(!current())return false;
-  await runSeasonSurface('Aufstellung',()=>renderRosterBenchAudit(rows,c.players,Number(c.current||150),true),els.rosterBenchStatus,els.rosterBenchList);
+  const lineupLane=await runSeasonSurface('Aufstellung',()=>renderRosterBenchAudit(rows,c.players,Number(c.current||150),true),els.rosterBenchStatus,els.rosterBenchList);
   await seasonUiYield();
   if(!current())return false;
   const faLane=await runSeasonSurface('FA-vs-Roster',()=>renderRosterFaAudit(rows,c.rankedAvailable,true,{render:false,cooperative:true}),els.rosterFaStatus,els.rosterFaList);
@@ -3954,6 +4263,12 @@ async function rerenderPostDraftFromContext(){
     blockSeasonDependentSurface('Action Board','FA-vs-Roster',els.seasonActionStatus,els.seasonActionList);
   }
   if(!current())return false;
+  seasonCompletedDeadline=deadline;
+  if(els.rosterBenchList){
+    els.rosterBenchList.briefingLineup=lineupLane?.value?{plan:lineupLane.value,context:c,revision:revision,deadline:deadline}:null;
+    const open=typeof $==='function'&&$('seasonBriefingOutput');
+    if(open?.hidden===false)renderSeasonBriefing();
+  }
   scheduleSeasonDecisionExpiry();
   seasonRenderPassCurrent.diagnostic?.record('PASS_DONE',{stage:'queue',context:c,revision,deadline});
   return true;
@@ -4017,19 +4332,22 @@ function renderQbOpportunityBoard(){
   if(!qbs.length)return'';
   const rosterHasDst=(ctx.seasonRows||[]).some(x=>['DEF','DST'].includes(String(x.p?.pos||'').toUpperCase())&&x.seasonStatus==='ACTIVE');
   const rows=qbs.map(x=>{
+    const eligibility=seasonCurrentWeekEligibility({p:x.p,seasonStatus:'ACTIVE'},season),statusVerified=seasonLiveAuthority(season);
+    const statusLabel=eligibility.status==='NOT_STARTABLE'?' · Status '+esc(x.p.injury||eligibility.reason||'nicht verfügbar')+' · derzeit nicht startfähig':!statusVerified||eligibility.status==='AVAILABILITY_UNKNOWN'?' · Status unbekannt / unverifiziert':eligibility.status==='AVAILABILITY_UNCERTAIN'?' · Status '+esc(x.p.injury)+' · Einsatz unsicher; Bewertung bedingt':eligibility.status==='NO_KNOWN_AVAILABILITY_BLOCK'?' · Kein bekannter Verfügbarkeitsblock; Bewertung bedingt':'';
     const alternatives=(ctx.seasonRows||[]).map(drop=>({drop,...seasonAcquisitionDecision(drop,x,ctx.seasonRows,season)})).filter(d=>d.legal&&d.action!=='HOLD'&&Number.isFinite(d.utility)&&d.utility>0).sort((a,b)=>b.utility-a.utility);
     const structural=alternatives[0],drop1=structural?.drop,drop2=structural?.secondDrop;
     const marketSummary=waiverMarketSummary({fa:x,structural},ctx.players),market=marketSummary.opponents,sameBye=ownQbs.some(q=>q.p?.bye&&x.p?.bye&&Number(q.p.bye)===Number(x.p.bye));
     const maxComp=marketSummary.marketHigh,marketClear=marketSummary.sufficient?Math.min(8,Math.max(1,maxComp+1)):null;
     const secondDropProtected=!rosterHasDst&&drop2&&Number(drop2.capitalScore)<2.5;
-    const noVerifiedWeeklyEdge=!structural||!Number.isFinite(x.weeklyRank);
+    const noVerifiedWeeklyEdge=!eligibility.eligible||!structural||!Number.isFinite(x.weeklyRank);
     const opportunityPenalty=(!rosterHasDst?1:0)+(sameBye?1:0)+(secondDropProtected?1:0)+(noVerifiedWeeklyEdge?2:0);
     const bidAvailable=!noVerifiedWeeklyEdge&&marketSummary.sufficient;
     const ourBandHigh=bidAvailable?Math.max(1,marketClear-opportunityPenalty):null,ourBandLow=bidAvailable?Math.max(0,ourBandHigh-2):null;
-    const decision=noVerifiedWeeklyEdge?'WATCH — WEEKLY EDGE UNVERIFIED':!marketSummary.sufficient?'WATCH — MARKET EVIDENCE UNVERIFIED':ourBandHigh>=maxComp?'BID WINDOW':'PASS ABOVE CAP';
-    const opponents=market.slice(0,3).map(m=>`${esc(m.manager_name)}: ${m.position_players.length?esc(m.position_players.join('/')):'kein aktiver QB'} · ${m.evaluation_status==='VERIFIED'?`Claim ~${m.claim_probability}% · ${m.bid_low_pct}–${m.bid_high_pct}% FAAB`:'Bedarf nicht verifizierbar'} · Restbudget ${Number.isFinite(m.faab_remaining)?m.faab_remaining:'–'}`).join('<br>');
-    const cost=structural?` · ADD ${esc(x.p.name)} / DROP ${esc(drop1.p.name)}${drop2?' · 2-Slot-Kosten: spätere D/ST zusätzlich '+esc(drop2.p.name):''}`:' · HOLD: legaler Replacement und künftige Kapazität nicht bestätigt';
-    return `<div class="coach-row"><div><b>${esc(x.p.name)}</b><div class="tiny">QB · Panel ${x.r.rank.toFixed(1)}${Number.isFinite(x.weeklyRank)?' · '+weeklyRankLabel+' #'+x.weeklyRank:''}${sameBye?' · gleiche Bye wie aktueller QB':''}${cost}</div><div class="tiny">Stärkste Konkurrenz: ${opponents||'keine belastbare Konkurrenz aus Live-Kadern'}</div></div><div><b>${bidAvailable?ourBandLow+'–'+ourBandHigh+'%':'KEIN GEBOT'}</b><div class="tiny">${decision}${bidAvailable?' · Markt-Clear ~'+marketClear+'% · Opportunity-Cost-Abzug '+opportunityPenalty:' · Markt verifiziert '+marketSummary.evaluated+'/9'} · kein Autoclaim</div></div></div>`;
+    const decision=noVerifiedWeeklyEdge?'Wochenvorteil nicht bestätigt':!marketSummary.sufficient?'Marktdaten unvollständig':ourBandHigh>=maxComp?'BID WINDOW · bedingt, Einsatz vor Gebot prüfen':'PASS ABOVE CAP';
+    const opponents=market.slice(0,3).map(m=>`${esc(m.manager_name)}: ${m.position_players.length?esc(m.position_players.join('/')):'kein aktiver QB'} · ${m.evaluation_status==='VERIFIED'?`Claim (heuristisch) ~${m.claim_probability}% · ${m.bid_low_pct}–${m.bid_high_pct}% FAAB`:'Bedarf nicht verifizierbar'} · Restbudget ${Number.isFinite(m.faab_remaining)?m.faab_remaining:'–'}`).join('<br>');
+    const start=({LOCKED:'Spiel bereits gesperrt',BYE:'Bye Week',GAME_CONTEXT_UNAVAILABLE:'Spielstatus unbekannt'}[eligibility.status])||statusLabel.replace(/^ · /,'')||(eligibility.eligible?'bedingt verfügbar':'nicht bestätigt');
+    const place=structural?`möglicher Platz durch Abgabe von ${esc(drop1.p.name)}${drop2?' · 2-Slot-Kosten: spätere D/ST erfordert zusätzlich '+esc(drop2.p.name):''}`:'legaler Platz nicht bestätigt';
+    return `<div class="coach-row"><div><b>${esc(x.p.name)}</b><div class="tiny">Beobachtung · QB · Panel ${x.r.rank.toFixed(1)}${Number.isFinite(x.weeklyRank)?' · '+weeklyRankLabel+' #'+x.weeklyRank:''}${sameBye?' · gleiche Bye wie aktueller QB':''}</div><div class="tiny">Start diese Woche: ${start}</div><div class="tiny">Kaderplatz: ${place}</div><div class="tiny">Stärkste Konkurrenz: ${opponents||'keine belastbare Konkurrenz aus Live-Kadern'}</div></div><div><b>Gebot: ${bidAvailable?ourBandLow+'–'+ourBandHigh+'%':'KEIN GEBOT'}</b><div class="tiny">${decision}${bidAvailable?' · Markt-Clear ~'+marketClear+'% · Opportunity-Cost-Abzug '+opportunityPenalty:' · Markt verifiziert '+marketSummary.evaluated+'/9'} · kein Autoclaim</div></div></div>`;
   }).join('');
   return '<div class="coach-section-title">QB-OPTIONEN · LIVE WAIVER-KONKURRENZ</div><div class="notice">Alle neun gegnerischen Sleeper-Kader + verbleibendes FAAB werden beim Season-Sync berücksichtigt. Aktuelle QB-Situation dominiert; bereits beobachtete 2026-Waiver-Gebote und historische QB-Rosterneigung wirken nur als begrenzte Priors. Gebotsbänder sind Schätzungen, keine Gewissheit.</div>'+rows;
 }
@@ -4065,16 +4383,39 @@ function tradeRosterNeed(roster,pos){
   return{depth:compatible.length,filled:occupied,edge:m.delta,need:clamp(m.delta/10,0,8)};
 }
 function renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}){
-  if(opts.cooperative&&draftComplete)return seasonRunWork(seasonTradeTargetWork(picks,players,userSlot,teams)).then(targets=>renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,{targets}));
+  if(draftComplete&&!opts.advisoryValidated&&(opts.cooperative||!opts.targets||opts.targets.some(t=>t.advisories?.length))){
+    const c=lastDraftContext,revision=seasonRenderRevision,deadline=seasonDecisionDeadline(c,Date.now());
+    // IDs can repeat within one millisecond. Bind the exact decoded snapshot,
+    // including missing/conflicting records, rather than trusting its label alone.
+    const weeklyKey=globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',weekly=JSON.stringify(store.get(weeklyKey,null)),inputs=seasonTradeInputIdentity();
+    seasonTradeDiagnostic.state='RUNNING';seasonTradeDiagnostic.active={context:c,revision,deadline};
+    const job=seasonTradeDiagnostic.active;
+    if(els.tradeStatus)els.tradeStatus.textContent='Trades werden berechnet · noch kein aktuelles Ergebnis.';
+    const current=()=>{if(seasonTradeDiagnostic.active!==job||lastDraftContext!==c||seasonRenderRevision!==revision||Date.now()>=deadline||JSON.stringify(store.get(weeklyKey,null))!==weekly||seasonTradeInputIdentity()!==inputs)throw Error('SEASON_RENDER_SUPERSEDED');};
+    return (async()=>{
+      const targets=opts.targets||await seasonRunWork(seasonTradeTargetWork(picks,players,userSlot,teams),c,revision);
+      current();
+      const research=await seasonRunWork(seasonTradeResearchWork(),c,revision);
+      current();
+      const advisoryHtml=await seasonRunWork(seasonTradeAdvisoryWork(targets),c,revision);
+      // A newer render may run between promise resolution and this continuation.
+      current();
+      seasonTradeDiagnostic.binding={context:c,revision,deadline,inputs};
+      return renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,{targets,advisoryHtml,research,advisoryValidated:true});
+    })();
+  }
   // Sleeper roster_id is a league roster identifier, NOT the historical draft slot.
-  if(!els.tradeStatus||!els.tradeList)return;
-  if(lastDraftContext?.season?.ok&&!seasonLiveAuthority(lastDraftContext.season)){els.tradeStatus.textContent='HOLD · Live-Ownership abgelaufen; Kader neu verifizieren';els.tradeList.innerHTML='';return;}
+  if(!els.tradeStatus||!els.tradeList){seasonTradeDiagnostic.state='FAILED';seasonTradeDiagnostic.binding=null;return;}
+  if(lastDraftContext?.season?.ok&&!seasonLiveAuthority(lastDraftContext.season)){seasonTradeDiagnostic.state='BLOCKED_OWNERSHIP';seasonTradeDiagnostic.binding=null;els.tradeStatus.textContent='HOLD · Live-Ownership abgelaufen; Kader neu verifizieren';els.tradeList.innerHTML='';return;}
   if(!draftComplete){els.tradeStatus.className='notice';els.tradeStatus.textContent='Trade Target Board wird nach Draftabschluss aktiv.';els.tradeList.innerHTML='';return;}
   const live=lastDraftContext?.season,targets=opts.targets||seasonDrainWorkSync(seasonTradeTargetWork(picks,players,userSlot,teams));
-  lastSeasonTradeFunnel={...seasonSummarizeTradeFunnel(targets),...seasonEvidenceContext(live),seasonGeneratedAt:live?.generated_at??null,weeklySnapshotId:store.get(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null)?.snapshotId??null,booneSnapshotId:store.get(BOONE_TRADE_VALUE_CACHE_KEY,null)?.snapshotId??null,capturedAt:Date.now()};
+  const research=seasonTradeResearchPresentation(opts.research);
+  const completedFunnel={...seasonSummarizeTradeFunnel(targets),researchEligible:research.eligible,researchDisplayed:research.displayed,researchOpponents:research.opponents,revision:seasonRenderRevision,gameSnapshotId:store.get(globalThis.PittiGameContextV1?.CACHE_KEY||'pitti.game-context.v1.current',null)?.snapshotId??null,watchDisplayed:(opts.advisoryHtml?.match(/class="coach advisory-card"/g)||[]).length,...seasonEvidenceContext(live),seasonGeneratedAt:live?.generated_at??null,weeklySnapshotId:store.get(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null)?.snapshotId??null,booneSnapshotId:store.get(BOONE_TRADE_VALUE_CACHE_KEY,null)?.snapshotId??null,capturedAt:Date.now()};
+
+  if(!opts.advisoryValidated)seasonTradeDiagnostic.binding={context:lastDraftContext,revision:seasonRenderRevision,deadline:seasonDecisionDeadline(lastDraftContext,Date.now()),inputs:seasonTradeInputIdentity()};
   els.tradeStatus.className='notice warn';
   const tradeSnapshot=store.get(BOONE_TRADE_VALUE_CACHE_KEY,null),tradeContext=seasonEvidenceContext(live),tradeValid=validateBooneTradeValueSnapshot(tradeSnapshot,tradeContext,Date.now()).ok,tradeCoverage=tradeValid?`${tradeSnapshot.coverage.mappedRows}/${tradeSnapshot.coverage.sourceRows} gemappt`:'nicht aktuell verfügbar';
-  els.tradeStatus.textContent=`Trade Offer Board v9 · LIVE Sleeper-Rosters · Boone/Yahoo (${tradeCoverage}). PITTI-Nutzen, Marktpreis und Gegner-Plausibilität separat; keine kalibrierten Annahme-Prozente. Review vor Versand.`;
+  els.tradeStatus.textContent=`Trade Offer Board v9 · LIVE Sleeper-Rosters · Justin Boone via Yahoo (${tradeCoverage}${tradeValid?'; Ausgabe '+tradeSnapshot.sourceEdition+'; Quelle '+new Date(Math.max(...tradeSnapshot.records.map(r=>r.publishedAt))).toISOString()+'; geprüft '+new Date(tradeSnapshot.lastSuccessAt).toISOString()+(store.get('pitti.boone-trade-values.v1.refresh',null)?.status==='FAILED_PREVIOUS_RETAINED'?'; Aktualisierung fehlgeschlagen – letzte verifizierte Ausgabe':Date.now()-tradeSnapshot.lastSuccessAt>86400000?'; erneute Quellenprüfung ausstehend':''):''}). PITTI-Nutzen, Marktpreis und Gegner-Plausibilität separat; keine kalibrierten Annahme-Prozente. Review vor Versand.`;
   const seen=new Set(),all=[];
   for(const t of targets)for(const offer of t.offers||[]){const key=offer.gives.map(x=>x.p.id).sort().join(',')+'>'+offer.gets.map(x=>x.p.id).sort().join(',');if(!seen.has(key)){seen.add(key);all.push({t,offer});}}
   all.sort((a,b)=>b.offer.acceptance.score-a.offer.acceptance.score||b.offer.decision.ourUtility-a.offer.decision.ourUtility);
@@ -4082,15 +4423,18 @@ function renderTradeWorkspace(picks,players,userSlot,teams,draftComplete,opts={}
   for(const [category,match] of [['BEST REVIEW OFFER',d=>!d.exploratory],['BUY-LOW OPPORTUNITY',d=>d.opportunities.some(o=>o.kind==='BUY LOW')],['SELL-HIGH OPPORTUNITY',d=>d.opportunities.some(o=>o.kind==='SELL HIGH')],['EXPLORATORY / AGGRESSIVE OFFER',d=>d.exploratory]]){
     const row=all.find(x=>!chosen.has(x)&&match(x.offer.decision));if(row){chosen.add(row);shortlist.push({...row,category});}
   }
-  els.tradeList.innerHTML=shortlist.length?'<div class="coach-section-title">KONKRETE ANGEBOTE · REVIEW VOR SENDEN</div>'+shortlist.map(({t,offer,category},i)=>{
+  els.tradeList.innerHTML=shortlist.length?'<div class="coach-section-title">KONKRETE ANGEBOTE · REVIEW VOR SENDEN</div><p>Handelsfrist ungeprüft. Prüfe die Frist vor einem Angebot in den Ligaregeln.</p>'+shortlist.map(({t,offer,category},i)=>{
     const d=offer.decision;
-    const managerLabel=t.manager?.manager_name||('Roster '+t.slot),faab=t.manager?.faab_remaining!==null&&t.manager?.faab_remaining!==undefined&&Number.isFinite(Number(t.manager.faab_remaining))?' · FAAB '+Number(t.manager.faab_remaining):'';
+    const managerLabel=t.manager?.manager_name||('Roster '+t.slot),faab=t.manager?.faab_remaining!==null&&t.manager?.faab_remaining!==undefined&&typeof t.manager.faab_remaining!=='boolean'&&String(t.manager.faab_remaining).trim()!==''&&Number.isFinite(Number(t.manager.faab_remaining))?'Restbudget Gegner: '+Number(t.manager.faab_remaining)+' FAAB':'';
     const sign=n=>(n>=0?'+':'')+n.toFixed(1);
     const needs=d.opponentFit.needs.filter(n=>n.after>n.before).map(n=>n.position+' '+n.before+' → '+n.after).join(', ');
     const divergence=d.opportunities.map(o=>o.kind+' '+o.player+': '+o.reason).join(' · ');
     const invalidator='Neue Weekly-/Rollen-Evidence, Boone-Ausgabe, Ownership, Bye oder Kapazität; vor Versand vollständig neu verifizieren.';
-    return `<article class="coach trade-offer-card"><div class="coach-head"><div><h3>${i+1}. ${esc(category)} · GET ${esc(offer.gets.map(x=>x.p.name).join(' + '))}</h3><div class="tiny">GIVE ${esc(offer.gives.map(x=>x.p.name).join(' + '))} · an ${esc(managerLabel)}${faab}</div></div><div class="score">${esc(d.acceptance.label)}</div></div><div class="tiny"><b>PITTI BENEFIT:</b> Weekly ${sign(d.ourGain)} Pkt · Bench-Replacement ${sign(d.benchGain)} Pkt · Nutzenindex ${d.ourUtility.toFixed(1)} (Bench-Gewicht 0,25; keine ROS-Projektion erfunden)</div><div class="tiny"><b>MARKET PRICE:</b> GIVE ${d.giveValue.toFixed(1)} / GET ${d.getValue.toFixed(1)} Boone · ${esc(d.marketClass)} · Abweichung ${d.fairnessPct.toFixed(1)}%</div><div class="tiny"><b>OPPONENT FIT:</b> Weekly ${sign(d.opponentGain)} Pkt · ${esc(needs||'keine zusätzliche Positionstiefe')}${d.opponentGain<=0?' · PITTI bewertet seine Startaufstellung als gleich oder schwächer; explorativ.':''}</div><div class="tiny"><b>ACCEPTANCE PLAUSIBILITY:</b> ${esc(d.acceptance.label)} · ausdrücklich heuristisch, unkalibriert · Confidence ${esc(d.managerEvidence.confidence)}</div><div class="tiny"><b>WHY THEY MIGHT ACCEPT:</b> ${esc(d.acceptance.reason)} Verifizierte Positionszugänge: ${d.managerEvidence.currentAcquisitions} im partiellen Transaktions-Snapshot W${esc(d.managerEvidence.transactionRound)}; keine vollständige Saisonhistorie. Draft-Evidence ${esc(d.managerEvidence.historicalMapping)}; nur bei exakter Owner-Zuordnung geschrumpft, kein Beweis für Bereitschaft.</div><div class="tiny"><b>WHY WE WANT IT:</b> Verifizierter Lineup-/Bench-Nutzen · ${esc(divergence||'keine verifizierte Buy-low/Sell-high-Divergenz')}</div><div class="tiny"><b>Fallback:</b> Weitere Pakete erst nach erneuter Evidenzprüfung.</div><div class="tiny"><b>INVALIDATOR:</b> ${esc(invalidator)}</div><div class="tiny">Kein Angebot automatisch senden.</div></article>`;
-  }).join(''):'<div class="notice ok"><b>TRADE HOLD</b> · Kein legales Paket mit positivem verifiziertem PITTI-Nutzen und ausreichender Gegner-Plausibilität. Fehlende Evidence bleibt fail-closed.</div>';
+    return `<article class="coach trade-offer-card"><div class="coach-head"><div><h3>${i+1}. ${esc(category)} · GET ${esc(offer.gets.map(x=>x.p.name).join(' + '))}</h3><div class="tiny">GIVE ${esc(offer.gives.map(x=>x.p.name).join(' + '))} · an ${esc(managerLabel)}</div><div class="tiny">${esc(faab)}</div></div><div class="score">${esc(d.acceptance.label)}</div></div><div class="tiny"><b>PITTI BENEFIT:</b> Weekly ${sign(d.ourGain)} Pkt · Bench-Replacement ${sign(d.benchGain)} Pkt · Nutzenindex ${d.ourUtility.toFixed(1)} (Bench-Gewicht 0,25; keine ROS-Projektion erfunden)</div><div class="tiny"><b>MARKET PRICE:</b> GIVE ${d.giveValue.toFixed(1)} / GET ${d.getValue.toFixed(1)} Boone · ${esc(d.marketClass)} · Abweichung ${d.fairnessPct.toFixed(1)}%</div><div class="tiny"><b>OPPONENT FIT:</b> Weekly ${sign(d.opponentGain)} Pkt · ${esc(needs||'keine zusätzliche Positionstiefe')}${d.opponentGain<=0?' · PITTI bewertet seine Startaufstellung als gleich oder schwächer; explorativ.':''}</div><div class="tiny"><b>ACCEPTANCE PLAUSIBILITY:</b> ${esc(d.acceptance.label)} · ausdrücklich heuristisch, unkalibriert · Confidence ${esc(d.managerEvidence.confidence)}</div><div class="tiny"><b>WHY THEY MIGHT ACCEPT:</b> ${esc(d.acceptance.reason)} Verifizierte Positionszugänge: ${d.managerEvidence.currentAcquisitions} im partiellen Transaktions-Snapshot W${esc(d.managerEvidence.transactionRound)}; keine vollständige Saisonhistorie. Draft-Evidence ${esc(d.managerEvidence.historicalMapping)}; nur bei exakter Owner-Zuordnung geschrumpft, kein Beweis für Bereitschaft.</div><div class="tiny"><b>WHY WE WANT IT:</b> Verifizierter Lineup-/Bench-Nutzen · ${esc(divergence||'keine verifizierte Buy-low/Sell-high-Divergenz')}</div><div class="tiny"><b>Fallback:</b> Weitere Pakete erst nach erneuter Evidenzprüfung.</div><div class="tiny"><b>INVALIDATOR:</b> ${esc(invalidator)}</div><div class="tiny">Kein Angebot automatisch senden.</div></article>`;
+  }).join(''):seasonTradeSummaryHtml(completedFunnel);
+  els.tradeList.innerHTML+=(opts.advisoryHtml||'')+research.html;
+  // Commit diagnostics only after both DOM writes succeeded.
+  lastSeasonTradeFunnel=completedFunnel;seasonTradeDiagnostic.state='COMPLETED';
 }
 
 // Season evidence boundary: only explicitly verified, time-bounded observations.
@@ -4108,10 +4452,13 @@ function seasonEvidenceValue(records,playerId,metric,context,now=Date.now()){
   let candidates;
   if(typeof seasonUnitEvidence!=='undefined'&&seasonUnitEvidence?.records===records){if(!seasonUnitEvidence.index){const index=new Map();for(const r of records){if(!r||typeof r!=='object')continue;const k=String(r.playerId)+'|'+r.metric,rows=index.get(k)||[];rows.push(r);index.set(k,rows);}seasonUnitEvidence.index=index;}candidates=seasonUnitEvidence.index.get(String(playerId)+'|'+metric)||[];}
   else candidates=(Array.isArray(records)?records:[]).filter(x=>x&&typeof x==='object'&&String(x.playerId)===String(playerId)&&x.metric===metric);
+  const retained=x=>metric==='trade_value'&&x.freshnessPolicy==='LATEST_VERIFIED_REDAFT_EDITION'&&x.sourceId==='yahoo_justin_boone_trade_values'&&x.sourceWeek===x.week&&x.sourceEdition===`boone-yahoo-${context.season}-week-${x.week}`&&Number.isInteger(x.week)&&x.week>=1&&x.week<=context.week&&x.expiresAt===null;
+  const matchingWeek=x=>x.week===context.week||retained(x);
+  const unexpired=x=>x.expiresAt>now||retained(x);
   const maxSourceAge=metric==='trade_value'?8*86400000:86400000;
-  const timing=x=>{const exact=Number.isFinite(x.publishedAt)?Number(x.publishedAt):x.sourceTimePrecision==='TIMESTAMP'?Date.parse(x.sourcePublishedAt||''):NaN,dateOnly=x.sourceTimePrecision==='DATE'&&/^\d{4}-\d{2}-\d{2}$/.test(x.sourcePublishedDate||''),weekly=globalThis.PittiWeeklyEvidenceV2?.weeklyRecordChronology?.(x,context,now)===true;const verified=Number(x.verifiedAt);return{exact,dateOnly,verified,chronology:Number.isFinite(verified)&&verified<=now&&(weekly||(Number.isFinite(exact)&&exact<=verified&&now-exact<=maxSourceAge)||(dateOnly&&Number.isFinite(new Date(verified).getTime())&&x.sourcePublishedDate<=new Date(verified).toISOString().slice(0,10)&&now-verified<=86400000))};};
-  if(candidates.some(x=>{const t=timing(x);return x.conflict&&x.season===context.season&&x.week===context.week&&x.scoring===context.scoring&&t.chronology&&x.expiresAt>now;}))return{status:'CONFLICT',value:null};
-  const valid=candidates.filter(x=>{const t=timing(x);return x.status==='VERIFIED'&&x.confidence>=.7&&x.confidence<=1&&x.season===context.season&&x.week===context.week&&x.scoring===context.scoring&&typeof x.value==='number'&&Number.isFinite(x.value)&&x.value>=0&&/^https:\/\//.test(x.sourceUrl||'')&&x.sourceId&&t.chronology&&Number.isFinite(x.expiresAt)&&x.expiresAt>now&&x.expiresAt-t.verified<=86400000&&!x.conflict;});
+  const timing=x=>{const exact=Number.isFinite(x.publishedAt)?Number(x.publishedAt):x.sourceTimePrecision==='TIMESTAMP'?Date.parse(x.sourcePublishedAt||''):NaN,dateOnly=x.sourceTimePrecision==='DATE'&&/^\d{4}-\d{2}-\d{2}$/.test(x.sourcePublishedDate||''),weekly=globalThis.PittiWeeklyEvidenceV2?.weeklyRecordChronology?.(x,context,now)===true;const verified=Number(x.verifiedAt);return{exact,dateOnly,verified,chronology:Number.isFinite(verified)&&verified<=now&&(weekly||(Number.isFinite(exact)&&exact<=verified&&(now-exact<=maxSourceAge||retained(x)&&new Date(exact).getUTCFullYear()===context.season))||(dateOnly&&Number.isFinite(new Date(verified).getTime())&&x.sourcePublishedDate<=new Date(verified).toISOString().slice(0,10)&&now-verified<=86400000))};};
+  if(candidates.some(x=>{const t=timing(x);return x.conflict&&x.season===context.season&&matchingWeek(x)&&x.scoring===context.scoring&&t.chronology&&unexpired(x);}))return{status:'CONFLICT',value:null};
+  const valid=candidates.filter(x=>{const t=timing(x);return x.status==='VERIFIED'&&x.confidence>=.7&&x.confidence<=1&&x.season===context.season&&matchingWeek(x)&&x.scoring===context.scoring&&typeof x.value==='number'&&Number.isFinite(x.value)&&x.value>=0&&/^https:\/\//.test(x.sourceUrl||'')&&x.sourceId&&t.chronology&&(retained(x)||(Number.isFinite(x.expiresAt)&&unexpired(x)&&x.expiresAt-t.verified<=86400000))&&!x.conflict;});
   if(!valid.length)return{status:candidates.length?'STALE_OR_UNVERIFIED':'UNAVAILABLE',value:null};
   if(new Set(valid.map(x=>x.value)).size>1)return{status:'CONFLICT',value:null};
   return{...valid.sort((a,b)=>b.verifiedAt-a.verifiedAt)[0],status:'VERIFIED'};
@@ -4142,13 +4489,142 @@ function seasonDecisionDeadline(c,now){
 }
 function scheduleSeasonDecisionExpiry(){
   if(seasonDecisionTimer)clearTimeout(seasonDecisionTimer);seasonDecisionTimer=null;
-  const c=lastDraftContext,now=Date.now(),next=seasonDecisionDeadline(c,now);
+  const c=lastDraftContext,now=Date.now();
+  const next=Math.min(seasonDecisionDeadline(c,now),seasonCompletedDeadline||Infinity);
   if(Number.isFinite(next))seasonDecisionTimer=setTimeout(()=>{if(lastDraftContext===c)queueSeasonRerender(false,'expiry');},Math.min(next-now,2147483647));
+}
+function seasonBriefingModel(input,now=Date.now()){
+  const s=input.season,context=seasonEvidenceContext(s),api=globalThis.PittiWeeklyEvidenceV2;
+  const lane=fn=>{try{return fn();}catch{return null;}};
+  const records=lane(()=>Array.isArray(input.weekly?.records)?input.weekly.records.filter(r=>api?.weeklyRecordChronology?.(r,context,now)):[])||[];
+  const market=lane(()=>adaptBooneTradeEvidence(input.market,context,now)),values=market?.available?Object.values(market.values):[];
+  const acquisition=input.acquisition?.season===context.season&&input.acquisition?.week===context.week?input.acquisition:null;
+  const roster=Array.isArray(s?.my_roster?.players)?[...new Set(s.my_roster.players.map(String))].slice(0,24):[];
+  const rows=roster.map(id=>{
+    const raw=input.players?.[id],p=raw?{id,name:raw.full_name||[raw.first_name,raw.last_name].filter(Boolean).join(' '),pos:raw.position,team:raw.team}:null;
+    if(!p?.name)return null;
+    const metric=(key,rs=records)=>lane(()=>seasonEvidenceValue(rs,id,key,context,now))||{status:'UNAVAILABLE',value:null};
+    const panel=input.learning?.panels?.[p.pos],samePanel=panel?.season===context.season&&panel?.week===context.week;
+    const requests=acquisition?.expertAcquisition?.byPosition?.[p.pos]?.requests||[];
+    const filterFailed=requests.some(r=>r.rejectionReason==='FILTER_NOT_HONORED');
+    const coverage=samePanel&&Number.isFinite(panel.coverage)?panel.coverage:0;
+    const news=(Array.isArray(input.news)?input.news:[]).filter(e=>String(e.playerId)===id&&e.verified===true&&e.status==='VERIFIED'&&!e.conflict&&e.sourceOriginality==='primary'&&e.sourceTier===0&&e.sourcePublishedAt>0&&e.eventOccurredAt>0&&e.eventOccurredAt<=e.sourcePublishedAt&&e.sourcePublishedAt<=e.verifiedAt&&e.verifiedAt<=now&&now-e.sourcePublishedAt<=86400000&&now-e.eventOccurredAt<=86400000&&String(e.sourceUrl||'').startsWith('https://')).slice(-2);
+    return{p,reserve:(s.my_roster.reserve||[]).map(String).includes(id),points:metric('projected_points'),ecr:metric('broad_weekly_ecr_rank'),market:metric('trade_value',values),expertMissing:filterFailed||coverage===0,expertReason:filterFailed?'FILTER_NOT_HONORED':'effectiveCoverage=0',coverage,news};
+  }).filter(Boolean);
+  return{context,capturedAt:now,rosterCurrent:seasonLiveAuthority(s,now),rows};
+}
+function seasonBriefingHtml(model){
+  const stamp=t=>Number.isFinite(t)&&t>0?new Date(t).toLocaleString('de-DE'):'Zeitpunkt unbekannt';
+  const evidence=(label,r)=>r?.status==='VERIFIED'?'<div><b>'+esc(label)+': '+esc(r.value)+'</b><div class="tiny">Quelle '+esc(r.sourceId)+' · '+esc(r.sourceUrl)+' · Quelle: '+esc(r.sourcePublishedDate||r.sourcePublishedAt||stamp(r.publishedAt))+' · geprüft '+esc(stamp(r.verifiedAt))+(r.expiresAt?' · gültig bis '+esc(stamp(r.expiresAt)):' · letzte verifizierte Edition')+'</div></div>':'<div>'+esc(label)+': fehlt / nicht aktuell verifiziert.</div>';
+  const plan=model.plan;
+  const lineup='<section id="seasonBriefingLineup"><h3>Start/Sit und FLEX</h3>'+(plan?
+    '<ul>'+plan.slots.map(x=>'<li>'+esc(x.slot)+' · '+esc(x.name)+'</li>').join('')+'</ul><p>Bank: '+(plan.bench.map(esc).join(', ')||'keine')+'</p>'+plan.holds.map(h=>'<p><b>Knapper HOLD: '+esc(h.starter)+' bleibt vor '+esc(h.alternative)+'</b> · Innerhalb der Entscheidungsschwelle ('+esc(h.margin)+(h.margin===1?' Punkt':' Punkte')+'). Die Evidenz reicht für einen Wechsel nicht aus.'+[ [h.alternative,h.forAlternative],[h.starter,h.forStarter] ].filter(([,reasons])=>reasons?.length).map(([name,reasons])=>' Für '+esc(name)+': '+esc(reasons.join(', '))+'.').join('')+'</p>').join(''):
+    '<p>Aufstellungsentscheidung ausstehend.</p>')+'</section>';
+  return lineup+'<p>Woche '+esc(model.context.week)+' / '+esc(model.context.season)+' · Half-PPR · Abruf '+esc(stamp(model.capturedAt))+'. Gespeicherter Abrufmoment; zum Aktualisieren erneut öffnen.</p><p>'+ (model.rosterCurrent?'Kader zum Abruf aktuell.':'Kaderstand nicht aktuell bestätigt; Spieler nur aus dem zuletzt gespeicherten Sleeper-Kader.')+' Keine Start-, Add/Drop- oder Trade-Freigabe.</p>'+ (model.rows.length?model.rows.map(r=>{
+    const compare=r.reserve?'Reserve/IR: kein gewöhnlicher Drop-Kandidat.':'Einzelnachweise zur Wochenplanung.';
+    return '<article class="coach"><h3>'+esc(r.p.name)+' · '+esc(r.p.pos)+' · '+esc(r.p.team||'Team unbekannt')+'</h3><p>'+esc(compare)+'</p>'+evidence('Wochenprojektion',r.points)+evidence('Breite ECR (keine Einzel-Expertenmeinung)',r.ecr)+evidence('Boone-Marktwert (ROS, keine Wochenprojektion)',r.market)+'<p>FantasyPros Einzel-Expertenrankings: '+(r.expertMissing?'fehlen · '+esc(r.expertReason)+' · effectiveCoverage='+esc(r.coverage)+' · keine Ersetzung durch breite ECR.':'separater Panel-Nachweis erforderlich; keine Einzelmeinung aus breiter ECR abgeleitet.')+'</p><p>'+(r.market.status==='VERIFIED'?'Trade-Recherche: Marktwert zum Vergleich vorhanden; Gegenkader und gemeinsame Edition im Trade-Bereich prüfen.':'Trade-Recherche: ohne verifizierten Marktwert keine belastbare Trade-Bewertung.')+' Waiver-Bewertung bleibt im Waiver-Bereich.</p><div>'+ (r.news.length?r.news.map(e=>'<p>Primärquellen-Hinweis: '+esc(e.evidenceType)+' · '+esc(e.sourceId)+' · '+esc(e.sourceUrl)+' · veröffentlicht '+esc(stamp(e.sourcePublishedAt))+' · geprüft '+esc(stamp(e.verifiedAt))+'. Bedeutung für Einsatz/Rolle gesondert prüfen.</p>').join(''):'News: keine aktuelle verifizierte Primärquellen-Evidenz im lokalen Bestand; das bedeutet nicht verletzungsfrei.')+'</div></article>';
+  }).join(''):'<p>Noch kein gespeicherter Sleeper-Kader verfügbar. Zuerst Kader aktualisieren.</p>');
+}
+function refreshOpenSeasonBriefingAfter(operation){
+  return Promise.resolve().then(operation).finally(()=>{
+    const target=$('seasonBriefingOutput');
+    if(target&&!target.hidden)renderSeasonBriefing();
+  });
+}
+function toggleSeasonBriefing(){
+  const target=$('seasonBriefingOutput'),button=$('seasonBriefingBtn');if(!target||!button)return;
+  if(target.hidden)renderSeasonBriefing();else target.hidden=true;
+  button.setAttribute('aria-expanded',String(!target.hidden));
+}
+function renderSeasonBriefing(){
+  const target=$('seasonBriefingOutput');if(!target)return;
+  const read=(key,fallback)=>{try{return store.get(key,fallback);}catch{return fallback;}};
+  const model=seasonBriefingModel({season:lastDraftContext?.season,players:lastDraftContext?.players,weekly:read(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),market:read(BOONE_TRADE_VALUE_CACHE_KEY,null),acquisition:read('pitti.season-acquisition.v1',null),learning:read('pitti.season-expert-learning.v1',null),news:read(researchCacheKey(),[])});
+  const snapshot=typeof els!=='undefined'&&els.rosterBenchList?.briefingLineup;
+  if(model.rosterCurrent&&snapshot&&snapshot.context===lastDraftContext&&snapshot.revision===seasonRenderRevision&&model.capturedAt<Math.min(snapshot.deadline,seasonCompletedDeadline))model.plan=snapshot.plan;
+  target.innerHTML=seasonBriefingHtml(model);target.hidden=false;
+  $('seasonBriefingBtn')?.setAttribute('aria-expanded','true');
 }
 function seasonWeeklyMetric(p,metric,season=lastDraftContext?.season){return seasonEvidenceValue(seasonEvidenceCache(),p?.id,metric,seasonEvidenceContext(season));}
 function tradeValueEdition(record){return record?.sourceEdition||JSON.stringify([record?.sourceId,record?.sourceUrl,record?.publishedAt]);}
 let lastSeasonTradeFunnel=null;
-function seasonSummarizeTradeFunnel(targets){const totals={opponents:new Set(targets.map(t=>t.slot)).size,targets:targets.length,evaluations:0,legal:0,scored:0,evidence:0,utility:0,acceptance:0,credible:0,combined:0,admitted:0,withoutCredible:0,rankingOnly:0},packages=new Set(),top=[],perOpponent=new Map();for(const t of targets){const f=t.funnel||{},opponent=perOpponent.get(t.slot)||{roster:t.slot,targets:0,positions:[],evaluations:0};opponent.targets++;opponent.evaluations+=f.evaluations||0;if(t.x?.p?.pos&&!opponent.positions.includes(t.x.p.pos))opponent.positions.push(t.x.p.pos);perOpponent.set(t.slot,opponent);for(const k of Object.keys(totals))if(k in f&&typeof f[k]==='number')totals[k]+=f[k];for(const k of f.packages||[])packages.add(k);top.push(...(f.topSuppressed||[]));}return{...totals,uniquePackages:packages.size,perOpponent:[...perOpponent.values()],topSuppressed:top.sort((a,b)=>b.utility-a.utility).slice(0,4)};}
+function seasonSummarizeTradeFunnel(targets){
+ const evidenceSamples=[];let evidenceCalls=0;
+ for(const t of targets){const f=t.funnel||{};evidenceCalls+=f.categories?.EVIDENCE_BLOCKED||0;for(const x of f.evidenceSamples||[]){const previous=evidenceSamples.find(v=>v.key===x.key);if(previous)previous.occurrences+=x.occurrences;else if(evidenceSamples.length<4)evidenceSamples.push({...x,blockers:x.blockers.map(b=>({...b}))});}}
+ const representedCalls=evidenceSamples.reduce((n,x)=>n+x.occurrences,0),evidenceBlockerDiagnostics={scope:'CURRENT_RESULT_BOUNDED_SAMPLES; occurrences exclude omitted calls',totalCalls:evidenceCalls,representedCalls,omittedCalls:evidenceCalls-representedCalls,truncated:evidenceCalls>representedCalls,samples:evidenceSamples.map(({key,...x})=>x)};
+ const totals={opponents:new Set(targets.map(t=>t.slot)).size,targets:targets.length,evaluations:0,legal:0,scored:0,evidence:0,utility:0,acceptance:0,credible:0,combined:0,admitted:0,withoutCredible:0,rankingOnly:0},packages=new Set(),top=[],perOpponent=new Map(),categories={UNAVAILABLE:0,OWNERSHIP_REJECTED:0,LEGALITY_REJECTED:0,EVIDENCE_BLOCKED:0,LOCKED:0,STRATEGY_HOLD:0,WATCH:0,ADMITTED:0},blockers=[];for(const t of targets){const f=t.funnel||{};for(const [key,n]of Object.entries(f.categories||{}))categories[key]=(categories[key]||0)+n;for(const v of f.blockers||[])if(blockers.length<12&&!blockers.some(x=>JSON.stringify(x)===JSON.stringify({...v,roster:t.slot})))blockers.push({...v,roster:t.slot});const opponent=perOpponent.get(t.slot)||{roster:t.slot,targets:0,positions:[],evaluations:0};opponent.targets++;opponent.evaluations+=f.evaluations||0;if(t.x?.p?.pos&&!opponent.positions.includes(t.x.p.pos))opponent.positions.push(t.x.p.pos);perOpponent.set(t.slot,opponent);for(const k of Object.keys(totals))if(k in f&&typeof f[k]==='number')totals[k]+=f[k];for(const k of f.packages||[])packages.add(k);top.push(...(f.topSuppressed||[]));}return{...totals,categories,blockers,evidenceBlockerDiagnostics,blockersBounded:true,countScope:'PACKAGE_EVALUATIONS_NOT_UNIQUE_TRADES; legal overlaps terminal categories; bounded blocker examples',fullyScored:totals.scored,watchCandidates:categories.WATCH||0,strategyHold:categories.STRATEGY_HOLD||0,ownershipRejected:categories.OWNERSHIP_REJECTED||0,unavailable:categories.UNAVAILABLE||0,evidenceBlocked:categories.EVIDENCE_BLOCKED||0,uniquePackages:packages.size,perOpponent:[...perOpponent.values()],topSuppressed:top.sort((a,b)=>b.utility-a.utility).slice(0,4)};}
+function seasonTradeBlocker(reason,row,phase,evidence){
+  const text=v=>String(v??'').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,80);
+  return{reason,phase,evidence,requiredSource:evidence==='trade_value'?'VERIFIED_COMMON_MARKET_EDITION':evidence==='projected_points'?'CURRENT_WEEKLY_PROJECTION':evidence==='game_context'?'CURRENT_VERIFIED_GAME_CONTEXT':null,playerId:row?.p?.id==null?null:text(row.p.id),player:row?.p?.name==null?null:text(row.p.name),team:row?.p?.team==null?null:text(row.p.team)};
+}
+function seasonTradeDiagnostic(){
+  const binding=seasonTradeDiagnostic.binding,active=seasonTradeDiagnostic.active,c=lastDraftContext;
+  let state=seasonTradeDiagnostic.state||'PENDING';
+  if(state==='RUNNING'&&active&&(active.context!==c||active.revision!==seasonRenderRevision||Date.now()>=active.deadline))state='SUPERSEDED';
+  const f=lastSeasonTradeFunnel,context=seasonEvidenceContext(c?.season),now=Date.now();
+  const current=f&&f.season===context.season&&f.week===context.week&&f.seasonGeneratedAt===c?.season?.generated_at&&now>=f.capturedAt&&now-f.capturedAt<300000&&binding&&binding.context===c&&binding.revision===seasonRenderRevision&&now<binding.deadline&&binding.inputs===seasonTradeInputIdentity();
+  if(state==='COMPLETED'&&current&&lastSeasonTradeFunnel)return{...lastSeasonTradeFunnel,status:'CURRENT',calculationState:'COMPLETED'};
+  return{status:state==='COMPLETED'?'SUPERSEDED':state,calculationState:state==='COMPLETED'?'SUPERSEDED':state,revision:seasonRenderRevision,previousResult:lastSeasonTradeFunnel?{status:'SUPERSEDED',revision:lastSeasonTradeFunnel.revision,capturedAt:lastSeasonTradeFunnel.capturedAt}:null};
+}
+function seasonTradeResearchIdentity(row,c){
+ const s=c?.season,id=String(row?.p?.id||''),owner=s?.ownership?.[id],rosters=s?.league_rosters||[],directory=c?.players?.[id];
+ return c===lastDraftContext&&seasonLiveAuthority(s)&&directory&&directory.position===row.p.pos&&!!(directory.full_name||directory.first_name)&&['QB','RB','WR','TE'].includes(row.p.pos)&&Number.isInteger(Number(s.my_roster?.roster_id))&&Number(s.my_roster.roster_id)>0&&row.p.name===(directory.full_name||[directory.first_name,directory.last_name].filter(Boolean).join(' '))&&row.p.team===(directory.team||'Team unbekannt')&&Number(row.slot)!==Number(s.my_roster.roster_id)&&Number(owner?.roster_id)===Number(row.slot)&&!owner?.reserve&&!owner?.taxi&&rosters.filter(r=>(r.players||[]).map(String).includes(id)).length===1&&rosters.some(r=>Number(r.roster_id)===Number(row.slot)&&(r.players||[]).map(String).includes(id)&&![...(r.reserve||[]),...(r.taxi||[])].map(String).includes(id));
+}
+function seasonTradeResearchWork(){return(function*(){
+ const c=lastDraftContext,s=c?.season,rows=[],seen=new Set();let eligible=0;
+ if(!seasonLiveAuthority(s))return {rows,eligible};
+ // Preserve every evidenced opponent candidate; presentation groups by roster/position.
+ for(const roster of s.league_rosters)for(const id of roster.players||[]){
+  yield;
+  const player=c.players?.[String(id)]||{},row={p:{id:String(id),name:player.full_name||[player.first_name,player.last_name].filter(Boolean).join(' '),pos:player.position,team:player.team||'Team unbekannt'},slot:Number(roster.roster_id)};
+  if(seen.has(String(id))||!seasonTradeResearchIdentity(row,c))continue;seen.add(String(id));
+  const market=seasonWeeklyMetric(row.p,'trade_value',s),points=seasonWeeklyMetric(row.p,'projected_points',s);
+  if(points.status!=='VERIFIED')continue;
+  eligible++;rows.push({...row,points,marketStatus:market.status});
+ }
+ return {rows,eligible};
+})();}
+function seasonTradeResearchOpenState(c){
+ const league=String(c?.season?.league_id||''),key=league?encodeURIComponent(league+'|'+c.season.my_roster?.roster_id):null;
+ let state=seasonTradeResearchOpenState.current;
+ if(!key||state?.key!==key)state=seasonTradeResearchOpenState.current={key,open:new Set()};
+ const list=els.tradeList;
+ if(list?.addEventListener&&!list.pittiResearchToggleBound){
+  list.pittiResearchToggleBound=true;
+  list.addEventListener('toggle',event=>{
+   const node=event.target,state=seasonTradeResearchOpenState.current;
+   if(!state?.key||!node?.isConnected||!list.contains(node)||node.dataset?.researchContext!==state.key||!node.dataset?.researchRoster)return;
+   if(node.open)state.open.add(node.dataset.researchRoster);else state.open.delete(node.dataset.researchRoster);
+  },true);
+ }
+ return state;
+}
+function seasonTradeResearchOwner(slot,s){
+ const rosters=(s?.league_rosters||[]).filter(r=>Number(r.roster_id)===Number(slot));
+ if(rosters.length!==1)return 'Roster '+slot;
+ const owner=String(rosters[0].owner_id||''),users=(s.users||[]).filter(u=>String(u.user_id||'')===owner);
+ if(!owner||users.length!==1||(s.league_rosters||[]).filter(r=>String(r.owner_id||'')===owner).length!==1)return 'Roster '+slot;
+ const u=users[0],team=typeof u.metadata?.team_name==='string'?u.metadata.team_name.trim().slice(0,120):'',manager=typeof u.display_name==='string'?u.display_name.trim().slice(0,120):typeof u.username==='string'?u.username.trim().slice(0,120):'';
+ return [team,manager].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ')||('Roster '+slot);
+}
+function seasonTradeResearchPresentation(research){
+ const c=lastDraftContext,now=Date.now(),rows=(research?.rows||[]).filter(r=>seasonTradeResearchIdentity(r,c)&&r.points.expiresAt>now),state=seasonTradeResearchOpenState(c),groups=new Map();
+ for(const row of rows){if(!groups.has(row.slot))groups.set(row.slot,[]);groups.get(row.slot).push(row);}
+ const html='<div class="notice"><b>Trade-Recherche · Gegnerübersicht</b><br>'+rows.length+' belegte Spieler erreichbar · '+groups.size+' Gegner. Rechercheverfügbarkeit und Paketbewertung sind getrennt. Ein Marktwert allein bestätigt keine bewertbare oder freigegebene Transaktion. Rechercheeinträge sind keine Trade-Empfehlungen.</div>'+
+ (rows.length?'':'<div class="tiny">Keine aktuell belegten Recherchekandidaten mit verifizierter Wochenprojektion verfügbar.</div>')+
+ [...groups].map(([slot,players])=>'<details class="coach" data-research-context="'+esc(state.key||'')+'" data-research-roster="'+esc(slot)+'"'+(state.open.has(String(slot))?' open':'')+'><summary><b>'+esc(seasonTradeResearchOwner(slot,c.season))+'</b> · Roster-ID '+esc(slot)+' · '+players.length+' Kandidaten</summary>'+['QB','RB','WR','TE'].map(pos=>{
+  const position=players.filter(r=>r.p.pos===pos);if(!position.length)return '';
+  return '<h4>'+pos+'</h4>'+position.map(r=>'<article class="coach research-card"><h3>'+esc(r.p.name)+' · '+esc(r.p.pos)+' · '+esc(r.p.team)+'</h3><div>Wochenprojektion '+esc(r.points.value)+' Half-PPR'+(r.points.value===0?' · Nullprojektion; Ursache nicht automatisch bestimmt, kein Urteil über langfristigen Wert.':'')+'</div><div class="tiny">Quelle '+esc(r.points.sourceId)+' · gültig bis '+esc(new Date(r.points.expiresAt).toLocaleString('de-DE'))+'</div>'+(r.marketStatus==='VERIFIED'?'':'<p>Für diesen Spieler fehlt ein bestätigter Marktwert. Ein Paketvergleich braucht Marktwerte aus derselben Ausgabe.</p>')+'<details><summary>Quellendetails</summary><div>'+esc(r.points.sourceUrl)+' · Ablauf (UTC) '+esc(new Date(r.points.expiresAt).toISOString())+' · Marktwertstatus bei Recherche: '+esc(r.marketStatus)+'. Keine individuelle Expertenstimme.</div></details></article>').join('');
+ }).join('')+'</details>').join('');
+ return {html,displayed:rows.length,eligible:research?.eligible||0,opponents:groups.size};
+}
+function seasonTradeInputIdentity(){
+  return JSON.stringify([store.get(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),store.get(BOONE_TRADE_VALUE_CACHE_KEY,null),store.get(globalThis.PittiGameContextV1?.CACHE_KEY||'pitti.game-context.v1.current',null)]);
+}
+function seasonTradeSummaryHtml(f){
+  const title=!f.evaluations?'KEINE BEWERTBAREN ZIELKANDIDATEN':f.watchDisplayed?'WATCH · UNTERSTÜTZTE BERATUNGSOPTIONEN':f.watchCandidates?'TRADE HOLD · WATCH NICHT AKTUELL BESTÄTIGT':f.evidenceBlocked||f.unavailable||f.ownershipRejected?'TRADE HOLD · VORAUSSETZUNGEN FEHLEN':f.strategyHold?'STRATEGIE-HOLD · KEIN POSITIVER NUTZEN':'TRADE HOLD · LEGALITÄT ODER SPIELSPERRE';
+  return '<div class="notice warn"><b>'+title+'</b> · '+(!f.evaluations?'Kein Paket erzeugt; Live-Kader und aktuelle Marktwerte für die Zielauswahl prüfen. ':'')+f.evaluations+' Pakete geprüft (Prüfaufrufe, keine eindeutigen Trades); '+f.legal+' strukturell legal mit bestätigter Ownership; '+f.fullyScored+' vollständig bewertet; '+f.strategyHold+' ohne ausreichenden Nutzen; '+f.evidenceBlocked+' evidenzblockiert; '+f.ownershipRejected+' Ownership abgelehnt; '+f.unavailable+' nicht prüfbar. '+f.watchCandidates+' positive WATCH-Kandidaten vor begrenzter Anzeigeprüfung; '+(f.watchDisplayed||0)+' angezeigt. Keine vollständige Marktsuche, keine Aktion aus WATCH freigegeben.</div>'+f.blockers.map(x=>'<div class="tiny">'+esc([x.phase,x.player||x.playerId,x.team,x.reason,x.evidence].filter(Boolean).join(' · '))+'</div>').join('')+(f.blockers.length?'<div class="tiny">Begrenzte Fehlerbeispiele; Voraussetzungen aktualisieren und erneut prüfen.</div>':'');
+}
 function seasonProjectionMissingReason(p,season){const api=globalThis.PittiWeeklyEvidenceV2,weekly=store.get(api?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),reject=weekly?.rejections?.find(r=>String(r.playerId||'')===String(p.id)||r.name===p.name),reason=reject?.reason;if(reason&&/MATCH|MAPPING|IDENTITY|COLLISION/.test(reason))return'Mapping offen';if(p.injury&&/OUT|PUP|IR|SUSPEND/i.test(p.injury))return p.injury+' / keine aktuelle Projektion';return'keine aktuelle Provider-Projektion';}
 function seasonWeeklyStrip(p,season=lastDraftContext?.season){
   const rank=seasonWeeklyMetric(p,'weekly_rank',season),points=seasonWeeklyMetric(p,'projected_points',season);
@@ -4157,12 +4633,13 @@ function seasonWeeklyStrip(p,season=lastDraftContext?.season){
   const projected=points.status==='VERIFIED'?points.value.toFixed(2)+' Half-PPR · '+(points.sourceId==='sleeper_rotowire'?'Sleeper/Rotowire':'FantasyPros'):seasonProjectionMissingReason(p,season);
   const odds=game?.vegas?.status==='VERIFIED'?'Team-Total '+game.impliedTeamTotal.toFixed(2)+' · O/U '+game.vegas.total+' · Spread '+game.spread+' · '+game.vegas.provider+' · '+Math.floor((Date.now()-game.vegas.verifiedAt)/60000)+' Min.':'Team-Total nicht verfügbar';
   const eligibility=seasonCurrentWeekEligibility({p,seasonStatus:'ACTIVE'},season);
-  return (eligibility.locked?'LOCKED / Spiel bereits begonnen · Pre-Game-Proj.: ':eligibility.status==='NOT_STARTABLE'?'Nicht Start/Sit-berechtigt · Provider-Proj.: ':eligibility.eligible?'Proj.: ':'Spiel-/Status-Kontext nicht verfügbar · Provider-Proj.: ')+projected+' · W'+(context.week||'?')+' Pos.-Rang: '+(availableRank.status==='VERIFIED'?'#'+availableRank.value+(rank.status==='VERIFIED'?' PITTI':' Broad ECR'):'nicht verfügbar')+(p.injury?' · Status '+p.injury:'')+' · '+odds+' · Gegner/Wetter: '+seasonGameContext(p,season);
+  return (eligibility.locked?'LOCKED / Spiel bereits begonnen · Pre-Game-Proj.: ':eligibility.status==='BYE'?'BYE · diese Woche spielfrei · Provider-Proj.: ':eligibility.status==='NOT_STARTABLE'?'Nicht Start/Sit-berechtigt · Provider-Proj.: ':eligibility.eligible?'Proj.: ':'Spiel-/Status-Kontext nicht verfügbar · Provider-Proj.: ')+projected+' · W'+(context.week||'?')+' Pos.-Rang: '+(availableRank.status==='VERIFIED'?'#'+availableRank.value+(rank.status==='VERIFIED'?' PITTI':' Broad ECR'):'nicht verfügbar')+(p.injury?' · Status '+p.injury:'')+' · '+odds+' · Gegner/Wetter: '+seasonGameContext(p,season);
 }
 function seasonGameContext(p,season=lastDraftContext?.season){
   const context=seasonEvidenceContext(season),now=Date.now(),contextApi=globalThis.PittiGameContextV1,gameSnapshot=store.get(contextApi?.CACHE_KEY||'pitti.game-context.v1.current',null);
   if(contextApi?.validateSnapshot?.(gameSnapshot,context,now)?.ok===true){
     const game=contextApi.contextForTeam(gameSnapshot,p?.team,now);
+    if(game?.status==='BYE')return 'BYE · diese Woche spielfrei';
     if(game?.status==='VERIFIED')return[game.opponent||'Gegner unbekannt',game.roof==='DOME'?'DOME':game.weather?.status==='VERIFIED'?((game.weather.summary||'Wetter verfügbar')+' · '+(game.weather.sourceId==='open_meteo'?'Open-Meteo':'ESPN')):'Wetter nicht verfügbar'].join(' · ');
   }
   const rows=store.get('v190_gameContext',[]);
@@ -4190,6 +4667,15 @@ function seasonLegalDrop(drop,fa,rows){
   if(['QB','TE'].includes(d)&&d!==f&&rows.filter(x=>x.seasonStatus==='ACTIVE'&&x.p?.pos===d).length<=1)return false;
   return ['QB','RB','WR','TE'].includes(d)&&['QB','RB','WR','TE'].includes(f);
 }
+function seasonQbAvailability(p){
+  const evidence=p?.availability,status=typeof evidence?.status==='string'?evidence.status.toUpperCase():'',injury=typeof evidence?.injuryStatus==='string'?evidence.injuryStatus.toUpperCase():evidence?.injuryStatus;
+  if(/^(OUT|IR|INJURED RESERVE|PUP|SUSPENDED|INACTIVE)$/.test(status)||/^(OUT|IR|PUP|SUSPENDED|INACTIVE)$/.test(injury)||evidence?.active===false)return{eligible:false,status:'NOT_STARTABLE',reason:status==='ACTIVE'?'Inaktiver Verzeichniseintrag':status||injury};
+  if(evidence?.activePresent&&typeof evidence.active!=='boolean')return{eligible:false,status:'AVAILABILITY_UNKNOWN',reason:'INVALID_ACTIVE_FIELD'};
+  if(status!=='ACTIVE'||!evidence?.injuryPresent)return{eligible:false,status:'AVAILABILITY_UNKNOWN'};
+  if(injury===null)return{eligible:true,status:'NO_KNOWN_AVAILABILITY_BLOCK'};
+  if(['QUESTIONABLE','DOUBTFUL','PROBABLE'].includes(injury))return{eligible:true,status:'AVAILABILITY_UNCERTAIN'};
+  return{eligible:false,status:'AVAILABILITY_UNKNOWN'};
+}
 function seasonCurrentWeekEligibility(row,season,now=Date.now()){
   if(['RESERVE','IR','TAXI'].includes(row?.seasonStatus))return{eligible:false,locked:false,status:'RESERVE'};
   const p=row?.p||row,injury=String(p?.injury||p?.injury_status||'').toUpperCase();
@@ -4198,34 +4684,43 @@ function seasonCurrentWeekEligibility(row,season,now=Date.now()){
   if(game?.status==='VERIFIED'&&game.locked)return{eligible:false,locked:true,status:'LOCKED',game};
   if(!seasonLiveAuthority(season,now))return{eligible:false,locked:false,status:'LIVE_STATUS_UNAVAILABLE',game};
   if(/^(OUT|PUP|IR|SUSPENDED)$/.test(injury))return{eligible:false,locked:false,status:'NOT_STARTABLE',game};
+  const qb=p?.pos==='QB'?seasonQbAvailability(p):null;
+  if(qb&&!qb.eligible)return{...qb,locked:false,game};
+  if(game?.status==='BYE')return{eligible:false,locked:false,status:'BYE',game};
   if(game?.status!=='VERIFIED')return{eligible:false,locked:false,status:'GAME_CONTEXT_UNAVAILABLE',game};
+  if(qb)return{...qb,locked:false,game};
   return{eligible:true,locked:false,status:'ELIGIBLE',game};
 }
 function seasonProjectionLineup(rows,season){
   const context=seasonEvidenceContext(season),memo=typeof seasonUnitEvidence!=='undefined'&&seasonUnitEvidence?seasonUnitEvidence:null,key=JSON.stringify([context.season,context.week,rows.map(x=>[x.p?.id,x.p?.pos,x.p?.injury,x.seasonStatus])]);
   if(memo?.lineups?.has(key))return memo.lineups.get(key);
   const active=rows.filter(x=>x.seasonStatus==='ACTIVE'&&['QB','RB','WR','TE'].includes(x.p?.pos)),states=new Map(active.map(x=>[String(x.p.id),seasonCurrentWeekEligibility(x,season)]));
-  if(active.some(x=>['GAME_CONTEXT_UNAVAILABLE','LIVE_STATUS_UNAVAILABLE'].includes(states.get(String(x.p.id)).status)))return{status:'UNAVAILABLE',score:null};
+  if(active.some(x=>['GAME_CONTEXT_UNAVAILABLE','LIVE_STATUS_UNAVAILABLE'].includes(states.get(String(x.p.id)).status)))return{status:'UNAVAILABLE',score:null,blockers:active.filter(x=>['GAME_CONTEXT_UNAVAILABLE','LIVE_STATUS_UNAVAILABLE'].includes(states.get(String(x.p.id)).status)).slice(0,3).map(x=>seasonTradeBlocker(states.get(String(x.p.id)).status,x,'LINEUP','game_context'))};
   const rosters=season?.league_rosters||[],roster=rosters.map(r=>({r,overlap:(r.players||[]).filter(id=>active.some(x=>String(x.p.id)===String(id))).length})).sort((a,b)=>b.overlap-a.overlap)[0]?.r;
   const geometry=(season?.league?.roster_positions||[]).map((slot,index)=>({slot:String(slot).replace('WRRB_FLEX','W/R').replace('REC_FLEX','W/T').replace('DEF','DST'),playerId:String(roster?.starters?.[index]||'')})).filter(x=>['QB','RB','WR','TE','FLEX','W/R','W/T','SUPER_FLEX'].includes(x.slot));
   const fixed=new Map();geometry.forEach((slot,index)=>{const row=active.find(x=>String(x.p.id)===slot.playerId);if(row&&states.get(slot.playerId).locked)fixed.set(index,row)});
   const pool=active.filter(x=>states.get(String(x.p.id)).eligible),valued=pool.map(x=>({...x,r:{rank:180-(seasonWeeklyMetric(x.p,'projected_points',season).value??0)}}));
-  if(pool.some(x=>seasonWeeklyMetric(x.p,'projected_points',season).status!=='VERIFIED'))return{status:'UNAVAILABLE',score:null};
+  if(pool.some(x=>seasonWeeklyMetric(x.p,'projected_points',season).status!=='VERIFIED'))return{status:'UNAVAILABLE',score:null,blockers:pool.filter(x=>seasonWeeklyMetric(x.p,'projected_points',season).status!=='VERIFIED').slice(0,3).map(x=>seasonTradeBlocker('PROJECTION_UNAVAILABLE',x,'LINEUP','projected_points'))};
   const result={status:'VERIFIED',...tradeBestLineup(valued,null,season,{fixed})};if(memo){if(!memo.lineups)memo.lineups=new Map();memo.lineups.set(key,result);}return result;
 }
 
 function seasonAcquisitionDecision(drop,fa,rows,season){
   const result={legal:seasonLegalDrop(drop,fa,rows),action:'HOLD',lineupGain:null,secondDrop:null,sameBye:false,reason:'Aktuelle verifizierte Weekly-/Rollen-Evidence fehlt'};
-  if(!result.legal){result.reason='Strukturell ungültiger Drop';return result;}
-  if(!seasonLiveAuthority(season)||!seasonRosterAuthority(rows,season,season.my_roster?.roster_id)||!rows.some(x=>x.seasonStatus==='ACTIVE'&&String(x.p.id)===String(drop.p.id))||Object.hasOwn(season.ownership,String(fa.p.id))){result.reason='Live-Ownership nicht bestätigt';return result;}
-  if([drop,fa].some(x=>seasonCurrentWeekEligibility(x,season).locked)){result.reason='LOCKED · keine nachträgliche aktuelle Wochen-Utility';return result;}
+  const stop=(reason,status,phase,playerId=null,cause=reason)=>{Object.defineProperty(result,'diagnostic',{value:{reason,status,phase,playerId,cause}});return result;};
+  if(!result.legal){result.reason='Strukturell ungültiger Drop';return stop('ILLEGAL_DROP','BLOCKED','LEGALITY',drop?.p?.id);}
+  if(!seasonLiveAuthority(season)||!seasonRosterAuthority(rows,season,season.my_roster?.roster_id)||!rows.some(x=>x.seasonStatus==='ACTIVE'&&String(x.p.id)===String(drop.p.id))||Object.hasOwn(season.ownership,String(fa.p.id))){result.reason='Live-Ownership nicht bestätigt';return stop('OWNERSHIP_UNCONFIRMED','BLOCKED','OWNERSHIP');}
+  const locked=[drop,fa].find(x=>seasonCurrentWeekEligibility(x,season).locked);
+  if(locked){result.reason='LOCKED · keine nachträgliche aktuelle Wochen-Utility';return stop('CURRENT_WEEK_LOCKED','LOCKED','PACKAGE',locked.p.id);}
   const active=rows.filter(x=>x.seasonStatus==='ACTIVE'),next=active.filter(x=>String(x.p.id)!==String(drop.p.id)).concat({...fa,seasonStatus:'ACTIVE'});
   const before=seasonProjectionLineup(active,season),after=seasonProjectionLineup(next,season);
   result.sameBye=fa.p.pos==='QB'&&active.some(x=>x.p.pos==='QB'&&x.p.bye&&fa.p.bye&&Number(x.p.bye)===Number(fa.p.bye));
-  if(before.status!=='VERIFIED'||after.status!=='VERIFIED')return result;
-  if(after.assignments.filter(x=>x.player).length<before.assignments.filter(x=>x.player).length){result.reason='Tausch würde einen belegten Starter-Slot verlieren';return result;}
+  if(before.status!=='VERIFIED'||after.status!=='VERIFIED'){
+    const failed=before.status!=='VERIFIED'?before:after,first=failed.blockers?.[0],cause=first?.reason||'UNKNOWN';
+    return stop(cause==='GAME_CONTEXT_UNAVAILABLE'?'CURRENT_GAME_CONTEXT_UNRESOLVED':cause,failed.status||'UNKNOWN',before.status!=='VERIFIED'?'BEFORE_LINEUP':'AFTER_LINEUP',first?.playerId??null,cause);
+  }
+  if(after.assignments.filter(x=>x.player).length<before.assignments.filter(x=>x.player).length){result.reason='Tausch würde einen belegten Starter-Slot verlieren';return stop('STARTER_SLOT_LOSS','BLOCKED','AFTER_LINEUP');}
   const capacity=season.league.roster_positions.filter(x=>!SLEEPER_NON_STARTER_SLOTS.has(String(x).toUpperCase())||String(x).toUpperCase()==='BN').length;
-  if(next.length>capacity){result.reason='Aktive Kaderkapazität überschritten';return result;}
+  if(next.length>capacity){result.reason='Aktive Kaderkapazität überschritten';return stop('CAPACITY_EXCEEDED','BLOCKED','CAPACITY');}
   const missingDst=season.league.roster_positions.some(x=>['DST','DEF'].includes(String(x).toUpperCase()))&&!next.some(x=>['DST','DEF'].includes(x.p.pos));
   let futureCost=0;
   if(missingDst&&next.length>=capacity){
@@ -4235,39 +4730,58 @@ function seasonAcquisitionDecision(drop,fa,rows,season){
     // never be used to manufacture capacity for a preceding waiver acquisition.
     const options=seasonStructurallyDroppable(next,fa.p.id).map(x=>({x,lineup:seasonProjectionLineup(next.filter(y=>y!==x),season)})).filter(x=>x.lineup.status==='VERIFIED'&&x.lineup.assignments.filter(a=>a.player).length>=filled).map(x=>({...x,cost:after.score-x.lineup.score})).sort((a,b)=>a.cost-b.cost);
     result.secondDrop=options[0]?.x||null;
-    if(!result.secondDrop){result.reason='Künftiger D/ST-Drop würde einen Starter-Slot verlieren';return result;}
+    if(!result.secondDrop){result.reason='Künftiger D/ST-Drop würde einen Starter-Slot verlieren';return stop('FUTURE_CAPACITY_UNAVAILABLE','BLOCKED','FUTURE_LINEUP');}
     futureCost=options[0].cost;
   }
   result.lineupGain=after.score-before.score;
   result.utility=result.lineupGain-futureCost-(result.sameBye?2:0);
+  // Permanent roster removal requires non-loss on the same verified market scale.
+  // This is an admission constraint, never an additive utility/weekly projection.
+  const retained=[drop,...(result.secondDrop?[result.secondDrop]:[])],values=[...retained,fa].map(x=>seasonWeeklyMetric(x.p,'trade_value',season));
+  const comparable=values.every(x=>x.status==='VERIFIED'&&Number.isFinite(x.value)&&x.value>=0)&&new Set(values.map(x=>JSON.stringify([x.sourceId,tradeValueEdition(x)]))).size===1;
+  const delta=comparable?values.at(-1).value-values.slice(0,-1).reduce((n,x)=>n+x.value,0):null;
+  const valueDiagnostic={comparable,delta,values:values.map((v,i)=>({playerId:String([...retained,fa][i].p.id),value:v.status==='VERIFIED'&&Number.isFinite(v.value)?v.value:null,status:v.status,sourceId:typeof v.sourceId==='string'?v.sourceId.slice(0,100):null,edition:typeof tradeValueEdition(v)==='string'?tradeValueEdition(v).slice(0,100):null}))};
+  Object.defineProperty(result,'dropValue',{value:{status:!comparable?'UNAVAILABLE':delta<0?'LOSS':'PRESERVED',delta,reason:!comparable?'DROP_VALUE_UNVERIFIED':delta<0?'DROP_VALUE_LOSS':null,diagnostic:valueDiagnostic}});
+  if(result.dropValue.status!=='PRESERVED'){
+    result.reason='Drop-HOLD · '+result.dropValue.reason+' · Wochen-Lineup-Gewinn ist kein Nachweis langfristigen Werterhalts';
+    return stop(result.dropValue.reason,'HOLD','DROP_VALUE',drop.p.id);
+  }
   result.action=result.utility>=2?'CLEAR ADD':result.utility>0?'WATCH':'HOLD';
   result.reason='Legaler Lineup-Gewinn '+result.lineupGain.toFixed(1)+' · künftige Kapazitätskosten '+futureCost.toFixed(1)+(result.sameBye?' · gleiche Bye':'');
+  Object.defineProperty(result,'diagnostic',{value:{reason:null,status:'EVALUATED',phase:'COMPLETE',playerId:null,cause:null}});
   return result;
 }
 function seasonTradeDecision(mine,opponent,gives,gets,season){
   const result={actionable:false,status:'UNAVAILABLE',ourGain:null,opponentGain:null,acceptance:null,giveValue:null,getValue:null,fairnessPct:null,valueSource:null,revealedPreferencePenalty:0};
-  if(!seasonLiveAuthority(season)||!gives.length||!gets.length||gives.length>2||gets.length>2)return result;
-  if([...gives,...gets].some(x=>x.seasonStatus!=='ACTIVE'))return result;
-  if(new Set([...gives,...gets].map(x=>String(x.p?.id))).size!==gives.length+gets.length)return result;
-  if(gives.some(x=>!mine.includes(x))||gets.some(x=>!opponent.includes(x)))return result;
+  result.diagnostic={legal:false,category:'UNAVAILABLE',blockers:[]};
+  const blocked=(category,reason,rows=[],phase='PACKAGE',evidence=null)=>{result.diagnostic.category=category;result.diagnostic.blockers=rows.length?rows.slice(0,3).map(x=>seasonTradeBlocker(reason,x,phase,evidence)):[seasonTradeBlocker(reason,null,phase,evidence)];return result;};
+  if(!seasonLiveAuthority(season))return blocked('UNAVAILABLE','LIVE_AUTHORITY_UNAVAILABLE',[],'LIVE_ROSTERS');
+  if(!gives.length||!gets.length||gives.length>2||gets.length>2)return blocked('UNAVAILABLE','PACKAGE_SHAPE');
+  if([...gives,...gets].some(x=>x.seasonStatus!=='ACTIVE'))return blocked('OWNERSHIP_REJECTED','INACTIVE_PLAYER',[...gives,...gets].filter(x=>x.seasonStatus!=='ACTIVE'));
+  if(new Set([...gives,...gets].map(x=>String(x.p?.id))).size!==gives.length+gets.length)return blocked('OWNERSHIP_REJECTED','DUPLICATE_IDENTITY');
+  if(gives.some(x=>!mine.includes(x))||gets.some(x=>!opponent.includes(x)))return blocked('OWNERSHIP_REJECTED','PACKAGE_MEMBERSHIP');
   const ourId=season.my_roster?.roster_id,oppId=season.ownership?.[String(gets[0].p.id)]?.roster_id;
-  if(Number(ourId)===Number(oppId)||!seasonRosterAuthority(mine,season,ourId)||!seasonRosterAuthority(opponent,season,oppId))return result;
+  if(Number(ourId)===Number(oppId)||!seasonRosterAuthority(mine,season,ourId)||!seasonRosterAuthority(opponent,season,oppId))return blocked('OWNERSHIP_REJECTED','ROSTER_OWNERSHIP_MISMATCH',[],'LIVE_ROSTERS');
   const nextMine=mine.filter(x=>!gives.includes(x)).concat(gets),nextOpp=opponent.filter(x=>!gets.includes(x)).concat(gives);
   const capacity=season.league.roster_positions.filter(x=>!['IR','TAXI'].includes(x)).length;
-  if([nextMine,nextOpp].some(r=>r.filter(x=>x.seasonStatus==='ACTIVE').length>capacity))return{...result,status:'CAPACITY_BLOCKED'};
-  for(const [before,after] of [[mine,nextMine],[opponent,nextOpp]])for(const pos of ['QB','TE'])if(before.some(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===pos)&&!after.some(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===pos))return{...result,status:'STRUCTURAL_BLOCKED'};
+  if([nextMine,nextOpp].some(r=>r.filter(x=>x.seasonStatus==='ACTIVE').length>capacity))return{...blocked('LEGALITY_REJECTED','CAPACITY_BLOCKED'),status:'CAPACITY_BLOCKED'};
+  for(const [before,after] of [[mine,nextMine],[opponent,nextOpp]])for(const pos of ['QB','TE'])if(before.some(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===pos)&&!after.some(x=>x.seasonStatus==='ACTIVE'&&x.p.pos===pos))return{...blocked('LEGALITY_REJECTED','STRUCTURAL_BLOCKED'),status:'STRUCTURAL_BLOCKED'};
   const temporalPhase=seasonTemporalPhase(season);
-  if(temporalPhase==='AMBIGUOUS')return{...result,status:'TEMPORAL_STATE_UNVERIFIED'};
+  if(temporalPhase==='AMBIGUOUS')return{...blocked('UNAVAILABLE','TEMPORAL_STATE_UNVERIFIED'),status:'TEMPORAL_STATE_UNVERIFIED'};
+  result.diagnostic.legal=true;
   const all=[...gives,...gets],values=all.map(x=>seasonWeeklyMetric(x.p,'trade_value',season));
-  if(values.some(v=>v.status!=='VERIFIED')||new Set(values.map(tradeValueEdition)).size!==1)return result;
+  if(values.some(v=>v.status!=='VERIFIED'))return blocked('EVIDENCE_BLOCKED','TRADE_VALUE_UNAVAILABLE',all.filter((x,i)=>values[i].status!=='VERIFIED'),'PACKAGE','trade_value');
+  if(new Set(values.map(tradeValueEdition)).size!==1)return blocked('EVIDENCE_BLOCKED','TRADE_VALUE_EDITION_CONFLICT',all,'PACKAGE','trade_value');
   const giveValue=values.slice(0,gives.length).reduce((n,x)=>n+x.value,0),getValue=values.slice(gives.length).reduce((n,x)=>n+x.value,0),valueSource=values[0];
   const givePicks=gives.map(x=>Number(x.pk?.pick_no)),getPicks=gets.map(x=>Number(x.pk?.pick_no)),draftPicks=[...givePicks,...getPicks];
-  if(temporalPhase==='PRE_WEEK_1'&&draftPicks.some(n=>!Number.isInteger(n)||n<=0||n>=999))return{...result,status:'DRAFT_PREFERENCE_UNRESOLVED',giveValue,getValue,valueSource};
+  if(temporalPhase==='PRE_WEEK_1'&&draftPicks.some(n=>!Number.isInteger(n)||n<=0||n>=999))return{...blocked('EVIDENCE_BLOCKED','DRAFT_PREFERENCE_UNRESOLVED',all,'PACKAGE','draft_preference'),status:'DRAFT_PREFERENCE_UNRESOLVED',giveValue,getValue,valueSource};
   const opponentReversal=Math.min(...givePicks)-Math.min(...getPicks)>=6&&giveValue<getValue*1.1;
-  if(temporalPhase==='PRE_WEEK_1'&&(opponentReversal||Math.max(...draftPicks)-Math.min(...draftPicks)>24))return{...result,status:'DRAFT_PREFERENCE_UNRESOLVED',giveValue,getValue,valueSource};
-  if(all.some(x=>seasonCurrentWeekEligibility(x,season).locked))return{...result,status:'CURRENT_WEEK_LOCKED',giveValue,getValue,valueSource};
+  if(temporalPhase==='PRE_WEEK_1'&&(opponentReversal||Math.max(...draftPicks)-Math.min(...draftPicks)>24))return{...blocked('EVIDENCE_BLOCKED','DRAFT_PREFERENCE_UNRESOLVED',all,'PACKAGE','draft_preference'),status:'DRAFT_PREFERENCE_UNRESOLVED',giveValue,getValue,valueSource};
+  if(all.some(x=>seasonCurrentWeekEligibility(x,season).locked))return{...blocked('LOCKED','CURRENT_WEEK_LOCKED',all.filter(x=>seasonCurrentWeekEligibility(x,season).locked),'PACKAGE','game_context'),status:'CURRENT_WEEK_LOCKED',giveValue,getValue,valueSource};
   const [a,b,c,d]=[mine,nextMine,opponent,nextOpp].map(r=>seasonProjectionLineup(r,season));
-  if([a,b,c,d].some(x=>x.status!=='VERIFIED'))return result;
+  if([a,b,c,d].some(x=>x.status!=='VERIFIED')){
+    result.diagnostic.category='EVIDENCE_BLOCKED';result.diagnostic.blockers=[a,b,c,d].flatMap((x,i)=>(x.blockers||[]).map(v=>({...v,phase:['OWN_BEFORE','OWN_AFTER','OPPONENT_BEFORE','OPPONENT_AFTER'][i]}))).slice(0,4);return result;
+  }
   result.ourGain=b.score-a.score;result.opponentGain=d.score-c.score;result.giveValue=giveValue;result.getValue=getValue;result.valueSource=valueSource;
   result.fairnessPct=Math.max(giveValue,getValue)>0?Math.abs(giveValue-getValue)/Math.max(giveValue,getValue)*100:100;
   const currentWeek=Number(seasonEvidenceContext(season).week),earlySeason=Number.isInteger(currentWeek)&&currentWeek<=2;
@@ -4316,7 +4830,7 @@ function seasonTradeDecision(mine,opponent,gives,gets,season){
   const credible=strongNeed||result.opponentGain>0||giveValue>getValue*1.1;
   result.credible=credible;
   result.actionable=result.ourUtility>.5&&score>=18&&credible;
-  result.status=result.actionable?'REVIEW_ONLY':result.ourUtility<=.5?'NO_PITTI_UTILITY':'ACCEPTANCE_UNSUPPORTED';return result;
+  result.status=result.actionable?'REVIEW_ONLY':result.ourUtility<=.5?'NO_PITTI_UTILITY':'ACCEPTANCE_UNSUPPORTED';result.diagnostic.category=result.actionable?'ADMITTED':result.ourUtility<=.5?'STRATEGY_HOLD':'WATCH';return result;
 }
 function seasonNewsReactions(events,graphs,season,now=Date.now()){
   const groups=new Map();
@@ -4400,13 +4914,27 @@ function speedTier(current,next){
 function researchCacheKey(){return 'v117_researchEvidence';}
 const RESEARCH_CACHE_MAX_EVENTS=320;
 function sanitizeResearchEvents(v){return Array.isArray(v)?v.filter(e=>e&&typeof e==='object'&&!Array.isArray(e)):[]}
-function loadResearchEvents(){try{return sanitizeResearchEvents(JSON.parse(localStorage.getItem(researchCacheKey())||'[]'))}catch{return[]}}
+function loadResearchEvents(){
+  const unit=typeof seasonUnitEvidence==='undefined'?null:seasonUnitEvidence;
+  if(unit&&Object.prototype.hasOwnProperty.call(unit,'researchEvents'))return unit.researchEvents;
+  try{
+    const events=sanitizeResearchEvents(JSON.parse(localStorage.getItem(researchCacheKey())||'[]'));
+    if(unit){
+      // Reuse decoded evidence only within the current synchronous read unit.
+      // Freeze nested JSON too: one consumer must not alter another's evidence.
+      const pending=[events];while(pending.length){const value=pending.pop();if(value&&typeof value==='object'&&!Object.isFrozen(value)){for(const child of Object.values(value))pending.push(child);Object.freeze(value);}}
+      unit.researchEvents=events;
+    }
+    return events;
+  }catch{return[]}
+}
 function compactResearchEvents(events){
   const rows=Array.isArray(events)?events:[],seen=new Set(),out=[];
   for(let i=rows.length-1;i>=0;i--){const e=rows[i],id=evidenceIdentity(e);if(seen.has(id))continue;seen.add(id);out.push(e);if(out.length>=RESEARCH_CACHE_MAX_EVENTS)break}
   return out.reverse();
 }
 function saveResearchEvents(events){
+  if(typeof seasonUnitEvidence!=='undefined'&&seasonUnitEvidence)delete seasonUnitEvidence.researchEvents;
   const key=researchCacheKey(),previous=localStorage.getItem(key),compact=compactResearchEvents(events);
   try{localStorage.setItem(key,JSON.stringify(compact));return{ok:true,count:compact.length,compacted:compact.length<(events?.length||0)}}
   catch(err){
@@ -4429,7 +4957,7 @@ function appendResearchEvidence(input){
   const freshnessVerified=Boolean(chronologyValid&&(publicationRecent||currentCorroboration));
   const e={id:input.id||`ev_${now}_${Math.random().toString(36).slice(2,8)}`,observedAt:Number(input.observedAt||now),sourcePublishedAt:critical?(published||0):(published||Number(input.observedAt||now)),eventOccurredAt:eventAt||null,currentStatusCorroboratedAt:corroboratedAt||null,ingestedAt:Number(input.ingestedAt||now),playerId:String(input.playerId||''),playerKey:norm(input.playerName||input.playerKey||''),evidenceType:String(input.evidenceType||'unknown'),thesisPath:String(input.thesisPath||''),sourceId:String(input.sourceId||''),sourceOriginality:String(input.sourceOriginality||'unknown'),confidence:clamp(Number(input.confidence??.5),0,1),flags:Array.isArray(input.flags)?input.flags.slice(0,8):[],payload:input.payload||{},freshnessVerified:critical?freshnessVerified:true,critical};
   Object.assign(e,{eventKey:String(input.eventKey||''),status:String(input.status||'UNKNOWN'),sourceUrl:String(input.sourceUrl||''),sourceTier:Number.isInteger(input.sourceTier)?input.sourceTier:null,verified:input.verified===true,verifiedAt:Number(input.verifiedAt||0),conflict:input.conflict===true});
-  const events=loadResearchEvents();if(events.some(x=>evidenceIdentity(x)===evidenceIdentity(e)))return {added:false,event:e};events.push(e);const saved=saveResearchEvents(events);if(!saved.ok)return {added:false,event:e,storageFull:true,error:saved.error};updateResearchCacheStatus();return {added:true,event:e,compacted:saved.compacted,quotaRecovered:saved.quotaRecovered};
+  const events=loadResearchEvents().slice();if(events.some(x=>evidenceIdentity(x)===evidenceIdentity(e)))return {added:false,event:e};events.push(e);const saved=saveResearchEvents(events);if(!saved.ok)return {added:false,event:e,storageFull:true,error:saved.error};updateResearchCacheStatus();return {added:true,event:e,compacted:saved.compacted,quotaRecovered:saved.quotaRecovered};
 }
 function researchEventsAt(cutoff=Infinity){return loadResearchEvents().filter(e=>Number(e.sourcePublishedAt||e.observedAt||0)<=cutoff&&(!e.payload?.watcherNews||(Number(e.observedAt)<=cutoff&&Number(e.payload.sourceUpdatedAt)<=cutoff)))}
 function researchPlayerState(p,cutoff=Infinity){const key=norm(p.name),pid=String(p.id||'');return researchEventsAt(cutoff).filter(e=>(pid&&e.playerId===pid)||e.playerKey===key).sort((a,b)=>a.sourcePublishedAt-b.sourcePublishedAt)}
@@ -4446,15 +4974,119 @@ function watcherEvidenceInput(row){
   return{id:`watcher_${row.id}`,playerId:String(row.player_id||''),evidenceType:critical?'WATCHER_INJURY_STATE_CHANGE':'WATCHER_ROLE_STATE_CHANGE',sourceId:String(row.original_source||row.source||'Sleeper Player Data'),observedAt:observed,sourcePublishedAt:0,eventOccurredAt:critical?0:Number(row.occurred_at||0),currentStatusCorroboratedAt:critical?observed:0,thesisPath:String(row.thesis_link||'player_state'),sourceOriginality:'primary_platform_state',confidence:Number(row.confidence??.5),payload:{...payload,watcherEventId:row.id,watcherFeed:true,chronologyNote:critical?'Sleeper state observation only; not a source publication timestamp':null}};
 }
 async function syncWatcherFeed(){
-  if(els.watcherSyncStatus){els.watcherSyncStatus.className='notice';els.watcherSyncStatus.textContent='Pitti Watcher: prüfe öffentlichen read-only Feed …'}
-  const c=new AbortController(),t=setTimeout(()=>c.abort(),4500);
+  if(!watcherFeedFlight)watcherFeedFlight=performWatcherFeedSync().finally(()=>{watcherFeedFlight=null;});
+  return watcherFeedFlight;
+}
+let watcherFeedFlight,regularNewsDisplay;
+const watcherNewsPresentation=(()=>{
+const MAX_BYTES=1024*1024;
+const signature=e=>JSON.stringify([e.id,e.playerId,e.sourceId,e.sourceUrl,e.sourcePublishedAt,e.payload?.sourceUpdatedAt,e.payload?.headline]);
+const text=v=>typeof v==='string'?v.slice(0,1000):'';
+const labels={injury:'Verletzung / Verfügbarkeit prüfen',absence:'Möglichen Ausfall prüfen',return:'Mögliche Rückkehr prüfen',role:'Rolle / Einsatz prüfen',personnel:'Personalwechsel prüfen',offensive_line:'Auswirkung der Offensive Line prüfen'};
+function selectSnapshot(data,reader,now){
+ const feed=data?.newsEvidence;
+ if(feed?.schema!=='pitti.news-evidence.v1'||feed.status!=='PASS'||!Array.isArray(feed.events)||feed.events.length>50)throw Error('FEED_UNAVAILABLE');
+ const seen=new Map(),inputs=reader(feed,now),groups=new Map();
+ for(const input of inputs){
+  if(seen.has(input.id)){if(seen.get(input.id)!==signature(input))throw Error('IDENTITY_CONFLICT');continue;}
+  seen.set(input.id,signature(input));
+  const event=feed.events.find(e=>'watcher_news_'+e.version===input.id);
+  const key=JSON.stringify([event.articleId,event.headline,event.sourceUrl,event.sourcePublishedAt,event.sourceUpdatedAt]);
+  let g=groups.get(key);
+  if(!g){g={key,title:event.headline,url:event.sourceUrl,publishedAt:event.sourcePublishedAt,updatedAt:event.sourceUpdatedAt,players:[],reasons:[],conditional:false,reassuring:false};groups.set(key,g);}
+  const meta=event.displayMetadata;
+  const d=meta?.version===event.version&&meta.playerId===event.playerId?meta:null;
+  if(!g.players.some(p=>p.id===input.playerId))g.players.push({id:input.playerId,name:text(d?.name)||'Spieler '+input.playerId});
+  for(const signal of Array.isArray(d?.relevance?.signals)?d.relevance.signals:[]){const label=labels[signal?.type];if(label&&!g.reasons.includes(label))g.reasons.push(label);}
+  g.conditional||=d?.relevance?.qualifiers?.conditional===true;
+  g.reassuring||=d?.relevance?.qualifiers?.negatedOrReassuring===true;
+ }
+ return {inputs:[...new Map(inputs.map(i=>[i.id,i])).values()],groups:[...groups.values()].sort((a,b)=>b.publishedAt-a.publishedAt),excluded:feed.events.length-inputs.length,duplicates:inputs.length-seen.size};
+}
+function createFeedController({reader,append,load,render,clock=Date.now}){
+ let lastGood=null,lastChecked=null,error=null;
+ function draw(){
+  const snapshot=lastGood?selectSnapshot(lastGood,reader,clock()):{groups:[],inputs:[],excluded:0,duplicates:0};
+  render({...snapshot,lastChecked,error});
+ }
+ function accept(data){
   try{
-    const r=await fetch(WATCHER_FEED_URL,{cache:'no-store',signal:c.signal});
-    if(!r.ok)throw new Error(`HTTP ${r.status}`);
-    const v=await r.json();
+   const snapshot=selectSnapshot(data,reader,clock());
+   const prior=new Map(load().map(e=>[e.id,e]));
+   for(const input of snapshot.inputs){const old=prior.get(input.id);if(old&&signature(old)!==signature(input))throw Error('IDENTITY_CONFLICT');}
+   for(const input of snapshot.inputs){
+    if(prior.has(input.id))continue;
+    const result=append(input);if(result?.storageFull)throw Error('STORAGE_FAILED');
+   }
+   const saved=new Map(load().map(e=>[e.id,e]));
+   if(snapshot.inputs.some(i=>!saved.has(i.id)||signature(saved.get(i.id))!==signature(i)))throw Error('STORAGE_FAILED');
+   lastGood=data;lastChecked=clock();error=null;
+  }catch(e){error=['FEED_UNAVAILABLE','IDENTITY_CONFLICT','STORAGE_FAILED','TIMEOUT','BYTE_LIMIT'].includes(e.message)?e.message:'FETCH_FAILED';}
+  draw();
+ }
+ return {accept,unavailable(){error='FETCH_FAILED';draw();},draw};
+}
+async function fetchLocalFeed(fetcher,url){
+ const abort=new AbortController();let timer;
+ try{return await Promise.race([(async()=>{
+  const response=await fetcher(url,{cache:'no-store',redirect:'error',signal:abort.signal});
+  if(!response.ok)throw Error('FETCH_FAILED');
+  if(Number(response.headers.get('content-length'))>MAX_BYTES)throw Error('BYTE_LIMIT');
+  const reader=response.body.getReader(),chunks=[];let total=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>MAX_BYTES)throw Error('BYTE_LIMIT');chunks.push(value);}}
+  finally{await reader.cancel().catch(()=>{});}
+  const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+ })(),new Promise((_,reject)=>{timer=setTimeout(()=>{abort.abort();reject(Error('TIMEOUT'));},4500);})]);}
+ finally{clearTimeout(timer);abort.abort();}
+}
+function installAutomaticNewsDisplay({reader,append,load}){
+ let expiryTimer;
+ const area=document.createElement('section');area.id='local-news-import';
+ const status=document.createElement('p'),cards=document.createElement('div');area.append(status,cards);
+ document.getElementById('researchCacheStatus').parentElement.after(area);
+ const add=(parent,tag,value)=>{const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;};
+ const messages={FEED_UNAVAILABLE:'Feed derzeit nicht freigegeben',IDENTITY_CONFLICT:'Widersprüchliche Meldungsidentität',STORAGE_FAILED:'Speichern nicht bestätigt',TIMEOUT:'Lokaler Feed antwortet nicht rechtzeitig',BYTE_LIMIT:'Lokaler Feed zu groß',FETCH_FAILED:'Lokaler Feed nicht lesbar'};
+ const controller=createFeedController({reader,append,load,render:s=>{
+  clearTimeout(expiryTimer);
+  if(s.inputs.length)expiryTimer=setTimeout(()=>controller.draw(),Math.max(1,Math.min(...s.inputs.map(i=>i.sourcePublishedAt+48*3600000-Date.now()+1))));
+  cards.replaceChildren();
+  if(s.error && s.lastChecked===null){
+   status.textContent=messages[s.error]+'. Der Feed konnte in dieser Sitzung noch nicht gelesen werden.';
+   return;
+  }
+  status.textContent=(s.error?messages[s.error]+' – letzter erfolgreich gelesener Stand, erneut auf Frische geprüft. ':'Lokaler Feed automatisch gelesen. ')+s.groups.length+' Meldungen · '+s.inputs.length+' Spielerhinweise · '+s.excluded+' ausgeschlossen'+(s.lastChecked?' · Letzte erfolgreiche Prüfung: '+new Date(s.lastChecked).toLocaleString('de-DE'):'');
+  if(!s.groups.length)add(cards,'p','Keine zulässigen Meldungen innerhalb von 48 Stunden verfügbar.');
+  for(const g of s.groups){
+   const card=add(cards,'article','');card.className='notice';card.style.margin='10px 0';
+   add(card,'h3',g.players.map(p=>p.name).join(' · '));
+   add(card,'strong',s.error?'Unbestätigt · gespeicherter Stand':'Unbestätigter Bericht · Bewertung offen');
+   add(card,'p',g.title);
+   const source=add(card,'p','Quelle: '),link=add(source,'a','ESPN ↗');link.href=g.url;link.target='_blank';link.rel='noopener noreferrer';
+   source.append(document.createTextNode(' · Veröffentlicht '+new Date(g.publishedAt).toLocaleString('de-DE')));
+   add(card,'p',(g.reasons.join(' · ')||'Fantasy-Bedeutung noch offen')+'. Signale gelten für den Artikel, nicht automatisch für jeden genannten Spieler.');
+   add(card,'p',(g.conditional?'Bedingte Aussage. ':'')+(g.reassuring?'Verneinende oder beruhigende Aussage beachten. ':'')+'Nicht unabhängig bestätigt. Keine Handlungs- oder Aufstellungsempfehlung.');
+   const technical=add(card,'details','');add(technical,'summary','Zuordnung und technische Details');
+   add(technical,'p','REPORT_REQUIRES_EVALUATION · '+g.players.map(p=>p.name+': Sleeper '+p.id).join('; ')+'. Namensbasierte Zuordnung; Quellen-ID-Abgleich nicht für alle Spieler belegt.');
+   add(technical,'p','Quellenaktualisierung: '+new Date(g.updatedAt).toLocaleString('de-DE')+' · Frischegrenze 48 Stunden.');
+  }
+ }});
+ return controller;
+}
+
+return {installAutomaticNewsDisplay,fetchLocalFeed};
+})();
+function getRegularNewsDisplay(){
+  return regularNewsDisplay ||= watcherNewsPresentation.installAutomaticNewsDisplay({reader:watcherNewsInputs,append:appendResearchEvidence,load:loadResearchEvents});
+}
+async function performWatcherFeedSync(){
+  if(els.watcherSyncStatus){els.watcherSyncStatus.className='notice';els.watcherSyncStatus.textContent='Pitti Watcher: prüfe öffentlichen read-only Feed …'}
+  try{
+    const v=await watcherNewsPresentation.fetchLocalFeed(fetch,WATCHER_FEED_URL);
     if(!['draft-companion.watcher-feed.v1','draft-companion.watcher-feed.v2'].includes(v?.schema))throw new Error('Feed-Schema nicht verfügbar');
-    let newsAdded=0;
-    for(const input of watcherNewsInputs(v.newsEvidence)){if(appendResearchEvidence(input).added)newsAdded++;}
+    const beforeNews=new Set(loadResearchEvents().map(event=>event.id));
+    getRegularNewsDisplay().accept({newsEvidence:v.newsEvidence});
+    const newsAdded=loadResearchEvents().filter(event=>event.evidenceType==='WATCHER_NEWS_REPORT'&&!beforeNews.has(event.id)).length;
     if(newsAdded)queueSeasonRerender(false,'watcher-news');
     const gate=String(v?.gate?.overall||'UNKNOWN'),isV2=v.schema==='draft-companion.watcher-feed.v2';
     const market=String(v?.gate?.market||'UNKNOWN'),playerState=String(v?.gate?.player_state_status||'UNKNOWN');
@@ -4496,8 +5128,9 @@ async function syncWatcherFeed(){
     return{ok:true,gate,added,rejectedCritical,storageFull,quotaRecovered,newsAdded};
   }catch(e){
     if(els.watcherSyncStatus){els.watcherSyncStatus.className='notice warn';els.watcherSyncStatus.textContent=`Pitti Watcher nicht automatisch verfügbar (${e?.name==='AbortError'?'Timeout':e.message}). Bestehender Cache bleibt unverändert.`}
+    getRegularNewsDisplay().unavailable();
     return{ok:false,gate:'UNAVAILABLE',added:0};
-  }finally{clearTimeout(t)}
+  }
 }
 function watcherNewsInputs(news,now=Date.now()){
   if(news?.schema!=='pitti.news-evidence.v1'||news.status!=='PASS'||!Array.isArray(news.events)||news.events.length>50)return [];
@@ -4884,7 +5517,7 @@ async function refresh(){
       els.rosterList.innerHTML=seasonLineupHtml(seasonRows,season);
       renderRosterBenchAudit(seasonRows,players,current,draftComplete);renderRosterFaAudit(seasonRows,seasonAvailable||[],draftComplete);
     }else{renderRosterWorkspace(mine,players,current,draftComplete);if(draftComplete){lastPostDraftPairs=[];if(els.rosterFaStatus){els.rosterFaStatus.className='notice bad';els.rosterFaStatus.textContent='Season FA Sync FAIL-CLOSED · '+esc(season?.reason||'League-State nicht verfügbar')+' · kein FA/HOLD-Urteil aus Draft-Verfügbarkeit.';}if(els.rosterFaList)els.rosterFaList.innerHTML='<div class="notice bad"><b>FA-POOL NICHT VALIDIERT</b> · Live Sleeper Ownership/FA-Pool muss erfolgreich geladen werden, bevor Add/Drop bewertet wird.</div>';}else renderRosterFaAudit(mine.map(pk=>{const p=pinfo(String(pk.player_id),pk.metadata,players),r=rankFor(p.name,p.pos),a=adpFor(p.name);return{pk,p,r,a}}),rankedAvailable,draftComplete);if(draftComplete&&els.rosterStatus){els.rosterStatus.className='notice warn';els.rosterStatus.textContent='Season Sync FAIL-CLOSED · '+esc(season?.reason||'League-State nicht verfügbar')+' · Draftkader nur historische Baseline; keine FA-Aktion freigegeben.';}}
-    renderTradeWorkspace(picks,players,slot,teams,draftComplete);
+    await renderTradeWorkspace(picks,players,slot,teams,draftComplete);
     renderWaiverWorkspace(draftComplete);
     renderSeasonActionBoard(draftComplete);
     renderMockReview(mine,players);
@@ -5240,7 +5873,7 @@ for(const el of [els.apiKey,els.season,els.scoring,els.draftInput,els.slot,els.t
 addEventListener('online',updateStatus);addEventListener('offline',updateStatus);
 addEventListener('online',()=>{void refreshSeasonLiveRoster({trigger:'online'});if(lastDraftContext?.players){void refreshSeasonRankings({auto:true,trigger:'online'});void refreshTradeValues({auto:true,trigger:'online'});}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lastDraftContext?.season)void refreshSeasonActualScores(lastDraftContext.season);if(!document.hidden)void refreshSeasonLiveRoster({trigger:'resume'});if(!document.hidden&&lastDraftContext?.players){void refreshSeasonRankings({auto:true,trigger:'resume'});void refreshTradeValues({auto:true,trigger:'resume'});}});
-if(els.seasonRefreshLiveBtn)els.seasonRefreshLiveBtn.onclick=()=>void refreshSeasonLiveRoster({force:true,trigger:'manual'});
+if(els.seasonRefreshLiveBtn)els.seasonRefreshLiveBtn.onclick=()=>void manualSeasonUpdate(()=>refreshSeasonLiveRoster({force:true,trigger:'manual'}));
 
 let seasonDecisionSources=null,seasonDecisionSourceFlight=null,seasonDecisionRetryAt=0,seasonDecisionModels=null,seasonDecisionLearning=null;
 let seasonExpertDirectoryFlight=null,seasonAcquisitionState=null;
@@ -5270,7 +5903,13 @@ function seasonAcquisitionShape(payload){
   return{topLevelType:type,topLevelKeys:keys.filter(k=>SEASON_ACQUISITION_FIELDS.includes(k)).slice(0,24),otherKeyCount:keys.filter(k=>!SEASON_ACQUISITION_FIELDS.includes(k)).length,candidateArrays:arrays.slice(0,12)};
 }
 function seasonAcquisitionSafeEntry(e,context){
-  e=e&&typeof e==='object'?e:{};return({kind:e.kind==='INDIVIDUAL_EXPERT'?'INDIVIDUAL_EXPERT':'PRIMARY_PROJECTION',season:context.season,week:context.week,position:['QB','RB','WR','TE','K','DST'].includes(e.position)?e.position:null,requestedExpertId:/^\d+$/.test(String(e.requestedExpertId))?String(e.requestedExpertId):null,requestedExpertName:typeof e.requestedExpertName==='string'&&/^[A-Za-z .'-]{1,120}$/.test(e.requestedExpertName)?canonicalSeasonExperts(seasonDecisionSources,e.position,context).find(x=>String(x.id)===e.requestedExpertId&&x.name===e.requestedExpertName)?.name||null:null,httpStatus:Number.isInteger(e.httpStatus)?e.httpStatus:null,retryAfterSeconds:typeof e.retryAfterSeconds==='number'?e.retryAfterSeconds:null,bodyState:['JSON','INVALID_JSON','EMPTY','UNKNOWN','NO_RESPONSE'].includes(e.bodyState)?e.bodyState:'UNKNOWN',topLevelType:['OBJECT','ARRAY','NULL','STRING','OTHER'].includes(e.topLevelType)?e.topLevelType:'OTHER',otherKeyCount:Number.isInteger(e.otherKeyCount)?e.otherKeyCount:0,topLevelKeys:(Array.isArray(e.topLevelKeys)?e.topLevelKeys:[]).filter(k=>SEASON_ACQUISITION_FIELDS.includes(k)).slice(0,24),candidateArrays:(Array.isArray(e.candidateArrays)?e.candidateArrays:[]).filter(a=>a&&/^(players|data|response|results|rankings|projections)(\.(players|data|results|rankings|projections))?$/.test(a.path)).slice(0,12).map(a=>({path:a.path,count:Number.isInteger(a.count)?a.count:0})),sourceRows:Number.isInteger(e.sourceRows)?e.sourceRows:0,numericRows:Number.isInteger(e.numericRows)?e.numericRows:0,mappedRows:Number.isInteger(e.mappedRows)?e.mappedRows:0,mappingRejected:Number.isInteger(e.mappingRejected)?e.mappingRejected:0,lockRejected:Number.isInteger(e.lockRejected)?e.lockRejected:0,rejectionReason:seasonAcquisitionSafeReason(e.rejectionReason),capturedAt:Number.isFinite(e.capturedAt)?e.capturedAt:null,retryAt:Number.isFinite(e.retryAt)?e.retryAt:null});
+  e=e&&typeof e==='object'?e:{};
+  const cacheHit=e.lastRefresh==='FRESH_CACHE'&&Number.isFinite(e.cacheHitAt)?{
+    lastRefresh:'FRESH_CACHE',cacheHitAt:e.cacheHitAt,
+    cachedSources:['fantasypros','sleeper_rotowire'].filter(id=>Array.isArray(e.cachedSources)&&e.cachedSources.includes(id))
+  }:{};
+  if(cacheHit.lastRefresh&&!Number.isFinite(e.capturedAt))return{...cacheHit,position:['QB','RB','WR','TE','K','DST'].includes(e.position)?e.position:null};
+  return({...cacheHit,kind:e.kind==='INDIVIDUAL_EXPERT'?'INDIVIDUAL_EXPERT':'PRIMARY_PROJECTION',season:context.season,week:context.week,position:['QB','RB','WR','TE','K','DST'].includes(e.position)?e.position:null,requestedExpertId:/^\d+$/.test(String(e.requestedExpertId))?String(e.requestedExpertId):null,requestedExpertName:typeof e.requestedExpertName==='string'&&/^[A-Za-z .'-]{1,120}$/.test(e.requestedExpertName)?canonicalSeasonExperts(seasonDecisionSources,e.position,context).find(x=>String(x.id)===e.requestedExpertId&&x.name===e.requestedExpertName)?.name||null:null,httpStatus:Number.isInteger(e.httpStatus)?e.httpStatus:null,retryAfterSeconds:typeof e.retryAfterSeconds==='number'?e.retryAfterSeconds:null,bodyState:['JSON','INVALID_JSON','EMPTY','UNKNOWN','NO_RESPONSE'].includes(e.bodyState)?e.bodyState:'UNKNOWN',topLevelType:['OBJECT','ARRAY','NULL','STRING','OTHER'].includes(e.topLevelType)?e.topLevelType:'OTHER',otherKeyCount:Number.isInteger(e.otherKeyCount)?e.otherKeyCount:0,topLevelKeys:(Array.isArray(e.topLevelKeys)?e.topLevelKeys:[]).filter(k=>SEASON_ACQUISITION_FIELDS.includes(k)).slice(0,24),candidateArrays:(Array.isArray(e.candidateArrays)?e.candidateArrays:[]).filter(a=>a&&/^(players|data|response|results|rankings|projections)(\.(players|data|results|rankings|projections))?$/.test(a.path)).slice(0,12).map(a=>({path:a.path,count:Number.isInteger(a.count)?a.count:0})),sourceRows:Number.isInteger(e.sourceRows)?e.sourceRows:0,numericRows:Number.isInteger(e.numericRows)?e.numericRows:0,mappedRows:Number.isInteger(e.mappedRows)?e.mappedRows:0,mappingRejected:Number.isInteger(e.mappingRejected)?e.mappingRejected:0,lockRejected:Number.isInteger(e.lockRejected)?e.lockRejected:0,rejectionReason:seasonAcquisitionSafeReason(e.rejectionReason),capturedAt:Number.isFinite(e.capturedAt)?e.capturedAt:null,retryAt:Number.isFinite(e.retryAt)?e.retryAt:null});
 }
 function seasonAcquisitionStore(context){
   if(!seasonAcquisitionState){const raw=store.get(SEASON_ACQUISITION_KEY,null);if(raw?.schema==='pitti.season-acquisition.v1'&&raw.season===context.season&&raw.week===context.week){seasonAcquisitionState={schema:raw.schema,season:context.season,week:context.week,expertAcquisition:{byPosition:{}},projectionAcquisition:{byPosition:{}}};for(const position of ['QB','RB','WR','TE','K','DST']){const r=raw.expertAcquisition?.byPosition?.[position]?.requests;if(Array.isArray(r))seasonAcquisitionState.expertAcquisition.byPosition[position]={requests:r.slice(-10).map(e=>seasonAcquisitionSafeEntry(e,context))};const p=raw.projectionAcquisition?.byPosition?.[position];if(p&&typeof p==='object')seasonAcquisitionState.projectionAcquisition.byPosition[position]=seasonAcquisitionSafeEntry(p,context);}};}
@@ -5336,7 +5975,7 @@ async function refreshSeasonDecisionSources(season,{force=false}={}){
     }
     if(lastDraftContext?.season!==season)return;
     for(const position of api.POSITIONS){const directory=canonicalSeasonExperts(source,position,context).map(e=>({...e,currentRankVerified:learning.snapshots.some(s=>s.season===context.season&&s.week===context.week&&s.position===position&&s.expertId===String(e.id)&&s.expertName===e.name&&snapshotFresh(s,position))}));learning.panels[position]=api.adaptivePanel({...context,position,directory,ledger:learning.ledger,completedWeeks:completed,previous:oldPanels[position]});}
-    learning.snapshots=learning.snapshots.filter(s=>s.season===context.season&&s.week>=context.week-2);learning.ledger=learning.ledger.filter(r=>r.season===context.season).slice(-2000);seasonDecisionPersistLearning();seasonAcquisitionPersist(context);await prepareSeasonDecisionEvidence(season);queueSeasonRerender(false,'decision-sources');
+    learning.snapshots=learning.snapshots.filter(s=>s.season===context.season&&s.week>=context.week-2);learning.ledger=learning.ledger.filter(r=>r.season===context.season).slice(-2000);seasonDecisionPersistLearning();seasonAcquisitionPersist(context);await prepareSeasonDecisionEvidence(season);if(lastDraftContext?.season!==season)return;queueSeasonRerender(false,'decision-sources');
   }catch{seasonDecisionRetryAt=Date.now()+15*60000;}})();seasonDecisionSourceFlight=flight;try{await flight;}finally{if(seasonDecisionSourceFlight===flight)seasonDecisionSourceFlight=null;}
 }
 async function prepareSeasonDecisionEvidence(season){
@@ -5360,6 +5999,39 @@ function seasonDecisionDiagnostic(rows){
   const api=globalThis.PittiSeasonDecisionV1,learning=seasonDecisionReadLearning(),context=seasonEvidenceContext();return{version:api.VERSION,nearTie:api.POLICY.nearTie,nearTieMethod:api.POLICY.nearTieMethod,historicalCalibration:'INSUFFICIENT_REPRODUCIBLE_SAME_PROVIDER_PRELOCK_HISTORY',expertEngine:{phase:api.phaseForWeek(context.week),completedWeeks:seasonDecisionSources?.usage?.completedWeeks||[],accuracyMethod:api.POLICY.accuracyMethod,priorMethod:'2025_IN_SEASON_POSITIONAL_ORDINAL_CATEGORIES',shrinkageMethod:'SIX_EQUIVALENT_PRIOR_WEEKS',weightMovementBound:api.POLICY.movement,maxWeight:api.POLICY.maxWeight,panelsByPosition:learning.panels,lastUpdate:Math.max(0,...Object.values(learning.panels).map(p=>p.lastUpdate||0))},sourceHealth:seasonDecisionSources?.failures||{source:'NOT_ACQUIRED'},players:rows.filter(r=>api.POSITIONS.includes(r.p.pos)).map(r=>{const m=seasonDecisionCached(r.p.id);return m?{id:m.playerId,name:r.p.name,projection:m.baselineProjection,projectionRank:m.projectionPositionRank,weightedExpertRank:m.weightedExpertPanel.rank??null,expertCoverage:m.weightedExpertPanel.coverage??0,opportunityGrade:m.opportunity.grade,trajectoryGrade:m.trajectory.grade,matchupGrade:m.matchup.grade,environmentGrade:m.environment.grade,ceilingGrade:m.floorCeiling.ceilingGrade??null,decisionLean:m.decision.lean,decisionConfidence:m.decision.confidence,reasons:m.decision.reasonsFor,unresolved:m.decision.unresolved}:{id:String(r.p.id),name:r.p.name,status:'CURRENT_DECISION_EVIDENCE_UNAVAILABLE'};})};
 }
 
+function seasonWaiverResearchIdentity(){
+ try{
+  const events=JSON.parse(localStorage.getItem(researchCacheKey())||'[]'),c=lastDraftContext,now=Date.now();
+  if(!Array.isArray(events)||!Array.isArray(c?.rankedAvailable)||!Array.isArray(c?.seasonRows))return null;
+  const players=[...c.rankedAvailable.map(p=>p.p||p),...c.seasonRows.map(r=>r.p)];
+  if(players.some(p=>!p?.id||!p.name))return null;
+  const rows=[];
+  for(const e of events){
+   if(!e||typeof e!=='object'||Array.isArray(e)||!Array.isArray(e.flags))return null;
+   if(!players.some(p=>(e.playerId&&String(p.id)===e.playerId)||norm(p.name)===e.playerKey))continue;
+   const published=Number(e.sourcePublishedAt||0),freshAt=Number(e.sourcePublishedAt||e.eventOccurredAt||e.observedAt||0);
+   // Bind decision fields and effective time gates; ingestion/display metadata is immaterial.
+   rows.push(JSON.stringify([e.playerId,e.playerKey,[...new Set(e.flags.map(String))].sort(),e.critical,e.freshnessVerified,!!e.payload?.requiresEvaluation,e.verified,e.status,e.conflict,e.confidence,e.sourceId,e.sourceUrl,published,e.verifiedAt,
+    published>0&&published<=e.verifiedAt&&e.verifiedAt<=now&&now-published<=7*86400000,
+    !!freshAt&&freshAt<=now+3600000&&now-freshAt<=7*86400000]));
+  }
+  return JSON.stringify(rows.sort());
+ }catch{return null;}
+}
+function seasonWaiverDiagnosticBinding(){
+ const c=lastDraftContext,s=c?.season;
+ return{context:c,revision:seasonRenderRevision,research:seasonWaiverResearchIdentity(),deadline:seasonDecisionDeadline(c,Date.now()),inputs:JSON.stringify([seasonTradeInputIdentity(),store.get('v190_seasonEvidence',null)]),ownership:JSON.stringify([s?.ownership,s?.league_rosters,s?.my_roster?.roster_id,s?.league_id,s?.generated_at,s?.league]),capturedAt:Date.now()};
+}
+function seasonWaiverDiagnostic(){
+ const pairs=lastPostDraftPairs,b=pairs?.diagnosticBinding;
+ if(!b)return{status:'UNAVAILABLE',reason:'NO_BOUND_COMPARISON_SNAPSHOT',samples:[]};
+ const now=Date.now(),live=seasonWaiverDiagnosticBinding();
+ if(typeof b.research!=='string'||b.research!==live.research||b.context!==live.context||b.revision!==live.revision||now<b.capturedAt||now>=b.deadline||b.inputs!==live.inputs||b.ownership!==live.ownership)return{status:'SUPERSEDED',revision:b.revision,currentRevision:live.revision,samples:[]};
+ const id=v=>/^[A-Za-z0-9_-]{1,80}$/.test(String(v??''))?String(v):null;
+ const code=v=>/^[A-Z][A-Z0-9_]{0,79}$/.test(String(v??''))?v:'UNKNOWN';
+ const selected=pairs.slice(0,4),samples=selected.map(x=>{const d=x.structural?.diagnostic;return{addPlayerId:id(x.fa?.p?.id),dropPlayerId:id(x.drop?.p?.id),status:code(d?.status),firstBlocker:d?.status==='EVALUATED'?null:code(d?.reason),affectedPlayerId:id(d?.playerId),cause:d?.status==='EVALUATED'?null:code(d?.cause),phase:code(d?.phase),selection:x.selectionDiagnostic??null};});
+ return{status:'CURRENT',revision:b.revision,capturedAt:b.capturedAt,scope:'BOUNDED_STORED_PAIR_SELECTION_NOT_ALL_EVALUATIONS',storedPairs:pairs.length,omittedPairs:Math.max(0,pairs.length-selected.length),samples};
+}
 function seasonDataDiagnostic(){
  const c=lastDraftContext,context=seasonEvidenceContext(c?.season),api=globalThis.PittiWeeklyEvidenceV2,w=store.get(api?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),gapi=globalThis.PittiGameContextV1,g=store.get(gapi?.CACHE_KEY||'pitti.game-context.v1.current',null),b=store.get(BOONE_TRADE_VALUE_CACHE_KEY,null),now=Date.now(),valid=api?.validateSnapshot?.(w,context,now)?.ok===true;
  const active=(c?.seasonRows||[]).filter(r=>r.seasonStatus==='ACTIVE'),records=valid?w.records:[],gamesValid=gapi?.validateSnapshot?.(g,context,now)?.ok===true;
@@ -5367,7 +6039,11 @@ function seasonDataDiagnostic(){
  const positions=Object.fromEntries(SEASON_PROJECTION_POSITIONS.map(p=>{const v=w?.lanes?.projections?.coverage?.positions?.[p]||{},f=w?.lanes?.projections?.fallback?.coverage?.[p]||{};return[p,{status:v.status||'UNAVAILABLE',reason:v.reason||null,sourceRows:v.sourceRows||0,numericRows:v.numericPointsHalf||0,mappedRows:v.mappedRows||0,consumerUsable:records.filter(r=>r.metric==='projected_points'&&r.position===p&&api.weeklyRecordChronology(r,context,now)).length,fallbackSource:f.sourceRows||0,fallbackMapped:f.mappedRows||0,fallbackRejected:f.rejectedRows||0,rejects:v.rejectReasonCounts||{}}]}));
  const relevant=new Set(active.map(r=>seasonDstTeam(r.p.team))),games=gamesValid?(g.games||[]).filter(x=>relevant.has(x.homeTeam)||relevant.has(x.awayTeam)).map(x=>{const game=gapi.contextForTeam(g,x.homeTeam,now);return{event:x.eventId,teams:[x.homeTeam,x.awayTeam],kickoff:x.kickoffAt,venue:x.venue,roof:x.roof,weather:{status:game.weather?.status,reason:game.weather?.reason||null,provider:game.weather?.sourceId||null,forecastAt:game.weather?.forecastAt||null},odds:{status:game.vegas?.status,reason:game.vegas?.reason||null,provider:game.vegas?.provider||null,total:game.vegas?.total??null,homeSpread:game.vegas?.homeSpread??null,homeTotal:game.vegas?.homeImpliedTotal??null,awayTotal:game.vegas?.awayImpliedTotal??null}}}):[];
  const ranks={};for(const lane of ['expertWeeklyRanks','pittiSelectedWeeklyRanks']){const v=w?.lanes?.[lane];ranks[lane]={status:v?.status||'UNAVAILABLE',positions:Object.fromEntries(WEEKLY_PROJECTION_POSITIONS.map(p=>{const x=v?.coverage?.positions?.[p]||{};return[p,{status:x.status||'UNAVAILABLE',reason:x.primaryRejectionReason||x.reason||null,sourceRows:x.sourceRows||0,mappedRows:x.mappedRows||0,requestedExperts:(x.requestedExperts||[]).map(e=>({id:e.id,name:e.name})),actualExperts:(x.actualExperts||[]).map(e=>({id:e.id,name:e.name})),missingExperts:(x.missingExperts||[]).map(seasonMissingExpertDiagnostic)}]}))};}
- return{...seasonAcquisitionDiagnostic(context),renderLifecycle:typeof seasonRenderPassCurrent==='function'?seasonRenderPassCurrent.diagnostic?.snapshot()??null:null,decisionEngine:typeof seasonDecisionDiagnostic==='function'?seasonDecisionDiagnostic(active):null,actualScores:seasonActualScoreDiagnostic(c?.season),schema:'pitti.season-data-diagnostic.v1',version:APP_VERSION,...context,capturedAt:now,weekly:{id:w?.snapshotId||null,fetchedAt:w?.fetchedAt||null,lastSuccessAt:w?.lastSuccessAt||null,valid,positions,ranks,totalPersistedRecords:w?.records?.length||0,metricCounts:api?.metricCounts?.(w)||{},persistence:api?.persistenceDiagnostic?.(w)||null,serializedCharacters:typeof localStorage==='undefined'?null:String(localStorage.getItem(api?.CACHE_KEY||'pitti.weekly-evidence.v2.current')||'').length,storage:typeof localStorage==='undefined'?null:api?.storageDiagnostics?.(localStorage)||null},rosterCoverage:[roster.filter(r=>r.projection!==null).length,roster.length],roster,gameContext:{id:g?.snapshotId||null,valid:gamesValid,games},boone:{status:validateBooneTradeValueSnapshot(b,context,now).ok?'AVAILABLE':'UNAVAILABLE',mapped:b?.coverage?.mappedRows||0,rows:b?.coverage?.sourceRows||0,edition:b?.edition||null},trade:lastSeasonTradeFunnel?{...lastSeasonTradeFunnel,status:lastSeasonTradeFunnel.season===context.season&&lastSeasonTradeFunnel.week===context.week&&lastSeasonTradeFunnel.seasonGeneratedAt===c?.season?.generated_at&&lastSeasonTradeFunnel.weeklySnapshotId===(w?.snapshotId??null)&&lastSeasonTradeFunnel.booneSnapshotId===(b?.snapshotId??null)&&now>=lastSeasonTradeFunnel.capturedAt&&now-lastSeasonTradeFunnel.capturedAt<300000?'CURRENT':'STALE_RECOMPUTATION_REQUIRED'}:null,secretSafety:'ALLOWLIST_ONLY_NO_KEYS_HEADERS_TOKENS_OR_RAW_BODIES'};
+ // Read the mounted DOM in the same synchronous export; never export raw status/error text.
+ const mounted=typeof document!=='undefined'&&typeof document.getElementById==='function',statusNode=mounted?document.getElementById('tradeStatus'):els.tradeStatus,listNode=mounted?document.getElementById('tradeList'):els.tradeList;
+ const text=String(statusNode?.textContent||''),statusKind=/^Trades · Neuberechnung ausstehend/.test(text)?'PENDING':/^Trades (werden|wird) berechnet/.test(text)?'RUNNING':/^Trades FAIL-CLOSED/.test(text)?'FAILED':/^HOLD · Live-Ownership abgelaufen/.test(text)?'BLOCKED_OWNERSHIP':/^Trade Offer Board/.test(text)?'RESULT_BOARD':/^HOLD/.test(text)?'HOLD':text?'OTHER':'EMPTY';
+ const tradePresentation={capturedAt:now,revision:typeof seasonRenderRevision==='number'?seasonRenderRevision:null,statusKind,statusPresent:!!statusNode,listPresent:!!listNode,statusReferenceMatches:statusNode===els.tradeStatus,listReferenceMatches:listNode===els.tradeList,statusConnected:typeof statusNode?.isConnected==='boolean'?statusNode.isConnected:null,visible:typeof statusNode?.getClientRects==='function'?statusNode.getClientRects().length>0:null,listNonempty:!!String(listNode?.textContent||'').trim(),watchCards:typeof listNode?.querySelectorAll==='function'?Math.min(99,listNode.querySelectorAll('.advisory-card').length):null};
+ return{...seasonAcquisitionDiagnostic(context),tradePresentation,renderLifecycle:typeof seasonRenderPassCurrent==='function'?seasonRenderPassCurrent.diagnostic?.snapshot()??null:null,decisionEngine:typeof seasonDecisionDiagnostic==='function'?seasonDecisionDiagnostic(active):null,actualScores:seasonActualScoreDiagnostic(c?.season),schema:'pitti.season-data-diagnostic.v1',version:APP_VERSION,...context,capturedAt:now,weekly:{id:w?.snapshotId||null,fetchedAt:w?.fetchedAt||null,lastSuccessAt:w?.lastSuccessAt||null,valid,positions,ranks,totalPersistedRecords:w?.records?.length||0,metricCounts:api?.metricCounts?.(w)||{},persistence:api?.persistenceDiagnostic?.(w)||null,serializedCharacters:typeof localStorage==='undefined'?null:String(localStorage.getItem(api?.CACHE_KEY||'pitti.weekly-evidence.v2.current')||'').length,storage:typeof localStorage==='undefined'?null:api?.storageDiagnostics?.(localStorage)||null},rosterCoverage:[roster.filter(r=>r.projection!==null).length,roster.length],roster,gameContext:{id:g?.snapshotId||null,valid:gamesValid,games},boone:{status:validateBooneTradeValueSnapshot(b,context,now).ok?'AVAILABLE':'UNAVAILABLE',mapped:b?.coverage?.mappedRows||0,rows:b?.coverage?.sourceRows||0,edition:b?.sourceEdition||null,sourceWeek:b?.week??null,evaluationWeek:context.week,lastCheckedAt:b?.lastCheckedAt??b?.lastSuccessAt??null,sourcePublishedAt:b?.records?.[0]?.sourcePublishedAt??null,freshnessPolicy:b?.freshnessPolicy??'WEEK_BOUND_TTL',refresh:store.get('pitti.boone-trade-values.v1.refresh',null),secondarySourceGate:'PEAKED_SOURCE_CONTRACT_NOT_VERIFIED'},trade:seasonTradeDiagnostic(),waiver:seasonWaiverDiagnostic(),secretSafety:'ALLOWLIST_ONLY_NO_KEYS_HEADERS_TOKENS_OR_RAW_BODIES'};
 }
 async function copySeasonDataDiagnostic(){const output=JSON.stringify(seasonDataDiagnostic()),area=$('seasonDiagnosticOutput'),status=$('seasonDiagnosticStatus');try{await navigator.clipboard.writeText(output);if(status)status.textContent='Diagnose kopiert · keine Schlüssel oder Zugangsdaten.';}catch{if(area){area.hidden=false;area.value=output;area.select();}if(status)status.textContent='Diagnose markieren und kopieren · keine Zugangsdaten.';}}
 const seasonDiagnosticButton=$('seasonDiagnosticCopyBtn');if(seasonDiagnosticButton)seasonDiagnosticButton.onclick=copySeasonDataDiagnostic;
@@ -5382,7 +6058,7 @@ async function copySeasonAcquisitionDiagnostic(){
 const seasonAcquisitionCopyButton=$('seasonAcquisitionCopyBtn');if(seasonAcquisitionCopyButton)seasonAcquisitionCopyButton.onclick=copySeasonAcquisitionDiagnostic;
 const seasonAcquisitionAuditButton=$('seasonAcquisitionAuditBtn');if(seasonAcquisitionAuditButton)seasonAcquisitionAuditButton.onclick=async()=>{const status=$('seasonDiagnosticStatus'),area=$('seasonDiagnosticOutput');seasonAcquisitionAuditButton.disabled=true;lastSeasonAcquisitionReportText=null;if(seasonAcquisitionCopyButton)seasonAcquisitionCopyButton.disabled=true;if(area){area.value='';area.hidden=true;}try{if(status)status.textContent='Begrenzte Akquisitionsdiagnose läuft …';const report=await runSeasonAcquisitionAudit();if(report?.schema!=='pitti.season-acquisition-audit.v1')throw new Error('INVALID_ACQUISITION_REPORT');lastSeasonAcquisitionReportText=JSON.stringify(report);if(seasonAcquisitionCopyButton)seasonAcquisitionCopyButton.disabled=false;if(area){area.hidden=false;area.value=lastSeasonAcquisitionReportText;}if(status)status.textContent='Akquisitionsdiagnose bereit · keine Zugangsdaten oder Rohantworten.';}catch{if(status)status.textContent='Akquisitionsdiagnose nicht verfügbar · keine Zugangsdaten ausgegeben.';}finally{seasonAcquisitionAuditButton.disabled=false;}};
 
-if(els.seasonRefreshEvidenceBtn)els.seasonRefreshEvidenceBtn.onclick=()=>void Promise.all([refreshSeasonRankings({force:true,trigger:'manual'}),refreshTradeValues({force:true,trigger:'manual'})]);
+if(els.seasonRefreshEvidenceBtn)els.seasonRefreshEvidenceBtn.onclick=()=>void manualSeasonUpdate(()=>Promise.allSettled([refreshSeasonRankings({force:true,trigger:'manual'}),refreshTradeValues({force:true,trigger:'manual'})]));
 for(const el of [els.season,els.scoring])el?.addEventListener('change',()=>{renderSeasonRankingFreshness('Saison-/Scoring-Kontext geändert · alter Weekly-Evidence-Snapshot ist für diesen Kontext ungültig.');if(lastDraftContext?.players)void refreshSeasonRankings({force:true,trigger:'context-change'});});
 setInterval(updateStatus,60000);
 let livePreviewActive=false;
@@ -5464,7 +6140,8 @@ function persistSeasonWeeklyMetadata(key,value){
 function seasonProjectionCoverage(snapshot){
   const positions=snapshot?.lanes?.projections?.coverage?.positions||{},statuses=Object.fromEntries(SEASON_PROJECTION_POSITIONS.map(position=>[position,String(positions[position]?.status||'UNAVAILABLE')]));
   const lane=String(snapshot?.lanes?.projections?.status||'UNAVAILABLE'),complete=lane==='AVAILABLE'&&SEASON_PROJECTION_POSITIONS.every(position=>statuses[position]==='AVAILABLE');
-  return{lane,statuses,complete,label:`Projections ${lane} · ${SEASON_PROJECTION_POSITIONS.map(position=>`${position} ${statuses[position]}`).join(' · ')}`};
+  const fallback=SEASON_PROJECTION_POSITIONS.filter(position=>positions[position]?.reason==='LABELED_SLEEPER_FALLBACK').length,sourceLabel=fallback===SEASON_PROJECTION_POSITIONS.length?'Sleeper/Rotowire-Fallback-Projektionen verifiziert':fallback?'Weekly Projections aus mehreren Quellen verifiziert':'Weekly Projections verifiziert';
+  return{lane,statuses,complete,sourceLabel,label:`Projections ${lane} · ${SEASON_PROJECTION_POSITIONS.map(position=>`${position} ${statuses[position]}`).join(' · ')}`};
 }
 function renderSeasonRankingFreshness(note=''){
   if(!els.seasonRankingAge&&!els.seasonRankingStatus)return;
@@ -5473,7 +6150,7 @@ function renderSeasonRankingFreshness(note=''){
   const label=!t?'nicht geladen':age<60*60*1000?Math.max(1,Math.round(age/60000))+' Min.':age<24*60*60*1000?Math.round(age/3600000)+' Std.':Math.floor(age/86400000)+' Tag(e)';
   if(els.seasonRankingAge){els.seasonRankingAge.textContent=label;els.seasonRankingAge.className=!t?'bad':age>SEASON_RANKING_AUTO_MS||!coverage.complete?'warn':'ok';}
   if(els.seasonRankingStatus&&!seasonRankingRefreshBusy){
-    const base=!valid?(refreshFailed?`${note} · kein gültiger aktueller Projection-Snapshot verfügbar`:`Keine gültige aktuelle Weekly Evidence (${validation.reason}). Automatische Prüfung wird versucht.`):retained?`${note} · letzter verifizierter gültiger Snapshot wird unverändert beibehalten`:(note||(age>SEASON_RANKING_AUTO_MS?'Weekly Evidence älter als 3 Std. · automatische Prüfung wird versucht.':coverage.complete?'FantasyPros Weekly Projections verifiziert · Expert-Ranks/Matchup-Lanes bleiben separat fail-closed.':'Weekly Projections nur teilweise aktualisiert · nicht verfügbare Positionen können unveränderte ältere Evidenz enthalten.'));
+    const base=!valid?(refreshFailed?`${note} · kein gültiger aktueller Projection-Snapshot verfügbar`:`Keine gültige aktuelle Weekly Evidence (${validation.reason}). Automatische Prüfung wird versucht.`):retained?`${note} · letzter verifizierter gültiger Snapshot wird unverändert beibehalten`:(note||(age>SEASON_RANKING_AUTO_MS?'Weekly Evidence älter als 3 Std. · automatische Prüfung wird versucht.':coverage.complete?coverage.sourceLabel+' · Expert-Ranks/Matchup-Lanes bleiben separat fail-closed.':'Weekly Projections nur teilweise aktualisiert · nicht verfügbare Positionen können unveränderte ältere Evidenz enthalten.'));
     els.seasonRankingStatus.className='notice '+(!t?'bad':age>SEASON_RANKING_AUTO_MS||!coverage.complete?'warn':'ok');
     els.seasonRankingStatus.textContent=`${base} · ${coverage.label}.`;
   }
@@ -5484,12 +6161,12 @@ function seasonGameContextEquivalent(previous,next,context,now=Date.now()){
  const api=globalThis.PittiGameContextV1;
  // Ignore only locally generated acquisition identity, never nested source
  // timestamps/provenance. Retain the old bytes and deadlines on equivalence.
- const fresh=s=>api?.validateSnapshot?.(s,context,now)?.ok===true&&s.games.every(g=>
+ const fresh=s=>api?.validateSnapshot?.(s,context,now)?.ok===true&&(s.byes===undefined||Array.isArray(s.byes)&&s.byes.every(b=>api?.contextForTeam?.(s,b?.team,now)?.status==='BYE'))&&s.games.every(g=>
   Number.isFinite(g.verifiedAt)&&g.verifiedAt<=now&&Number.isFinite(g.expiresAt)&&g.expiresAt>now&&
   !(g.gameState==='PREGAME'&&Date.parse(g.kickoffAt)<=now)&&
   [g.weather,g.vegas].every(e=>e?.status!=='VERIFIED'||Number.isFinite(e.verifiedAt)&&e.verifiedAt<=now&&Number.isFinite(e.expiresAt)&&e.expiresAt>now));
  if(!fresh(previous)||!fresh(next)||next.verifiedAt<previous.verifiedAt||next.expiresAt<previous.expiresAt)return false;
- const content=s=>JSON.stringify({...s,snapshotId:null,verifiedAt:null,expiresAt:null,games:s.games.map(g=>({...g,verifiedAt:null,expiresAt:null}))});
+ const content=s=>JSON.stringify({...s,snapshotId:null,verifiedAt:null,expiresAt:null,byes:Array.isArray(s.byes)?s.byes.map(b=>({...b,verifiedAt:null,expiresAt:null})):s.byes,games:s.games.map(g=>({...g,verifiedAt:null,expiresAt:null}))});
  return content(previous)===content(next)&&next.games.every((g,i)=>g.verifiedAt>=previous.games[i].verifiedAt&&g.expiresAt>=previous.games[i].expiresAt);
 }
 async function refreshSeasonGameContext({season,week}){
@@ -5535,7 +6212,15 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
     const gamePromise=refreshSeasonGameContext({season,week});
     const sameContext=Number(previous?.season)===season&&Number(previous?.week)===week;
     const valid=api.validateSnapshot?.(previous,{season,week,scoring:els.scoring.value},now)?.ok===true;
-    if(!force&&valid&&last&&now-last<SEASON_RANKING_AUTO_MS)return{ok:true,skipped:'fresh'};
+    if(!force&&valid&&last&&now-last<SEASON_RANKING_AUTO_MS){
+      const byPosition=seasonAcquisitionStore({season,week}).projectionAcquisition.byPosition;
+      for(const position of SEASON_PROJECTION_POSITIONS){
+        const cachedSources=['fantasypros','sleeper_rotowire'].filter(id=>previous.records.some(r=>r.position===position&&r.metric==='projected_points'&&r.sourceId===id));
+        byPosition[position]={...byPosition[position],position,lastRefresh:'FRESH_CACHE',cacheHitAt:now,cachedSources};
+      }
+      seasonAcquisitionPersist({season,week});
+      return{ok:true,skipped:'fresh'};
+    }
     if(retryAfterUntil>now){completionNote='FantasyPros Rate Limit · erneuter Versuch nach Retry-After.';return{ok:false,skipped:'retry-after'};}
     if(auto&&sameContext&&attempt&&now-attempt<SEASON_RANKING_RETRY_MS){completionNote='Automatischer Ranking-Refresh nach letztem Versuch vorübergehend gedrosselt.';return{ok:false,skipped:'retry-throttle'};}
     const publicPromise=fetch('/api/weekly-public-evidence?season='+season+'&week='+week,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
@@ -5559,6 +6244,8 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
     const freshUsable=projectionSnapshot.records.filter(record=>record.metric==='projected_points'&&api.weeklyRecordChronology(record,{season,week},Date.now())&&(record.sourceId==='sleeper_rotowire'||Number(record.verifiedAt)===Number(projectionSnapshot.fetchedAt)));
     const projectionValidation=api.validateSnapshot?.(projectionSnapshot,{season,week,scoring:els.scoring.value},Date.now())||{ok:true};
     if(!freshUsable.length||!projectionValidation.ok)throw codedError('PROJECTION_LANE_UNAVAILABLE','Keine frischen verbrauchbaren Weekly Projection Records verfügbar.');
+    // Fence displayed and in-flight decisions before the storage adapter can expose new evidence.
+    queueSeasonRerender(true,'weekly');
     persistedProjectionSnapshot=api.atomicWrite(localStorage,{...projectionSnapshot,refreshTrigger:trigger,refreshStage:'PROJECTIONS'});
     persistedAuthoritativeSnapshot=persistedProjectionSnapshot;
     const rankResponses=await Promise.allSettled(WEEKLY_PROJECTION_POSITIONS.map(async position=>{
@@ -5572,14 +6259,14 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
       :{selectedRankingPayloads:{},requests:[],directoryResults:[],resolved:{}};
     persistSeasonProjectionRetryAfter([...rankResponses,...selectedAcquisition.requests,...selectedAcquisition.directoryResults],Date.now());
     const snapshot=api.buildSnapshot({season,week,scoring:els.scoring.value,projectionPayloads:payloads,sleeperProjectionPayload:publicEvidence?.sleeperProjectionPayload,rankingPayloads,selectedRankingPayloads:selectedAcquisition.selectedRankingPayloads,sleeperPlayers:lastDraftContext.players,priorSnapshot:persistedProjectionSnapshot,verifiedAt:Date.now()});
+    queueSeasonRerender(true,'weekly');
     const persistedSnapshot=api.atomicWrite(localStorage,{...snapshot,refreshTrigger:trigger});
     persistedAuthoritativeSnapshot=persistedSnapshot;
     await gamePromise;
     persistSeasonWeeklyMetadata('pitti.weekly-evidence.v2.lastSuccess',persistedSnapshot.lastSuccessAt);
     if(lastDraftContext?.season)lastDraftContext.season.current_nfl_week=week;
     completionNote=`Weekly Evidence · W${week} · ${persistedSnapshot.records.length} Records · Broad ECR ${persistedSnapshot.lanes.expertWeeklyRanks.status} · PITTI-Panel ${persistedSnapshot.lanes.pittiSelectedWeeklyRanks.status}`;
-    queueSeasonRerender(false,'weekly');
-    if(typeof refreshSeasonDecisionSources==='function'&&lastDraftContext?.season)void refreshSeasonDecisionSources(lastDraftContext.season,{force});
+    if(typeof refreshSeasonDecisionSources==='function'&&lastDraftContext?.season)await refreshSeasonDecisionSources(lastDraftContext.season,{force});
     return{ok:true,snapshotId:persistedSnapshot.snapshotId,count:persistedSnapshot.records.length,status:persistedSnapshot.status,projectionStatus:persistedSnapshot.lanes.projections.status,rankStatus:persistedSnapshot.lanes.expertWeeklyRanks.status};
   }catch(e){
     if(e?.status===429&&Number.isFinite(e.retryAfterMs))persistSeasonProjectionRetryAfter([{status:'rejected',reason:e}],Date.now());
@@ -5603,16 +6290,32 @@ async function refreshTradeValues({force=false,auto=false,trigger='startup'}={})
   if(tradeValueRefreshBusy)return{ok:false,busy:true};
   const now=Date.now(),season=lastDraftContext?.season,context=seasonEvidenceContext(season),previous=store.get(BOONE_TRADE_VALUE_CACHE_KEY,null),valid=validateBooneTradeValueSnapshot(previous,context,now).ok,attempt=Number(store.get('pitti.boone-trade-values.v1.lastAttempt',0));
   if(!force&&valid&&now-Number(previous.lastSuccessAt)<SEASON_TRADE_VALUE_AUTO_MS)return{ok:true,skipped:'fresh',count:previous.records.length};
+  const storedRetryAt=store.get('pitti.boone-trade-values.v1.retryAt',null),serverRetryAt=Number.isFinite(storedRetryAt)&&storedRetryAt<=now+7*86400000?storedRetryAt:null;
+  if(Number.isFinite(serverRetryAt)&&serverRetryAt>now&&serverRetryAt<=now+7*86400000)return{ok:false,skipped:'retry-after',retryAt:auto?Math.max(serverRetryAt,attempt+SEASON_TRADE_VALUE_RETRY_MS):serverRetryAt};
   if(auto&&attempt&&now-attempt<SEASON_TRADE_VALUE_RETRY_MS)return{ok:false,skipped:'retry-throttle'};
   if(!navigator.onLine||!season?.ok||!Number.isInteger(context.season)||!Number.isInteger(context.week))return{ok:false,skipped:'context-unavailable'};
-  tradeValueRefreshBusy=true;store.set('pitti.boone-trade-values.v1.lastAttempt',now);
+  tradeValueRefreshBusy=true;store.set('pitti.boone-trade-values.v1.lastAttempt',now);const requestMeta={};
   try{
-    const snapshot=await jf(`/api/boone-trade-values?season=${context.season}&week=${context.week}`,'Justin-Boone-Trade-Values',20000);
-    const checked=validateBooneTradeValueSnapshot(snapshot,context,Date.now());if(!checked.ok)throw new Error('BOONE_TRADE_VALUE_'+checked.reason);
+    const snapshot=await jf(`/api/boone-trade-values?season=${context.season}&week=${context.week}`,'Justin-Boone-Trade-Values',20000,requestMeta);
+    const checked=adaptBooneTradeEvidence(snapshot,context,Date.now());if(!checked.available){
+      const reason=['CONTEXT_MISMATCH','INVALID_RECORDS','SCHEMA_OR_STATUS','STALE','PARTIAL_POSITION_COVERAGE','MIXED_PUBLICATION_EDITION','INVALID_SOURCE','DUPLICATE_PLAYER_RECORD','INVALID_PROVENANCE','PLAYER_VALUE_UNAVAILABLE'].includes(checked.reason)?checked.reason:'INVALID_SNAPSHOT';
+      const stage=snapshot?.schema!=='pitti.boone-trade-values.v1'?'schema':snapshot.status!=='AVAILABLE'?'provider_status':reason==='CONTEXT_MISMATCH'&&snapshot.week!==context.week?'current_week':['PARTIAL_POSITION_COVERAGE','DUPLICATE_PLAYER_RECORD','PLAYER_VALUE_UNAVAILABLE'].includes(reason)?'mapping':'source_validation';
+      throw Object.assign(new Error('BOONE_TRADE_VALUE_'+reason),{booneFailure:{stage,httpStatus:requestMeta.httpStatus??null,retryAt:null}});
+    }
+    const latestContext=seasonEvidenceContext();if(latestContext.season!==context.season||latestContext.week!==context.week||latestContext.scoring!==context.scoring)return{ok:false,skipped:'context-superseded'};
     atomicWriteBooneTradeValues(localStorage,{...snapshot,refreshTrigger:trigger});
+    store.set('pitti.boone-trade-values.v1.refresh',{status:'VERIFIED',checkedAt:Date.now(),snapshotId:snapshot.snapshotId,error:null});
     queueSeasonRerender(false,'trade-values');scheduleSeasonDecisionExpiry();
     return{ok:true,snapshotId:snapshot.snapshotId,count:snapshot.records.length,coverage:snapshot.coverage};
-  }catch(error){console.warn('PITTI Boone trade-value refresh failed; previous verified snapshot preserved',error);queueSeasonRerender(false,'trade-values');return{ok:false,error:error?.message||String(error)};}
+  }catch(error){
+    const reasons=['CONTEXT_MISMATCH','INVALID_RECORDS','SCHEMA_OR_STATUS','STALE','PARTIAL_POSITION_COVERAGE','MIXED_PUBLICATION_EDITION','INVALID_SOURCE','DUPLICATE_PLAYER_RECORD','INVALID_PROVENANCE','PLAYER_VALUE_UNAVAILABLE','INVALID_SNAPSHOT','EDITION_ROLLBACK','ATOMIC_VERIFY_FAILED'];
+    const reason=reasons.map(r=>'BOONE_TRADE_VALUE_'+r).includes(error?.message)?error.message:'ACQUISITION_FAILED',raw=error?.booneFailure;
+    const failure={stage:['network','timeout','http','schema','provider_status','source_validation','mapping','current_week'].includes(raw?.stage)?raw.stage:reason==='ACQUISITION_FAILED'?'unknown':'source_validation',httpStatus:Number.isInteger(raw?.httpStatus)&&raw.httpStatus>=100&&raw.httpStatus<=599?raw.httpStatus:null,retryAt:Number.isFinite(raw?.retryAt)&&raw.retryAt>=Date.now()&&raw.retryAt<=Date.now()+7*86400000?raw.retryAt:null};
+    const upstream=raw?.upstreamFailure;
+    if([422,502].includes(failure.httpStatus)&&upstream&&((/^HTTP_[45]\d{2}$/.test(upstream.failureType)&&upstream.upstreamStatus===Number(upstream.failureType.slice(5)))||(['TIMEOUT','NETWORK_ERROR','HTML_TOO_LARGE','HTML_BODY_MISSING'].includes(upstream.failureType)&&upstream.upstreamStatus===null)))failure.upstreamFailure={failureType:upstream.failureType,upstreamStatus:upstream.upstreamStatus};
+    if(failure.retryAt!==null)store.set('pitti.boone-trade-values.v1.retryAt',Math.max(Number.isFinite(serverRetryAt)?serverRetryAt:0,failure.retryAt));
+    store.set('pitti.boone-trade-values.v1.refresh',{status:'FAILED_PREVIOUS_RETAINED',checkedAt:Date.now(),snapshotId:previous?.snapshotId??null,error:reason,failure});queueSeasonRerender(false,'trade-values');return{ok:false,error:reason};
+  }
   finally{tradeValueRefreshBusy=false;}
 }
 // Do not run derived-panel rehydration before the physical startup marker. The Season shell
@@ -5626,6 +6329,7 @@ if(els.seasonLiveStateStatus){els.seasonLiveStateStatus.className='notice';els.s
 if(els.rosterStatus)els.rosterStatus.textContent='Season-Modul gestartet · Live-Kader wird vorbereitet …';
 rehydrateDerivedExpertPanelsOnStartup();
 // Freshness is rendered after bootstrap settles; preserving this marker makes the physical canary diagnostic.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)regularNewsDisplay?.draw();});
 setInterval(()=>{if(!document.hidden)void syncWatcherFeed()},15*60*1000);
 setInterval(()=>{if(!document.hidden)void refreshSeasonLiveRoster({trigger:'timer'});},SEASON_LIVE_RETRY_MS);
 setInterval(()=>{if(!document.hidden&&lastDraftContext?.players)void refreshSeasonRankings({auto:true,trigger:'timer'});},SEASON_RANKING_AUTO_MS);
@@ -5642,8 +6346,7 @@ try{
     const rosterResult=await bootstrapSeasonWorkspace();
     // Roster authority always gets first network priority. Ranking/Watcher work starts only
     // after roster bootstrap has either succeeded or failed closed, avoiding mobile connection starvation.
-    void refreshSeasonRankings({auto:true});
-    void refreshTradeValues({auto:true});
+    // Startup source lanes were awaited by bootstrap before its initial computation.
     void syncWatcherFeed();
     return rosterResult;
   })();

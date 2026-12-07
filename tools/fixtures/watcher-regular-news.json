@@ -1,0 +1,292 @@
+{
+  "schema": "draft-companion.watcher-feed.v2",
+  "generatedAt": 1796134605250,
+  "watcherVersion": "LOCAL_CONTRACT_FIXTURE",
+  "gate": {
+    "overall": "WAIT",
+    "market": "WAIT",
+    "player_state_status": "WAIT"
+  },
+  "events": [],
+  "market": [],
+  "newsEvidence": {
+    "schema": "pitti.news-evidence.v1",
+    "status": "PASS",
+    "events": [
+      {
+        "version": "4863996ce90f4a647dd907d79a6bbd064efdba67a350a4ba6657c3d684846832",
+        "articleId": "50648036",
+        "playerId": "13272",
+        "headline": "Cardinals to start Kedon Slovis at QB if Carson Beck is out",
+        "sourceUrl": "https://www.espn.com/nfl/story/_/id/50648036/cardinals-start-kedon-slovis-qb-carson-beck-out",
+        "sourcePublishedAt": 1796099017000,
+        "sourceUpdatedAt": 1796099017000,
+        "observedAt": 1796134605250,
+        "classification": "REPORT_REQUIRES_EVALUATION",
+        "displayMetadata": {
+          "version": "4863996ce90f4a647dd907d79a6bbd064efdba67a350a4ba6657c3d684846832",
+          "playerId": "13272",
+          "name": "Carson Beck",
+          "relevance": {
+            "status": "REVIEW_SIGNAL",
+            "signals": [
+              {
+                "type": "role",
+                "matched": "to start",
+                "excerpt": "Cardinals to start Kedon Slovis at QB if Carson Beck is out. Cardinals quarterback Carson Beck is expected to start Su",
+                "scope": "article; not attributed to every tagged player",
+                "verified": false
+              }
+            ],
+            "reportedDuration": [],
+            "durationVerified": false,
+            "impacts": [
+              "Review direct positional competition; direction and beneficiaries unconfirmed."
+            ],
+            "qualifiers": {
+              "conditional": true,
+              "negatedOrReassuring": false
+            },
+            "bettingContext": false
+          }
+        }
+      },
+      {
+        "version": "843567bab853b3058748a2f78580ab0e82b4f181084b04fa55aa7aca5feca2ac",
+        "articleId": "50648036",
+        "playerId": "11648",
+        "headline": "Cardinals to start Kedon Slovis at QB if Carson Beck is out",
+        "sourceUrl": "https://www.espn.com/nfl/story/_/id/50648036/cardinals-start-kedon-slovis-qb-carson-beck-out",
+        "sourcePublishedAt": 1796099017000,
+        "sourceUpdatedAt": 1796099017000,
+        "observedAt": 1796134605250,
+        "classification": "REPORT_REQUIRES_EVALUATION",
+        "displayMetadata": {
+          "version": "843567bab853b3058748a2f78580ab0e82b4f181084b04fa55aa7aca5feca2ac",
+          "playerId": "11648",
+          "name": "Kedon Slovis",
+          "relevance": {
+            "status": "REVIEW_SIGNAL",
+            "signals": [
+              {
+                "type": "role",
+                "matched": "to start",
+                "excerpt": "Cardinals to start Kedon Slovis at QB if Carson Beck is out. Cardinals quarterback Carson Beck is expected to start Su",
+                "scope": "article; not attributed to every tagged player",
+                "verified": false
+              }
+            ],
+            "reportedDuration": [],
+            "durationVerified": false,
+            "impacts": [
+              "Review direct positional competition; direction and beneficiaries unconfirmed."
+            ],
+            "qualifiers": {
+              "conditional": true,
+              "negatedOrReassuring": false
+            },
+            "bettingContext": false
+          }
+        }
+      },
+      {
+        "version": "8386dfd96ea24502c4efff33c3ae336d34cb14c8e85354f13c6289c87b2085b7",
+        "articleId": "50647954",
+        "playerId": "7049",
+        "headline": "Vikings waive WR Jauan Jennings, claim WR Cody White",
+        "sourceUrl": "https://www.espn.com/nfl/story/_/id/50647954/vikings-waive-wr-jennings-weeks-trade-talks-49ers",
+        "sourcePublishedAt": 1796080347000,
+        "sourceUpdatedAt": 1796080347000,
+        "observedAt": 1796134605250,
+        "classification": "REPORT_REQUIRES_EVALUATION",
+        "displayMetadata": {
+          "version": "8386dfd96ea24502c4efff33c3ae336d34cb14c8e85354f13c6289c87b2085b7",
+          "playerId": "7049",
+          "name": "Jauan Jennings",
+          "relevance": {
+            "status": "REVIEW_SIGNAL",
+            "signals": [
+              {
+                "type": "personnel",
+                "matched": "waive",
+                "excerpt": "Vikings waive WR Jauan Jennings, claim WR Cody White. The Vikings waived Jauan Jennings on Monday, weeks after he",
+                "scope": "article; not attributed to every tagged player",
+                "verified": false
+              }
+            ],
+            "reportedDuration": [],
+            "durationVerified": false,
+            "impacts": [
+              "Review direct positional competition; direction and beneficiaries unconfirmed."
+            ],
+            "qualifiers": {
+              "conditional": false,
+              "negatedOrReassuring": false
+            },
+            "bettingContext": false
+          }
+        }
+      },
+      {
+        "version": "62359ff635fbef5b35b9d2de4274893dd3089b06fa0c6be8e04d6a116cbfe57b",
+        "articleId": "50647954",
+        "playerId": "7039",
+        "headline": "Vikings waive WR Jauan Jennings, claim WR Cody White",
+        "sourceUrl": "https://www.espn.com/nfl/story/_/id/50647954/vikings-waive-wr-jennings-weeks-trade-talks-49ers",
+        "sourcePublishedAt": 1796080347000,
+        "sourceUpdatedAt": 1796080347000,
+        "observedAt": 1796134605250,
+        "classification": "REPORT_REQUIRES_EVALUATION",
+        "displayMetadata": {
+          "version": "62359ff635fbef5b35b9d2de4274893dd3089b06fa0c6be8e04d6a116cbfe57b",
+          "playerId": "7039",
+          "name": "Cody White",
+          "relevance": {
+            "status": "REVIEW_SIGNAL",
+            "signals": [
+              {
+                "type": "personnel",
+                "matched": "waive",
+                "excerpt": "Vikings waive WR Jauan Jennings, claim WR Cody White. The Vikings waived Jauan Jennings on Monday, weeks after he",
+                "scope": "article; not attributed to every tagged player",
+                "verified": false
+              }
+            ],
+            "reportedDuration": [],
+            "durationVerified": false,
+            "impacts": [
+              "Review direct positional competition; direction and beneficiaries unconfirmed."
+            ],
+            "qualifiers": {
+              "conditional": false,
+              "negatedOrReassuring": false
+            },
+            "bettingContext": false
+          }
+        }
+      },
+      {
+        "version": "33299f5b5df804b748b80ce616587d9f4efb63d3f181f3f0aaf92a74f44a9d90",
+        "articleId": "50647418",
+        "playerId": "6770",
+        "headline": "Bengals' Joe Burrow (ankle) in line to face Browns, coach Zac Taylor says",
+        "sourceUrl": "https://www.espn.com/nfl/story/_/id/50647418/bengals-joe-burrow-ankle-line-face-browns",
+        "sourcePublishedAt": 1796075400000,
+        "sourceUpdatedAt": 1796075400000,
+        "observedAt": 1796134605250,
+        "classification": "REPORT_REQUIRES_EVALUATION",
+        "displayMetadata": {
+          "version": "33299f5b5df804b748b80ce616587d9f4efb63d3f181f3f0aaf92a74f44a9d90",
+          "playerId": "6770",
+          "name": "Joe Burrow",
+          "relevance": {
+            "status": "REVIEW_SIGNAL",
+            "signals": [
+              {
+                "type": "injury",
+                "matched": "ankle",
+                "excerpt": "Bengals' Joe Burrow (ankle) in line to face Browns, coach Zac Taylor says. Zac Taylor said there isn't any concern from his en",
+                "scope": "article; not attributed to every tagged player",
+                "verified": false
+              }
+            ],
+            "reportedDuration": [],
+            "durationVerified": false,
+            "impacts": [
+              "Review direct positional competition; direction and beneficiaries unconfirmed."
+            ],
+            "qualifiers": {
+              "conditional": false,
+              "negatedOrReassuring": true
+            },
+            "bettingContext": false
+          }
+        }
+      },
+      {
+        "version": "e281ebb36fd38a19411a1a87c27f1b206262503216350569805beccf8c5a970a",
+        "articleId": "50646751",
+        "playerId": "4017",
+        "headline": "Browns QB Deshaun Watson has tibial fracture, ligament damage, team says",
+        "sourceUrl": "https://www.espn.com/nfl/story/_/id/50646751/browns-qb-deshaun-watson-tibial-fracture-ligament-damage",
+        "sourcePublishedAt": 1796072365000,
+        "sourceUpdatedAt": 1796072365000,
+        "observedAt": 1796134605250,
+        "classification": "REPORT_REQUIRES_EVALUATION",
+        "displayMetadata": {
+          "version": "e281ebb36fd38a19411a1a87c27f1b206262503216350569805beccf8c5a970a",
+          "playerId": "4017",
+          "name": "Deshaun Watson",
+          "relevance": {
+            "status": "REVIEW_SIGNAL",
+            "signals": [
+              {
+                "type": "injury",
+                "matched": "fracture",
+                "excerpt": "Browns QB Deshaun Watson has tibial fracture, ligament damage, team says. Browns quarterback Deshaun Watson suffered a fractured left tibial pla",
+                "scope": "article; not attributed to every tagged player",
+                "verified": false
+              }
+            ],
+            "reportedDuration": [],
+            "durationVerified": false,
+            "impacts": [
+              "Review direct positional competition; direction and beneficiaries unconfirmed."
+            ],
+            "qualifiers": {
+              "conditional": false,
+              "negatedOrReassuring": false
+            },
+            "bettingContext": false
+          }
+        }
+      },
+      {
+        "version": "c2b4b17cd8c9e3dd1c749d406a82da9edd82b2e11677569baf89347c3371010a",
+        "articleId": "50645695",
+        "playerId": "11610",
+        "headline": "Dolphins 3rd-year WR Malik Washington suffered torn ACL in loss to Jets",
+        "sourceUrl": "https://www.espn.com/nfl/story/_/id/50645695/dolphins-third-year-wr-malik-washington-suffered-torn-acl",
+        "sourcePublishedAt": 1796060053000,
+        "sourceUpdatedAt": 1796060053000,
+        "observedAt": 1796134605250,
+        "classification": "REPORT_REQUIRES_EVALUATION",
+        "displayMetadata": {
+          "version": "c2b4b17cd8c9e3dd1c749d406a82da9edd82b2e11677569baf89347c3371010a",
+          "playerId": "11610",
+          "name": "Malik Washington",
+          "relevance": {
+            "status": "REVIEW_SIGNAL",
+            "signals": [
+              {
+                "type": "injury",
+                "matched": "torn",
+                "excerpt": "Dolphins 3rd-year WR Malik Washington suffered torn ACL in loss to Jets. Dolphins wide receiver Malik Washington tore an ACL in Sunday's 23-12 loss to ",
+                "scope": "article; not attributed to every tagged player",
+                "verified": false
+              }
+            ],
+            "reportedDuration": [],
+            "durationVerified": false,
+            "impacts": [
+              "Review direct positional competition; direction and beneficiaries unconfirmed."
+            ],
+            "qualifiers": {
+              "conditional": false,
+              "negatedOrReassuring": false
+            },
+            "bettingContext": false
+          }
+        }
+      }
+    ],
+    "collectionAudit": null
+  },
+  "localProof": {
+    "syntheticRunAndDatabase": true,
+    "actualNewsFeedProjection": true,
+    "statements": 2,
+    "metadataPrototype": true,
+    "source": "retained result-v2.json; original source times unchanged"
+  }
+}

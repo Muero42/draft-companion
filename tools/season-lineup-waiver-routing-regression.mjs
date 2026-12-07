@@ -26,8 +26,8 @@ const contextSource=a.match(/function seasonEvidenceContext\([^\n]+/)[0];
 for(const week of [3,undefined,NaN,0,1.5]){
   const season={ok:true,current_nfl_week:week},ctx={draftComplete:true,season,seasonRows:[{p:{pos:'QB',name:'Own QB'},seasonStatus:'ACTIVE',r:{rank:10}}],rankedAvailable:[{pos:'QB',name:'Free QB'}]};
   let metricCalls=0;
-  const render=Function('lastDraftContext','rankFor','seasonWeeklyMetric','seasonAcquisitionDecision','waiverMarketSummary','esc',contextSource+'\n'+qbSource+';return renderQbOpportunityBoard;')(
-    ctx,()=>({rank:12}),(player,metric,currentSeason)=>{assert.equal(player.name,'Free QB');assert.equal(metric,'weekly_rank');assert.equal(currentSeason,season);metricCalls++;return{status:'VERIFIED',value:7};},()=>({action:'HOLD'}),()=>({opponents:[],evaluated:0,sufficient:false,marketHigh:null}),String);
+  const render=Function('lastDraftContext','rankFor','seasonWeeklyMetric','seasonAcquisitionDecision','waiverMarketSummary','esc','seasonCurrentWeekEligibility','seasonLiveAuthority',contextSource+'\n'+qbSource+';return renderQbOpportunityBoard;')(
+    ctx,()=>({rank:12}),(player,metric,currentSeason)=>{assert.equal(player.name,'Free QB');assert.equal(metric,'weekly_rank');assert.equal(currentSeason,season);metricCalls++;return{status:'VERIFIED',value:7};},()=>({action:'HOLD'}),()=>({opponents:[],evaluated:0,sufficient:false,marketHigh:null}),String,()=>({eligible:true,status:'ELIGIBLE'}),()=>true);
   const html=render();assert.equal(metricCalls,1);
   assert(html.includes(week===3?'FantasyPros W3 #7':'FantasyPros Weekly #7'),'QB label must reflect current week or neutral fallback');
   assert(!html.includes('FantasyPros W1'),'QB current-week evidence must not emit a fixed W1 label');

@@ -72,3 +72,9 @@
 
 /* Identity occupies the chip row; every decision row uses both columns. */
 .roster-decision-card>.roster-signal,.roster-decision-card>.roster-final-delta,.roster-decision-card>.roster-evidence-warning{grid-column:1 / -1}.roster-card-content{gap:2px}.roster-card-meta{gap:3px 6px}.roster-badge{padding:1px 4px}.roster-decision-card{row-gap:5px}
+
+/* Briefing belongs to the roster, outside the compact status grid. */
+.season-briefing{grid-column:1 / -1;min-width:0;width:100%}
+#seasonBriefingOutput{min-width:0;overflow-wrap:anywhere}
+#seasonBriefingOutput[hidden]{display:none}
+#seasonComputeBtn{grid-column:1 / -1}

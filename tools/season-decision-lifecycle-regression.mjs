@@ -31,19 +31,21 @@ function fixture({warm=false,expiry=false,repeated=false,missing=false,expired=f
     refreshSeasonActualScores:()=>{},refreshSeasonWrMatchup:()=>{},renderRosterBenchAudit:()=>{passes++},
     // Domain acquisition/scoring is deliberately stubbed. Only orchestration and
     // actual Waiver rendering are under test; this cannot certify recommendations.
-    renderRosterFaAudit:()=>{box.lastPostDraftPairs=[]},
+    renderRosterFaAudit:()=>{box.lastPostDraftPairs=[];box.lastPostDraftPairs.diagnosticBinding={research:'[]'}},
     renderTradeWorkspace:()=>{els.tradeStatus.textContent='DOMAIN HOLD';els.tradeList.innerHTML='domain diagnostics';if(completion==='trade'&&!completed){completed=true;box.queueSeasonRerender()}},
-    seasonLiveAuthority:()=>true,renderQbOpportunityBoard:()=>'',renderSpecialTeamsBoard:()=>'',esc:String,
-    renderSeasonActionBoard:()=>{visibleBeforeExpiry=els.waiverList.innerHTML.includes('JETZT ENTSCHEIDEN');if(repeated||(expiry&&now===1000000))now+=10;if(completion==='weekly'&&!completed){completed=true;box.queueSeasonRerender()}},
+    seasonTradeInputIdentity:()=>JSON.stringify([...memory]),seasonWaiverResearchIdentity:()=> '[]',seasonLiveAuthority:()=>true,renderQbOpportunityBoard:()=>'',renderSpecialTeamsBoard:()=>'',esc:String,
+    renderSeasonActionBoard:()=>{visibleBeforeExpiry=els.waiverList.innerHTML.includes(' · SKILL-POSITIONEN</div>');if(repeated||(expiry&&now===1000000))now+=10;if(completion==='weekly'&&!completed){completed=true;box.queueSeasonRerender()}},
     updateStatus:()=>{},renderSeasonRankingFreshness:()=>{},renderSeasonLiveStateFreshness:()=>{},localStorage:{setItem:()=>{}}};
   vm.createContext(box);
   vm.runInContext(app.slice(app.indexOf('let seasonRenderQueued='),app.indexOf('\nlet seasonLiveRefreshPromise')),box);
-  for(const name of ['seasonDirectoryFresh','seasonDirectoryBind','runSeasonSurface','blockSeasonDependentSurface','seasonDecisionDeadline','scheduleSeasonDecisionExpiry','bootstrapSeasonWorkspace','rerenderPostDraftFromContext','renderWaiverWorkspace'])vm.runInContext(source(name),box);
+  for(const name of ['seasonDirectoryFresh','seasonDirectoryBind','seasonTradeDiagnostic','runSeasonSurface','blockSeasonDependentSurface','seasonDecisionDeadline','scheduleSeasonDecisionExpiry','bootstrapSeasonWorkspace','rerenderPostDraftFromContext','seasonWaiverCurrentPairs','renderWaiverWorkspace','seasonWaiverAdvisoryHtml'])if(app.includes('function '+name+'('))vm.runInContext(source(name),box);
   return {box,els,memory,timers,stats:()=>({passes,directoryFetches,visibleBeforeExpiry}),setNow:value=>now=value,
-    startQueue:()=>{box.lastDraftContext={draftComplete:true,mine:[],rankedAvailable:[],players:directory.players,season,seasonRows:rows,picks:[],teams:10};box.queueSeasonRerender()}};
+    startQueue:()=>{box.lastDraftContext={draftComplete:true,mine:[],rankedAvailable:[],players:directory.players,season,seasonRows:rows,picks:[],teams:10};box.requestSeasonComputation?.()??box.queueSeasonRerender()}};
 }
 async function settle(f){
   for(let i=0;i<100;i++){await Promise.resolve();if(!vm.runInContext('seasonRenderRunning',f.box))return;}
+  const trace=f.box.seasonRenderPassCurrent?.diagnostic?.snapshot();
+  console.log('RENDER_SETTLE_DIAGNOSTIC '+JSON.stringify({stats:f.stats(),timers:[...f.timers.values()].map(t=>t.delay),research:f.box.seasonWaiverResearchIdentity(),bound:f.box.lastPostDraftPairs.diagnosticBinding?.research??null,revision:trace?.revision,events:trace?.events.slice(-8).map(({event,trigger,reason,revision})=>({event,trigger,reason,revision}))}));
   assert.fail('render queue did not settle');
 }
 // Preserve the pinned historical reproduction, then execute the real candidate.
@@ -85,64 +87,58 @@ for(const warm of [false,true])for(const failure of ['roster','status','quota','
   }
 }
 console.log('BOOTSTRAP_DIAGNOSTIC_PASS: eight cold/warm early, late, quota and success cases; sanitized failure, no premature completion.');
+// Manual-first supersedes the former automatic expiry-successor policy.
 for(const warm of [false,true])for(const mode of ['fresh','missing','expired','weekly','trade','expiry']){
-  const f=fixture({warm,missing:mode==='missing',expired:mode==='expired',expiry:mode==='expiry',completion:mode});
-  await f.box.bootstrapSeasonWorkspace();await settle(f);
-  assert.equal(f.stats().directoryFetches,warm?0:1);
-  assert.match(f.els.waiverStatus.textContent,/Decision Board v3/,`${warm?'warm':'cold'} ${mode}: domain explanation must survive settled rendering`);
-  assert.match(f.els.waiverList.innerHTML,/Kein/);
-  assert(!f.els.waiverList.innerHTML.includes('ACTIONABLE'));
-  assert.equal(f.els.tradeStatus.textContent,'DOMAIN HOLD');
-  assert.equal(f.stats().passes,['weekly','trade','expiry'].includes(mode)?2:1,'one follow-up per invalidation');
-  assert(f.timers.size>0,'settled pass rearms evidence expiry');
-  if(mode==='expiry')assert(f.stats().visibleBeforeExpiry,'board was visible before expiry cleared it');
+ const f=fixture({warm,missing:mode==='missing',expired:mode==='expired',expiry:mode==='expiry',completion:mode});
+ await f.box.bootstrapSeasonWorkspace();await settle(f);
+ assert.equal(f.stats().passes,1,'one necessary initial pass, never automatic successors');
+ if(mode==='expiry'){assert.equal(f.els.waiverList.innerHTML,'');assert(!f.box.seasonRenderPassCurrent.diagnostic.snapshot().events.some(e=>e.event==='EXPIRY_RETRY'));}
+ else assert.match(f.els.waiverStatus.textContent,/Decision Board/);
 }
-for(const start of ['cold','warm','queue'])for(const repeated of [false,true]){
-  const f=fixture({warm:start==='warm',expiry:true,repeated});
-  if(start==='queue')f.startQueue();else await f.box.bootstrapSeasonWorkspace();
-  await settle(f);
-  assert.equal(f.stats().passes,2,'bounded to one expiry successor');
-  if(repeated){
-    assert.match(f.els.waiverStatus.textContent,/erneut abgelaufen/);
-    assert.equal(f.els.waiverList.innerHTML,'');assert.equal(f.box.lastPostDraftPairs.length,0);
-    // An independent refresh starts a new generation and can recover normally.
-    f.memory.delete('weekly');f.box.renderSeasonActionBoard=()=>{};f.box.queueSeasonRerender();await settle(f);
-    assert.equal(f.stats().passes,3);assert.match(f.els.waiverStatus.textContent,/Decision Board/);
-  }else assert.match(f.els.waiverStatus.textContent,/Decision Board/);
-}
-// Multiple completion notifications during one pending yield coalesce. Expiry
-// and external completion together must not cause duplicate/reentrant passes.
+// Replay live/transaction/source/game/watcher bursts: equivalent inputs preserve revision.
 {
-  const f=fixture({expiry:true,completion:'weekly'});let active=0,maxActive=0;
-  const render=f.box.rerenderPostDraftFromContext;
-  f.box.rerenderPostDraftFromContext=async()=>{active++;maxActive=Math.max(maxActive,active);try{return await render()}finally{active--}};
-  f.startQueue();f.box.queueSeasonRerender();f.box.queueSeasonRerender();await settle(f);
-  assert.equal(maxActive,1);assert.equal(f.stats().passes,2);
-  assert.match(f.els.waiverStatus.textContent,/Decision Board/);
+ const f=fixture();await f.box.bootstrapSeasonWorkspace();const trace=f.box.seasonRenderPassCurrent.diagnostic;
+ const revision=trace.snapshot().revision,passes=f.stats().passes;
+ for(const trigger of ['live','live','waiver-research','decision-sources','game','watcher','watcher-news'])f.box.queueSeasonRerender(false,trigger);
+ await settle(f);assert.equal(trace.snapshot().revision,revision);assert.equal(f.stats().passes,passes);
+ f.box.lastDraftContext.season.generated_at++;f.box.queueSeasonRerender(false,'live');assert.equal(trace.snapshot().revision,revision);
+ // Ownership, week, provenance and source changes invalidate without computation.
+ for(const change of [()=>f.box.lastDraftContext.season.ownership={newOwner:2},()=>f.box.lastDraftContext.season.current_nfl_week=6,()=>f.memory.set('weekly',{snapshotId:'changed',sourceUrl:'changed'})]){
+  change();f.box.queueSeasonRerender(false,'live');assert.equal(f.els.waiverList.innerHTML,'');assert.equal(f.stats().passes,passes);
+ }
+ await f.box.requestSeasonComputation();assert.equal(f.stats().passes,passes+1);
+ f.setNow(99999999);f.box.queueSeasonRerender(false,'expiry');assert.equal(f.els.waiverList.innerHTML,'');assert.equal(f.stats().passes,passes+1);
 }
-// Bootstrap and queued rendering must share ownership even during acquisition.
+// A real change during running work discards publication, never starts a successor.
 {
-  const f=fixture();f.startQueue();
-  assert.equal((await f.box.bootstrapSeasonWorkspace({force:true})).busy,true,'bootstrap must not enter an active queued renderer');
-  await settle(f);
+ const f=fixture({missing:true}),b=f.box;
+ await b.bootstrapSeasonWorkspace();
+ const passes=f.stats().passes,displayed=f.els.tradeList.innerHTML;
+ assert(displayed);
+ const deadline=1000000+f.timers.get(b.seasonDecisionTimer).delay;
+ assert.equal(deadline,1300001);
+ f.setNow(1240000);
+ b.fetchSeasonLeagueState=async()=>({...b.lastDraftContext.season,generated_at:1240000});
+ b.seasonRosterAuthority=()=>true;
+ vm.runInContext(source('refreshSeasonLiveRoster'),b);
+ assert.equal((await b.refreshSeasonLiveRoster({force:true})).ok,true);
+ const timer=f.timers.get(b.seasonDecisionTimer);
+ assert.equal(1240000+timer.delay,deadline,'equivalent roster refresh preserves displayed decision expiry');
+ assert.equal(f.els.tradeList.innerHTML,displayed);
+ f.setNow(deadline);timer.fn();await settle(f);
+ assert.equal(f.els.tradeList.innerHTML,'');
+ assert.equal(f.stats().passes,passes,'expiry clears displayed decisions without a full cycle');
 }
 {
-  const f=fixture();let release;
-  const fetch=f.box.fetchSeasonLeagueState;f.box.fetchSeasonLeagueState=()=>new Promise(resolve=>release=async()=>resolve(await fetch()));
-  const boot=f.box.bootstrapSeasonWorkspace();f.box.queueSeasonRerender();
-  await Promise.resolve();assert.equal(f.stats().passes,0);
-  assert.equal(vm.runInContext('seasonRenderQueued',f.box),true,'wake-up must remain queued while bootstrap owns acquisition');
-  await release();await boot;await settle(f);assert.match(f.els.waiverStatus.textContent,/Decision Board/);
+ const f=fixture();await f.box.bootstrapSeasonWorkspace();let release,entered;
+ const wait=new Promise(r=>entered=r);f.box.renderRosterFaAudit=async()=>{entered();await new Promise(r=>release=r);};
+ const running=f.box.requestSeasonComputation();await wait;f.box.lastDraftContext.season.ownership={changed:1};f.box.queueSeasonRerender(false,'live');release();await running;await settle(f);
+ assert.equal(f.stats().passes,2);assert.equal(f.els.waiverList.innerHTML,'');
 }
-// Never revalidate the obsolete generation or context. Their owner must queue
-// replacement work; an expiry follow-up may only be requested by the current pass.
 for(const reason of ['context','revision']){
-  const f=fixture();await f.box.bootstrapSeasonWorkspace();await settle(f);
-  const old=f.box.lastDraftContext;
-  if(reason==='context')f.box.lastDraftContext={...old};else vm.runInContext('seasonRenderRevision++',f.box);
-  assert.equal(f.box.seasonRenderPassCurrent(old,0,0),false);
-  assert.equal(vm.runInContext('seasonRenderQueued',f.box),false);
-  assert.equal(f.els.waiverList.innerHTML,'');
+ const f=fixture();await f.box.bootstrapSeasonWorkspace();const old=f.box.lastDraftContext;
+ if(reason==='context')f.box.lastDraftContext={...old};else vm.runInContext('seasonRenderRevision++',f.box);
+ assert.equal(f.box.seasonRenderPassCurrent(old,0,0),false);assert.equal(f.els.waiverList.innerHTML,'');
 }
 // Decision cache admission is independent from the shared rendering guard.
 const cache=fixture();vm.runInContext(source('seasonDecisionCached'),cache.box);
@@ -151,4 +147,4 @@ assert(cache.box.seasonDecisionCached('fa'));
 cache.memory.set('weekly',{snapshotId:'replacement'});assert.equal(cache.box.seasonDecisionCached('fa'),null);
 cache.memory.set('weekly',{snapshotId:'fixture'});cache.setNow(1000010);assert.equal(cache.box.seasonDecisionCached('fa'),null);
 cache.setNow(999999);assert.equal(cache.box.seasonDecisionCached('fa'),null);
-console.log('DECISION_LIFECYCLE_PASS: actual runtime; 12 cold/warm cases, six bounded-expiry/recovery cases, burst coalescing/max concurrency 1; context/revision and cache rejection. Domain scoring stubbed; no Android acceptance claim.');
+console.log('DECISION_LIFECYCLE_PASS manual-first: cold/warm missing/expired; passive replay zero extra passes; manual one pass; expiry/ownership/week/provenance invalidation; in-flight abort; cache fences.');

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
+import {previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
-import {AUTHORITY_GATE,loadAuthority,validateAuthority} from './postmerge-authority-contract.mjs';
+import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
 const fail=(msg)=>{console.error(`PITTI_GUARDRAIL_FAIL: ${msg}`);process.exitCode=1};
 const must=(cond,msg)=>{if(!cond)fail(msg)};
@@ -27,7 +28,13 @@ const preDraftFreshnessGate=text('tools/pre-draft-freshness-gate.mjs');
 const emergencyQueueContract=text('tools/emergency-queue-contract.mjs');
 const current=JSON.parse(text('PITTI_CURRENT_STATE.json'));
 const seal=JSON.parse(text('PITTI_HANDOFF_SEAL.json'));
-for(const error of validateAuthority(loadAuthority())) fail(error);
+const historyRoot=process.env.PITTI_RELEASE_HISTORY_ROOT||'.';
+let previewContext;
+try{
+  previewContext=previewAuthorityContext(loadAuthority(),'.',historyRoot);
+  for(const error of validateAuthority(previewContext.authority)) fail(error);
+}catch(error){fail('preview authority check: '+error.message);}
+for(const error of validateActiveContinuation(loadAuthority())) fail(error);
 
 const candidatePreflight=process.env.PITTI_CANDIDATE_PREFLIGHT==='1';
 const candidateVersion=(app.match(/const APP_VERSION='([^']+)'/)||[])[1]||'';
@@ -127,7 +134,7 @@ must(app.includes("verifizierte Weekly-Projektionen fehlen")&&app.includes('Waiv
 must(app.includes('Trade Offer Board v9')&&app.includes('function seasonTradeDecision('),'Trade Offer Board v9 bilateral evidence surface missing');
 must(worker.includes("url.pathname==='/api/boone-trade-values'")&&worker.includes('buildBooneTradeValueSnapshot'),'Boone production Worker ingestion path missing');
 must(booneTradeValues.includes("metric:'trade_value'")&&booneTradeValues.includes("selectedColumn:chart.column")&&booneTradeValues.includes("sourceEdition:editionId"),'Boone provenance-preserving trade-value records missing');
-must(app.includes('void refreshTradeValues({auto:true})')&&app.includes("atomicWriteBooneTradeValues(localStorage"),'Boone automatic app refresh/storage path missing');
+must((app.includes('void refreshTradeValues({auto:true})')||app.includes('await Promise.allSettled([refreshSeasonRankings({auto:true}),refreshTradeValues({auto:true})])'))&&app.includes("atomicWriteBooneTradeValues(localStorage"),'Boone automatic app refresh/storage path missing');
 must(app.includes("bidBasis:'ORIGINAL_FAAB_BUDGET'")&&app.includes('Math.min(remaining,Math.round(budget*pct/100))'),'FAAB original-budget basis/cap invariant missing');
 must(app.includes('function seasonTradeOfferWork(')&&app.includes('yield* seasonTradeOfferWork(mine,roster,x)'),'Production cooperative Trade offer construction missing');
 must(app.includes('acceptance:null')&&app.includes('result.ourUtility>.5&&score>=18&&credible')&&!app.includes('result.ourGain>0&&result.opponentGain>0')&&app.includes('heuristic:true')&&app.includes("Math.min(55"),'Trade acceptance must require verified PITTI utility and credible acceptance and remain conservative/explicitly heuristic');
@@ -203,7 +210,7 @@ if(current.mode==='POST_DRAFT_SEASON_COMPANION'){
   must(bootstrap.includes(current.handoff_generation),'Season Companion BOOTSTRAP generation drift');
   must(handoffMatrix.includes(current.handoff_generation),'Season Companion MATRIX generation drift');
   must(currentHandoff.includes(current.handoff_generation),'Season Companion HANDOFF generation drift');
-  must(['v11.8.0-rc4.192','v11.8.0-rc4.193','v11.8.0-rc4.194','v11.8.0-rc4.195','v11.8.0-rc4.196','v11.8.0-rc4.197','v11.8.0-rc4.198','v11.8.0-rc4.200','v11.8.0-rc4.201','v11.8.0-rc4.202','v11.8.0-rc4.203','v11.8.0-rc4.204','v11.8.0-rc4.205','v11.8.0-rc4.206','v11.8.0-rc4.207','v11.8.0-rc4.210','v11.8.0-rc4.211','v11.8.0-rc4.213','v11.8.0-rc4.214','v11.8.0-rc4.215','v11.8.0-rc4.216','v11.8.0-rc4.217','v11.8.0-rc4.218','v11.8.0-rc4.219','v11.8.0-rc4.220','v11.8.0-rc4.221','v11.8.0-rc4.222','v11.8.0-rc4.223','v11.8.0-rc4.224','v11.8.0-rc4.225','v11.8.0-rc4.226','v11.8.0-rc4.227','v11.8.0-rc4.228','v11.8.0-rc4.229','v11.8.0-rc4.230','v11.8.0-rc4.231','v11.8.0-rc4.232','v11.8.0-rc4.233','v11.8.0-rc4.234','v11.8.0-rc4.235'].includes(current.authority?.source_candidate),'Season Companion source candidate regression');
+  must(['v11.8.0-rc4.192','v11.8.0-rc4.193','v11.8.0-rc4.194','v11.8.0-rc4.195','v11.8.0-rc4.196','v11.8.0-rc4.197','v11.8.0-rc4.198','v11.8.0-rc4.200','v11.8.0-rc4.201','v11.8.0-rc4.202','v11.8.0-rc4.203','v11.8.0-rc4.204','v11.8.0-rc4.205','v11.8.0-rc4.206','v11.8.0-rc4.207','v11.8.0-rc4.210','v11.8.0-rc4.211','v11.8.0-rc4.213','v11.8.0-rc4.214','v11.8.0-rc4.215','v11.8.0-rc4.216','v11.8.0-rc4.217','v11.8.0-rc4.218','v11.8.0-rc4.219','v11.8.0-rc4.220','v11.8.0-rc4.221','v11.8.0-rc4.222','v11.8.0-rc4.223','v11.8.0-rc4.224','v11.8.0-rc4.225','v11.8.0-rc4.226','v11.8.0-rc4.227','v11.8.0-rc4.228','v11.8.0-rc4.229','v11.8.0-rc4.230','v11.8.0-rc4.231','v11.8.0-rc4.232','v11.8.0-rc4.233','v11.8.0-rc4.234','v11.8.0-rc4.235','v11.8.0-rc4.236','v11.8.0-rc4.237','v11.8.0-rc4.238','v11.8.0-rc4.239','v11.8.0-rc4.240','v11.8.0-rc4.241','v11.8.0-rc4.242','v11.8.0-rc4.243','v11.8.0-rc4.244','v11.8.0-rc4.245','v11.8.0-rc4.246','v11.8.0-rc4.247','v11.8.0-rc4.248','v11.8.0-rc4.249','v11.8.0-rc4.250'].includes(current.authority?.source_candidate),'Season Companion source candidate regression');
   must(commandContract.currentGate===AUTHORITY_GATE,'Season Companion command gate regression');
   must(lock.gate===AUTHORITY_GATE,'Season Companion lock gate regression');
   must(current.currentWork?.nextGate===AUTHORITY_GATE,'Season Companion CURRENT next gate regression');
@@ -248,9 +255,33 @@ if(!integrityBypass){
 }
 if(integrityBypass) console.log('PITTI_GUARDRAIL_INFO: seal-integrity checks bypassed for explicit pre-seal candidate validation only');
 if(!integrityBypass){
+const released=previewContext?.receipt;
+const previousRoot=historyRoot;
+let overlay={};
+if(released){
+  const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
+  must(overlayReceipt.previewHead===released.previewHead&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
+  overlay=overlayReceipt.files;
+  const requiredControl=['tools/companion-preview-runtime-receipt.mjs','tools/companion-preview-runtime-receipt-regression.mjs','tools/companion-preview-frozen-history.mjs'];
+  for(const p of requiredControl) must(Object.hasOwn(overlay,p),'preview control seal missing: '+p);
+  for(const [p,entry] of Object.entries(overlay)){
+    const sealed=Object.hasOwn(seal.integrity,p);
+    must(sealed?entry.previous===seal.integrity[p]:entry.previous===null&&requiredControl.includes(p),'unexpected preview control path or historical seal mismatch: '+p);
+    if(!(sealed||requiredControl.includes(p)))continue;
+    must(fs.existsSync(p)&&gitBlobSha(p)===entry.current,'preview control seal blob mismatch: '+p);
+  }
+}
 for(const [p,expected] of Object.entries(seal.integrity||{})){
-  must(fs.existsSync(p),`seal-listed file missing: ${p}`);
-  if(fs.existsSync(p)) must(gitBlobSha(p)===expected,`seal blob mismatch: ${p}`);
+  must(fs.existsSync(p),'seal-listed file missing: '+p);
+  if(!fs.existsSync(p)) continue;
+  if(released&&released.changed.includes(p)){
+    must(gitBlobSha(p)===released.runtimeBlobs[p],'preview runtime seal mismatch: '+p);
+    const previous=previewHistoricalFile(released,p,'.',previousRoot);
+    const b=Buffer.from(previous.replace(/\r\n/g,'\n'),'utf8');
+    must(crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')===expected,'historical runtime seal mismatch: '+p);
+  }else if(!Object.hasOwn(overlay,p)){
+    must(gitBlobSha(p)===expected,'seal blob mismatch: '+p);
+  }
 }
 }
 if(!candidatePreflight) must(current.handoff?.transaction_in_progress===false,'sealed takeover still marked transaction_in_progress');

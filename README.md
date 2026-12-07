@@ -1,3 +1,155 @@
+# RC4.250 local functional candidate — 20261105T1055Z-v327
+
+Generation: `20261105T1055Z-v327`
+Handoff generation: `20261105T1055Z-v327`
+Version v11.8.0-rc4.250. Source parent ef0fd8450f66b8415ae99eac721bf4f495c8080c.
+Gate RC4250_LOCAL_FUNCTIONAL_REVIEW_REQUIRED. Independent exact-commit review and Windows runtime acceptance pending.
+Scope: QB availability contract, waiver research invalidation, opponent FAAB presentation.
+Published rc4.249 remains commit 1c9743faaff671cfdc349e9bf94ba9798d7edd22 at https://49d5688b.draft-companion.pages.dev.
+See docs/PITTI_RC4250_LOCAL_CANDIDATE.md. FULL_STRICT_REVALIDATION_REQUIRED.
+Historical release records follow.
+
+# RC4.249 isolated Preview packaging — 20261104T1306Z-v326
+
+Generation: `20261104T1306Z-v326`
+Handoff generation: `20261104T1306Z-v326`
+Reviewed functional source: db8ee23f2cc4255b8b69a1fc7b199e28d8e73479. Local version v11.8.0-rc4.249.
+Gate: RC4249_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4249_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
+# RC4.248 isolated Preview packaging — 20261028T1719Z-v325
+
+Generation: `20261028T1719Z-v325`
+Handoff generation: `20261028T1719Z-v325`
+Reviewed functional source: 45354c955de9be4ef81791d87b3b7d6d9ba262a8. Local version v11.8.0-rc4.248.
+Gate: RC4248_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4248_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
+# RC4.246 isolated Preview packaging — 20261026T0651Z-v324
+
+Generation: `20261026T0651Z-v324`
+Handoff generation: `20261026T0651Z-v324`
+Reviewed functional source: d6f8b152009353c4ec1a2ac712c04cac7148de09. Local version v11.8.0-rc4.247.
+Gate: RC4247_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4247_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
+# RC4.246 isolated Preview packaging — 20261025T1658Z-v323
+
+Generation: `20261025T1658Z-v323`
+Handoff generation: `20261025T1658Z-v323`
+Reviewed functional source: 8a2248011aa241891961acd51b0028d0a5e4958d. Local version v11.8.0-rc4.246.
+Gate: RC4246_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4246_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
+# RC4.245 isolated Preview packaging — 20261024T1048Z-v322
+
+Generation: `20261024T1048Z-v322`
+Handoff generation: `20261024T1048Z-v322`
+Reviewed functional source: 8c31f14ab21848206296fc0522cde465b836e594. Local version v11.8.0-rc4.245.
+Gate: RC4245_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4245_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
+# RC4.244 isolated Preview packaging — 20261023T1800Z-v321
+
+Generation: `20261023T1800Z-v321`
+Handoff generation: `20261023T1800Z-v321`
+Reviewed functional source: 6af956fa040f6fe529e96f0b84c52b3acaf44854. Local version v11.8.0-rc4.244.
+Gate: RC4244_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4244_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
+# RC4.243 isolated Preview packaging — 20261022T0635Z-v320
+
+Generation: `20261022T0635Z-v320`
+Handoff generation: `20261022T0635Z-v320`
+Reviewed functional source: 89ced585ec398fad310d756b93fe7056b0142f3d. Local version v11.8.0-rc4.243.
+Gate: RC4243_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4243_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
+# RC4.242 isolated Preview packaging — 20261021T1049Z-v319
+
+Generation: `20261021T1049Z-v319`
+Handoff generation: `20261021T1049Z-v319`
+Reviewed functional source: 5289885d15ff3fab46d8921023fe48b481191285. Local version v11.8.0-rc4.242.
+Gate: RC4242_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4242_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
+# RC4.241 isolated Preview packaging — 20261021T0542Z-v318
+
+Generation: `20261021T0542Z-v318`
+Handoff generation: `20261021T0542Z-v318`
+Reviewed functional source: 0b0253b1b18cd39efe5df1ac5406d8e873cc75ef. Local version v11.8.0-rc4.241.
+Gate: RC4241_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4241_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
+# RC4.240 isolated Preview packaging — 20261020T0645Z-v317
+
+Generation: `20261020T0645Z-v317`
+Handoff generation: `20261020T0645Z-v317`
+Reviewed functional source: 82e2e602412d041ab96e06e9cee216a54b88f589. Local version v11.8.0-rc4.240.
+Gate: RC4240_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only changes. See docs/PITTI_RC4240_PREVIEW_PREPARATION.md.
+Standing product priority: docs/PITTI_USER_PRIORITY_RESEARCH_UTILITY_2026-10-20.md.
+Historical evidence follows unchanged.
+
+# RC4.239 isolated Preview packaging — 20261019T0608Z-v316
+
+Generation: `20261019T0608Z-v316`
+Handoff generation: `20261019T0608Z-v316`
+
+Reviewed functional source: b3855a423bf07704a003cd2990754d3ac3c6f222. Local version v11.8.0-rc4.239.
+Gate: RC4239_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only preparation; docs/PITTI_RC4239_PREVIEW_PREPARATION.md.
+Historical evidence follows unchanged.
+
+# RC4.238 isolated Preview packaging — 20261018T1656Z-v315
+
+Generation: `20261018T1656Z-v315`
+Handoff generation: `20261018T1656Z-v315`
+
+Reviewed functional source: fc26e0807f8b119665bb38524dfe95f47b4bc524. Local version v11.8.0-rc4.238.
+Gate: RC4238_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Release/cache-only preparation; docs/PITTI_RC4238_PREVIEW_PREPARATION.md.
+Historical evidence follows unchanged.
+
+# RC4.237 P0 release/cache preparation — 20261015T1756Z-v314
+
+Generation: `20261015T1756Z-v314`
+Handoff generation: `20261015T1756Z-v314`
+Local candidate: v11.8.0-rc4.237; reviewed functional source `cab53e003dd013b8687096dd024abcc0fd673de5`.
+Gate: RC4237_LOCAL_PACKAGE_PREVIEW_AUTHORIZATION_REQUIRED. No publication or Android acceptance.
+Version/cache-only runtime change; P0 WATCH, strategy-HOLD and evidence-fence behavior preserved.
+Package/hash/commit receipt: artifacts/rc4237-release-preparation/. See docs/PITTI_RC4237_RELEASE_PREPARATION.md.
+Existing rc4.236 Preview and Production remain unchanged. Historical material follows.
+
+# RC4.236 local Android reliability repair — 20261013T1917Z-v313
+
+Generation: `20261013T1917Z-v313`
+Handoff generation: `20261013T1917Z-v313`
+
+Local candidate: v11.8.0-rc4.236; parent 309430900c32af7f2ae99b855bdd042aaf166bb7, tree 6e32b4596986dd9f2e66220d807b92112d438c2e.
+Gate: RC4236_LOCAL_ANDROID_RELIABILITY_PUBLICATION_NOT_AUTHORIZED.
+Local rc4.236 Android reliability repair: fair native scheduler yields, truthful pending status, and no late old-context source wakeup. Preserve all evidence, revision, identity and News fail-closed gates. One tested local commit; publication and physical acceptance remain pending.
+Evidence and limits: docs/PITTI_RC4236_ANDROID_RELIABILITY.md.
+Production rc4.235 is the supplied baseline; this candidate has no publication or Android acceptance.
+
 # RC4.235 local game-context revision repair — 20261011T2214Z-v312
 
 Generation: `20261011T2214Z-v312`

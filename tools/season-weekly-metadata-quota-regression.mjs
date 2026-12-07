@@ -26,6 +26,7 @@ const finalCandidate={...projectionSnapshot,snapshotId:'full-before-quota',recor
 const persistedFallback={...projectionSnapshot,snapshotId:'full-before-quota',persistence:{mode:'LOCAL_STORAGE_PROJECTION_ONLY'},lanes:{...projectionSnapshot.lanes,expertWeeklyRanks:{status:'UNAVAILABLE',reason:'STORAGE_QUOTA_PROJECTION_ONLY'}}};
 let writes=0,rerenders=0,renderedSnapshot=null;
 const api={weeklyRecordChronology:()=>true,CACHE_KEY:'weekly',buildSnapshot:({rankingPayloads})=>Object.keys(rankingPayloads||{}).length?finalCandidate:projectionSnapshot,atomicWrite(storage,candidate){
+  assert.equal(rerenders,writes+1,'each snapshot write must be fenced before consumers observe it');
   writes++;
   const actual=writes===1?{...projectionSnapshot,refreshStage:candidate.refreshStage}:persistedFallback;
   cache.set(this.CACHE_KEY,actual);
@@ -64,7 +65,7 @@ assert.equal(result.count,persistedFallback.records.length);
 assert.equal(result.status,'DEGRADED');
 assert.equal(result.projectionStatus,'PARTIAL');
 assert.equal(result.rankStatus,'UNAVAILABLE');
-assert.equal(rerenders,1,'the persisted fallback must rerender normally');
+assert.equal(rerenders,3,'two pre-write fences plus existing degraded-fixture recovery');
 assert.equal(renderedSnapshot,persistedFallback,'the freshness renderer must observe the actual persisted fallback');
 assert.match(els.seasonRankingStatus.textContent,/Ranks UNAVAILABLE/);
 assert.doesNotMatch(els.seasonRankingStatus.textContent,/letzter verifizierter Stand bleibt unverändert/);
