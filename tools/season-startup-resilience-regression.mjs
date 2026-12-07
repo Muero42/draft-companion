@@ -10,8 +10,9 @@ const guarded=a.indexOf("try{updateResearchCacheStatus()}catch",workspaceRestore
 const marker=a.indexOf("seasonLiveStateAge.textContent='JS gestartet'",guarded);
 const rehydrate=a.indexOf('rehydrateDerivedExpertPanelsOnStartup();',marker);
 const bootstrap=a.indexOf('const rosterResult=await bootstrapSeasonWorkspace();',rehydrate);
-const ranks=a.indexOf('void refreshSeasonRankings({auto:true});',bootstrap);
-assert(draftRestore>=0&&workspaceRestore>draftRestore&&guarded>workspaceRestore&&marker>guarded&&rehydrate>marker&&bootstrap>rehydrate&&ranks>bootstrap,'automatic Season startup sequence invalid');
+await import('./season-automatic-refresh-contract.mjs');
+const watcher=a.indexOf('void syncWatcherFeed();',bootstrap);
+assert(draftRestore>=0&&workspaceRestore>draftRestore&&guarded>workspaceRestore&&marker>guarded&&rehydrate>marker&&bootstrap>rehydrate&&watcher>bootstrap,'automatic Season startup sequence invalid');
 assert(!a.includes("setWorkspace(localStorage.getItem('v117_workspace')||'roster')"),'unguarded workspace storage restore resurrected');
 assert(!a.includes("setDraftSurface(localStorage.getItem('v118_draftSurface')||'mock')"),'unguarded draft-surface storage restore resurrected');
 assert(!a.includes('bindCriticalSeasonControlsEarly'),'obsolete manual Season early binding resurrected');
