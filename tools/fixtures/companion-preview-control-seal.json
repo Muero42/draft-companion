@@ -121,6 +121,10 @@
     "tools/cloud-isolated-validation.mjs": {
       "previous": "b341d722749c3046d8e234d90e7e31f5fc2bf1fb",
       "current": "c93fe2b30e9483c2f75adf8ae525f90555acdcd9"
+    },
+    "tools/season-browser-review.mjs": {
+      "previous": "94406537635da51f0b5d4d9883d191f047a72e14",
+      "current": "cb3ee275c89230459dd9348a9d6404c53b4efc7e"
     }
   }
 }
