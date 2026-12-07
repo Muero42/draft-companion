@@ -117,6 +117,10 @@
     "tools/companion-preview-frozen-history.mjs": {
       "previous": null,
       "current": "1c1fc9f2d3cc3ed074cbf35ffb69964ebad2e269"
+    },
+    "tools/cloud-isolated-validation.mjs": {
+      "previous": "b341d722749c3046d8e234d90e7e31f5fc2bf1fb",
+      "current": "c93fe2b30e9483c2f75adf8ae525f90555acdcd9"
     }
   }
 }
