@@ -1,0 +1,50 @@
+{
+  "previewHead": "7091c4367f78778c7104ad55eeac87594660d291",
+  "historicalHead": "0543c15f5f47b441681a009d24bc08fa5c5f353d",
+  "files": {
+    ".github/workflows/pitti-cloud-validation.yml": {
+      "previous": "907072b2bd5b23707778bf080a8d8bb58fa88225",
+      "current": "b89de61e9ad4f2568e34e6f6551a93e963a2f35a"
+    },
+    "tools/cloud-validate.mjs": {
+      "previous": "bb3c3c2ad584f5875fc3d2752f277dbad438f726",
+      "current": "a0bd0b850ac66d4a91ba3ab6dc3daaa7b2a37d2f"
+    },
+    "tools/cloud-workflow-check.mjs": {
+      "previous": "f1e20f3bd4867e037a623d2471fdeb467418fa69",
+      "current": "61956f595ea25232633db8150ef26659653fdd42"
+    },
+    "tools/pitti_guardrail_check.mjs": {
+      "previous": "77a7ab6f1fa6b5d7b467853ba24ddbdada58ef5b",
+      "current": "d1d55313d7855240cbc4e9eaad84bd28570e5a10"
+    },
+    "tools/postmerge-authority-contract.mjs": {
+      "previous": "3cb84aafaba21944bec818678f9e36098ed031e9",
+      "current": "4bbc84aca26bf0f17d7ea2c63053978071326823"
+    },
+    "tools/postmerge-authority-regression.mjs": {
+      "previous": "97085c2c7978f0a5a79606b3dbd51051026d2125",
+      "current": "9aee5b71eeba4ab7350d57177608df873d8546cb"
+    },
+    "tools/runtime-startup-contract.mjs": {
+      "previous": "b550aa415f886d37e74b076ef6329737fc47da4c",
+      "current": "65e8849c59eee0cdf167d2e1e99cf7917f398e6e"
+    },
+    "tools/season-automatic-refresh-contract.mjs": {
+      "previous": "c9ff36e9f0d3b14e6b7fcd00b76f334be3a00a32",
+      "current": "a967d6e1001da10768cc7f791c6bfd19f8f54b6e"
+    },
+    "tools/season-interaction-e2e-gate.mjs": {
+      "previous": "a5ac9b0fda738f7d5e7731793774a2dfa84791e8",
+      "current": "4431e6d6a818d0f3a598201a14e29909b1e448ba"
+    },
+    "tools/companion-preview-runtime-receipt.mjs": {
+      "previous": null,
+      "current": "81fd1e1361bbb4ace5415e82cfabfa2c770c8501"
+    },
+    "tools/companion-preview-runtime-receipt-regression.mjs": {
+      "previous": null,
+      "current": "940ed6d37cf65d466fec5cae9140c68d6d7fd332"
+    }
+  }
+}

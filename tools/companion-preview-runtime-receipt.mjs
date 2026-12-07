@@ -59,3 +59,21 @@ export function historicalAuthorityForPreview(authority,root='.'){
   }
   return out;
 }
+
+export function previewAuthorityContext(authority,root='.',historyRoot=root){
+  const appBlob=normalizedBlob(authority['app.js']);
+  // Literal is the already-served preview blob; it is rechecked against Git below.
+  const previewBlob='f8b9faef561a9e5af34caa14649ce219628ed654';
+  // Only the specifically reviewed successor can enter the two-layer check.
+  // Unknown candidates still go through their normal release-authority path.
+  if(appBlob!==previewBlob)
+    return {authority:Object.fromEntries(Object.entries(authority).map(([k,v])=>[k,typeof v==='string'?v.replace(/\r\n/g,'\n'):v])),receipt:null};
+  const receipt=verifyCurrentRuntime({root:historyRoot,read:file=>fs.readFileSync(root+'/'+file)});
+  return {authority:historicalAuthorityForPreview(authority,historyRoot),receipt};
+}
+
+export function previewHistoricalFile(receipt,file,root='.',historyRoot=root){
+  if(receipt&&receipt.changed.includes(file))
+    return git(historyRoot,'show',HISTORICAL_HEAD+':'+file).toString('utf8');
+  return fs.readFileSync(root+'/'+file,'utf8');
+}

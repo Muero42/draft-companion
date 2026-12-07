@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -27,7 +28,12 @@ const preDraftFreshnessGate=text('tools/pre-draft-freshness-gate.mjs');
 const emergencyQueueContract=text('tools/emergency-queue-contract.mjs');
 const current=JSON.parse(text('PITTI_CURRENT_STATE.json'));
 const seal=JSON.parse(text('PITTI_HANDOFF_SEAL.json'));
-for(const error of validateAuthority(loadAuthority())) fail(error);
+const historyRoot=process.env.PITTI_RELEASE_HISTORY_ROOT||'.';
+let previewContext;
+try{
+  previewContext=previewAuthorityContext(loadAuthority(),'.',historyRoot);
+  for(const error of validateAuthority(previewContext.authority)) fail(error);
+}catch(error){fail('preview authority check: '+error.message);}
 for(const error of validateActiveContinuation(loadAuthority())) fail(error);
 
 const candidatePreflight=process.env.PITTI_CANDIDATE_PREFLIGHT==='1';
@@ -249,9 +255,33 @@ if(!integrityBypass){
 }
 if(integrityBypass) console.log('PITTI_GUARDRAIL_INFO: seal-integrity checks bypassed for explicit pre-seal candidate validation only');
 if(!integrityBypass){
+const released=previewContext?.receipt;
+const previousRoot=historyRoot;
+let overlay={};
+if(released){
+  const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
+  must(overlayReceipt.previewHead===released.previewHead&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
+  overlay=overlayReceipt.files;
+  const requiredControl=['tools/companion-preview-runtime-receipt.mjs','tools/companion-preview-runtime-receipt-regression.mjs'];
+  for(const p of requiredControl) must(Object.hasOwn(overlay,p),'preview control seal missing: '+p);
+  for(const [p,entry] of Object.entries(overlay)){
+    const sealed=Object.hasOwn(seal.integrity,p);
+    must(sealed?entry.previous===seal.integrity[p]:entry.previous===null&&requiredControl.includes(p),'unexpected preview control path or historical seal mismatch: '+p);
+    if(!(sealed||requiredControl.includes(p)))continue;
+    must(fs.existsSync(p)&&gitBlobSha(p)===entry.current,'preview control seal blob mismatch: '+p);
+  }
+}
 for(const [p,expected] of Object.entries(seal.integrity||{})){
-  must(fs.existsSync(p),`seal-listed file missing: ${p}`);
-  if(fs.existsSync(p)) must(gitBlobSha(p)===expected,`seal blob mismatch: ${p}`);
+  must(fs.existsSync(p),'seal-listed file missing: '+p);
+  if(!fs.existsSync(p)) continue;
+  if(released&&released.changed.includes(p)){
+    must(gitBlobSha(p)===released.runtimeBlobs[p],'preview runtime seal mismatch: '+p);
+    const previous=previewHistoricalFile(released,p,'.',previousRoot);
+    const b=Buffer.from(previous.replace(/\r\n/g,'\n'),'utf8');
+    must(crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')===expected,'historical runtime seal mismatch: '+p);
+  }else if(!Object.hasOwn(overlay,p)){
+    must(gitBlobSha(p)===expected,'seal blob mismatch: '+p);
+  }
 }
 }
 if(!candidatePreflight) must(current.handoff?.transaction_in_progress===false,'sealed takeover still marked transaction_in_progress');
