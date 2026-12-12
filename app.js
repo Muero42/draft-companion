@@ -4627,7 +4627,13 @@ function seasonTradeSummaryHtml(f){
   const has=reason=>f.blockers.some(x=>x.reason===reason);
   if(has('TRADE_VALUE_UNAVAILABLE'))reasons.push('Bestätigte Marktwerte fehlen.');
   if(has('TRADE_VALUE_EDITION_CONFLICT'))reasons.push('Die Marktwerte stammen aus verschiedenen Ausgaben.');
-  if(has('PROJECTION_UNAVAILABLE'))reasons.push('Wochenprojektionen fehlen.');
+  if(has('PROJECTION_UNAVAILABLE')){
+    const retryAt=Number(store.get('pitti.weekly-evidence.v2.retryAfterUntil',0));
+    const hint=globalThis.navigator?.onLine===false?'Erst wieder online gehen, dann oben „Jetzt prüfen“ wählen.'
+      :retryAt>Date.now()?'Die Quelle begrenzt Anfragen. Erst nach der Wartezeit oben „Jetzt prüfen“ wählen.'
+      :'Oben mit „Jetzt prüfen“ nach aktuellen Daten suchen. Ob die Quelle passende Werte liefert, ist offen.';
+    reasons.push('Wochenprojektionen fehlen. '+hint);
+  }
   if(f.ownershipRejected)reasons.push('Die Kaderzuordnung ist nicht bestätigt.');
   if(has('GAME_CONTEXT_UNAVAILABLE'))reasons.push('Der Spielkontext ist ungeklärt.');
   if(has('LIVE_STATUS_UNAVAILABLE'))reasons.push('Der Spielstatus ist ungeklärt.');
