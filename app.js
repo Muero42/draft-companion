@@ -2427,7 +2427,7 @@ seasonRenderPassCurrent.diagnostic=(()=>{
   return{record,snapshot:()=>({schema:'pitti.render-lifecycle.v1',scope:'CURRENT_PAGE_MEMORY_ONLY',capacity:64,dropped:Math.max(0,sequence-events.length),
     revision:seasonRenderRevision,queued:seasonRenderQueued,running:seasonRenderRunning,lastCompletedStage,events:events.map(e=>({...e}))})};
 })();
-function seasonClearDecisionSurfaces(message='HOLD · Berechnung ausstehend oder überholt; keine Aktion freigegeben.'){
+function seasonClearDecisionSurfaces(message='HOLD · Berechnung ausstehend oder überholt; keine Aktion freigegeben.',tradeReason){
   if(typeof seasonTradeDiagnostic==='function')seasonTradeDiagnostic.state='SUPERSEDED';
   if(els.rosterBenchList)delete els.rosterBenchList.briefingLineup;
   const briefingPlan=typeof $==='function'&&$('seasonBriefingLineup');
@@ -2435,13 +2435,15 @@ function seasonClearDecisionSurfaces(message='HOLD · Berechnung ausstehend oder
   lastPostDraftPairs=[];
   for(const [status,list] of [[els.rosterBenchStatus,els.rosterBenchList],[els.rosterFaStatus,els.rosterFaList],[els.tradeStatus,els.tradeList],[els.waiverStatus,els.waiverList],[els.seasonActionStatus,els.seasonActionList]]){
     if(list)list.innerHTML='';
-    if(status){status.className='notice warn';status.textContent=message;}
+    if(status){status.className='notice warn';status.textContent=status===els.tradeStatus
+      ? 'Trades · '+(tradeReason||'Daten geändert. Nach der Aktualisierung „Entscheidungen berechnen“ wählen.')+' Keine Aktion freigegeben.'
+      : message;}
   }
 }
 function seasonRenderPassCurrent(c,revision,deadline){
   if(lastDraftContext===c&&seasonRenderRevision===revision&&Date.now()<deadline)return true;
   seasonRenderPassCurrent.diagnostic?.record('ABORT',{context:c,revision,deadline,reason:lastDraftContext!==c?'CONTEXT_REPLACED':seasonRenderRevision!==revision?'REVISION_CHANGED':'DEADLINE_EXPIRED'});
-  seasonClearDecisionSurfaces();
+  seasonClearDecisionSurfaces(undefined,Date.now()>=deadline?'Daten abgelaufen. Kader und Weekly prüfen, dann „Entscheidungen berechnen“ wählen.':undefined);
   return false;
 }
 // Passive source/render events invalidate decisions, but never schedule full work.
@@ -2459,16 +2461,20 @@ function queueSeasonRerender(beforeWrite=false,trigger='unspecified'){
   const identity=beforeWrite?null:seasonCurrentInputIdentity(),expired=seasonCompletedDeadline>0&&Date.now()>=seasonCompletedDeadline;
   seasonRenderPassCurrent.diagnostic?.record('REQUEST',{trigger});
   if(!beforeWrite&&identity===seasonInputIdentity&&!expired)return false;
+  const first=!seasonRenderRunning&&seasonInputIdentity===null&&!seasonCompletedDeadline&&seasonRenderRevision===0&&!els.tradeList?.innerHTML;
   seasonInputIdentity=identity;seasonCompletedDeadline=0;seasonRenderRevision++;
-  seasonClearDecisionSurfaces();
+  seasonClearDecisionSurfaces(undefined,expired?'Daten abgelaufen. Kader und Weekly prüfen, dann „Entscheidungen berechnen“ wählen.':
+    first?'Noch keine Berechnung. „Entscheidungen berechnen“ wählen.':undefined);
   return true;
 }
 async function requestSeasonComputation(){
-  if(seasonRenderRunning||!lastDraftContext?.players)return false;
+  if(seasonRenderRunning)return false;
+  if(!lastDraftContext?.players){seasonClearDecisionSurfaces(undefined,'Berechnung blockiert. „Kader aktualisieren“ wählen.');return false;}
   queueSeasonRerender(false,'manual');
   seasonRenderRunning=true;seasonRenderQueued=false;
+  if(els.tradeStatus)els.tradeStatus.textContent='Berechnung läuft. Noch keine Aktion freigegeben.';
   try{return await rerenderPostDraftFromContext();}
-  catch(error){seasonClearDecisionSurfaces();seasonRenderPassCurrent.diagnostic?.record('ERROR',{reason:'UNEXPECTED_ERROR',errorType:error?.name});return false;}
+  catch(error){seasonClearDecisionSurfaces(undefined,'Berechnung fehlgeschlagen. Daten prüfen und „Entscheidungen berechnen“ erneut wählen.');seasonRenderPassCurrent.diagnostic?.record('ERROR',{reason:'UNEXPECTED_ERROR',errorType:error?.name});return false;}
   finally{seasonRenderRunning=false;seasonRenderPassCurrent.diagnostic?.record('DRAIN_END');}
 }
 function manualSeasonUpdate(operation){
@@ -4243,7 +4249,7 @@ async function rerenderPostDraftFromContext(){
   const c=lastDraftContext,revision=seasonRenderRevision,deadline=seasonDecisionDeadline(c,Date.now());
   const current=()=>seasonRenderPassCurrent(c,revision,deadline);
   for(const el of [els.waiverList,els.tradeList,els.seasonActionList])if(el)el.innerHTML='';
-  if(!c?.draftComplete||!Array.isArray(c.mine)||!Array.isArray(c.rankedAvailable)||!c.players){seasonRenderPassCurrent.diagnostic?.record('ABORT',{stage:'preflight',reason:'CONTEXT_INCOMPLETE',context:c,revision,deadline});return false;}
+  if(!c?.draftComplete||!Array.isArray(c.mine)||!Array.isArray(c.rankedAvailable)||!c.players){seasonClearDecisionSurfaces(undefined,'Berechnung blockiert. Draftabschluss prüfen und „Kader aktualisieren“ wählen.');seasonRenderPassCurrent.diagnostic?.record('ABORT',{stage:'preflight',reason:'CONTEXT_INCOMPLETE',context:c,revision,deadline});return false;}
   const rows=Array.isArray(c.seasonRows)&&c.seasonRows.length?c.seasonRows:c.mine.map(pk=>{const p=pinfo(String(pk.player_id),pk.metadata,c.players),r=rankFor(p.name,p.pos),a=adpFor(p.name);return{pk,p,r,a}});
   seasonRenderPassCurrent.diagnostic?.record('STAGE_START',{stage:'roster',context:c,revision,deadline});
   if(els.rosterList&&c.season?.ok)els.rosterList.innerHTML=seasonLineupHtml(rows,c.season);
