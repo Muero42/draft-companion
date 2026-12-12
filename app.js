@@ -138,6 +138,12 @@ function seasonCompareFutureModel(display,a,b,week){
   if(!entry||!entry.records?.length||entry.expiresAt<=now)return load();
   const version={...context,week}, metric=x=>seasonEvidenceValue(entry.records.filter(r=>r.position===x.p.pos&&seasonDstTeam(r.team)===seasonDstTeam(x.p.team)&&PittiWeeklyEvidenceV2.weeklyRecordChronology(r,version,now)),x.p.id,'projected_points',version,now);
   const pa=metric(a),pb=metric(b);
+  if((pa.status==='VERIFIED')!==(pb.status==='VERIFIED')){
+    const line=(row,projection)=>row.p.name+': '+(projection.status==='VERIFIED'
+      ?projection.value.toLocaleString('de-DE')+' Half-PPR-Punkte (FantasyPros)'
+      :'keine verifizierte Projektion für diese Woche');
+    return {...load(),reasons:[line(a,pa),line(b,pb)]};
+  }
   if(pa.status!=='VERIFIED'||pb.status!=='VERIFIED'||pa.sourceId!==pb.sourceId)return load();
   const diff=Math.abs(pa.value-pb.value), lead=(pa.value>=pb.value?a:b).p.name;
   return {title:'Woche '+week+': '+(diff<1?'Projektionen nah beieinander':lead+' nach Projektion vorn'),reasons:[a.p.name+' '+pa.value.toLocaleString('de-DE')+' · '+b.p.name+' '+pb.value.toLocaleString('de-DE')+' Half-PPR-Punkte (FantasyPros).','Frühe Prognose. Kein Start-/Sit-Urteil für diese Woche.'],watch:'Vor Kickoff Einsatzstatus, Rolle und Matchup prüfen.',canLoad:true};
