@@ -1,7 +1,7 @@
 import fs from 'node:fs';import {spawnSync} from 'node:child_process';
-import {normalizedBlob} from './companion-preview-runtime-receipt.mjs';
+import {normalizedBlob,isPreviewBlob} from './companion-preview-runtime-receipt.mjs';
 import {frozenPreviewChecks,verifiedPreviewHistory} from './companion-preview-frozen-history.mjs';
-const approvedPreview=normalizedBlob(fs.readFileSync('app.js'))==='f8b9faef561a9e5af34caa14649ce219628ed654';
+const approvedPreview=isPreviewBlob(normalizedBlob(fs.readFileSync('app.js')));
 const history=approvedPreview?verifiedPreviewHistory():null;
 const appVersion=(fs.readFileSync('app.js','utf8').match(/const APP_VERSION='([^']+)'/)||[])[1],lockVersion=JSON.parse(fs.readFileSync('PITTI_EXECUTION_LOCK.json','utf8')).runtime?.appVersion;
 const candidatePreflight=appVersion!==lockVersion;

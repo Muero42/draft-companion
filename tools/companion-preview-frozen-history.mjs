@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {normalizedBlob,verifyCurrentRuntime} from './companion-preview-runtime-receipt.mjs';
+import {normalizedBlob,isPreviewBlob,verifyActivePreview} from './companion-preview-runtime-receipt.mjs';
 
 const FROZEN_HEAD='0543c15f5f47b441681a009d24bc08fa5c5f353d';
 const FROZEN_TREE='b0fa32a75dcac541c8314f6569e2cfde30c2e1fd';
@@ -22,7 +22,7 @@ export const frozenPreviewChecks=new Set([
 ]);
 
 export function verifiedPreviewHistory(current=process.cwd(),supplied=process.env.PITTI_PREVIEW_TEST_HISTORY){
-  verifyCurrentRuntime({root:current});
+  verifyActivePreview({root:current});
   const git=(cwd,...args)=>execFileSync('git',['--no-optional-locks','-C',cwd,...args],{encoding:'utf8',maxBuffer:16e6}).trim();
   assert.equal(git(current,'rev-parse',FROZEN_HEAD+'^{tree}'),FROZEN_TREE);
   git(current,'merge-base','--is-ancestor',FROZEN_HEAD,'HEAD');
@@ -54,7 +54,7 @@ const mixedHistoryChecks=new Set([
 // their live rendering, acquisition and clipboard behavior still runs locally.
 export function checkArchivedPartOfMixedTest(file,current=process.cwd()){
   assert(mixedHistoryChecks.has(file),'mixed history test not allowlisted');
-  if(normalizedBlob(fs.readFileSync(path.join(current,'app.js')))!=='f8b9faef561a9e5af34caa14649ce219628ed654')return false;
+  if(!isPreviewBlob(normalizedBlob(fs.readFileSync(path.join(current,'app.js')))))return false;
   const cwd=verifiedPreviewHistory(current);
   execFileSync(process.execPath,[file],{cwd,stdio:'inherit',timeout:45000,
     env:{...process.env,PITTI_R1_U1_HISTORY:'0',PITTI_SKIP_SEAL_INTEGRITY:'0',PITTI_CANDIDATE_PREFLIGHT:'0'}});

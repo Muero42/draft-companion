@@ -1,0 +1,30 @@
+{
+  "previewHead": "d8c403e3c2207cc1971bde9bdbe3a511a918f35c",
+  "parentPreview": "7091c4367f78778c7104ad55eeac87594660d291",
+  "files": {
+    "tools/companion-preview-runtime-receipt.mjs": {
+      "previous": "81fd1e1361bbb4ace5415e82cfabfa2c770c8501",
+      "current": "934148e9d32f47530030dbf2cb6346210afc3344"
+    },
+    "tools/companion-preview-runtime-receipt-regression.mjs": {
+      "previous": "940ed6d37cf65d466fec5cae9140c68d6d7fd332",
+      "current": "a77ca8d212c24c1f63db8ff3e4359ab14443e4d2"
+    },
+    "tools/companion-preview-frozen-history.mjs": {
+      "previous": "93a16b46c9de909f9bc28e8f43c39599793573eb",
+      "current": "13d67ff0e92799bc7add5f6eff2fa54de8213128"
+    },
+    "tools/strict-suite.mjs": {
+      "previous": "5165623721fdff200fa0ca4b341a3cf4648e2823",
+      "current": "40a134b59eec074d2343a7c3fb1bae063fbcb1ac"
+    },
+    "tools/pitti_guardrail_check.mjs": {
+      "previous": "b919b31c748fd12e8f4456fb82e579b4249c2df0",
+      "current": "b9222f90c3588f9288384ab7280e2cb352eb68bc"
+    },
+    "tools/season-trade-status-regression.mjs": {
+      "previous": "68d26d51bdd0e1f79a75d1b2162e899647c2110f",
+      "current": "6336bac222b3483dda9730f9d797a748011ed0c5"
+    }
+  }
+}
