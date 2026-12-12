@@ -9,6 +9,31 @@ const summary=g=>b.seasonSummarizeTradeFunnel([{...g,slot:2,x:opp[2]}]);
 const check=(name)=>{const g=generate(),s=summary(g);assert.equal(Object.values(s.categories).reduce((a,v)=>a+v,0),s.evaluations);assert.equal(s.fullyScored,(s.categories.STRATEGY_HOLD||0)+(s.categories.WATCH||0)+(s.categories.ADMITTED||0));assert(s.blockers.length<=12);results.push({name,evaluations:s.evaluations,legal:s.legal,categories:s.categories,fullyScored:s.fullyScored,blockers:s.blockers});return{g,s};};
 const good=check('full evidence');assert(good.s.watchCandidates>0);assert.equal(good.s.evidenceBlocked,0);assert.equal(good.s.categories.LEGALITY_REJECTED,76);
 cache.set('v190_seasonEvidence',records.filter(r=>!(r.playerId==='oqb'&&r.metric==='projected_points')));const missing=check('opponent projection missing');assert.equal(missing.s.fullyScored,0);assert.equal(missing.s.evidenceBlocked,50);assert(missing.s.blockers.some(x=>x.playerId==='oqb'&&x.phase==='OPPONENT_BEFORE'));assert.match(b.seasonTradeSummaryHtml(missing.s),/VORAUSSETZUNGEN FEHLEN/);
+const weeklyHtml=b.seasonTradeSummaryHtml(missing.s);
+const retryHint='Oben mit „Jetzt prüfen“ nach aktuellen Daten suchen. Ob die Quelle passende Werte liefert, ist offen.';
+assert(weeklyHtml.split('<details>')[0].includes(retryHint),'missing weekly recovery step');
+const retryKey='pitti.weekly-evidence.v2.retryAfterUntil';
+cache.set(retryKey,Date.now()+60000);
+const waiting=b.seasonTradeSummaryHtml(missing.s).split('<details>')[0];
+assert.match(waiting,/Quelle begrenzt Anfragen.*nach der Wartezeit/);
+assert(!waiting.includes(retryHint));
+cache.set(retryKey,Date.now()-1);
+assert(b.seasonTradeSummaryHtml(missing.s).includes(retryHint));
+cache.delete(retryKey);
+const previousNavigator=b.navigator;
+b.navigator={onLine:false};
+assert.match(b.seasonTradeSummaryHtml(missing.s),/Erst wieder online gehen/);
+b.navigator=previousNavigator;
+assert.match(fs.readFileSync('index.html','utf8'),/id="seasonRefreshEvidenceBtn"[^>]*>Jetzt prüfen<\/button>/);
+for(const change of [{week:17},{scoring:'STD'}]){
+  cache.set('v190_seasonEvidence',records.map(r=>r.playerId==='oqb'&&r.metric==='projected_points'?{...r,...change}:r));
+  const blocked=summary(generate());
+  assert.equal(blocked.fullyScored,0);
+  assert(b.seasonTradeSummaryHtml(blocked).includes(retryHint));
+}
+cache.set('v190_seasonEvidence',records);
+assert.equal(summary(generate()).fullyScored,good.s.fullyScored);
+assert(!b.seasonTradeSummaryHtml(good.s).includes(retryHint));
 cache.set('v190_seasonEvidence',records);const owner=season.ownership.target.roster_id;season.ownership.target.roster_id=99;const wrong=check('ownership failure');assert.equal(wrong.s.legal,0);assert.equal(wrong.s.ownershipRejected,126);assert.equal(wrong.s.evidenceBlocked,0);season.ownership.target.roster_id=owner;
 const api=b.PittiGameContextV1;b.PittiGameContextV1={...api,contextForTeam:(s,t)=>t==='MIN'?{status:'UNAVAILABLE',reason:'TEAM_NOT_MAPPED'}:{status:'VERIFIED',locked:false}};mine[0].p.team='MIN';mine[0].p.bye=season.transaction_round;const game=check('unresolved game and untrusted bye hint');assert.equal(game.s.fullyScored,0);assert(game.s.blockers.some(x=>x.playerId==='qb'&&x.team==='MIN'&&x.phase==='OWN_BEFORE'&&x.reason==='GAME_CONTEXT_UNAVAILABLE'));
 // Exercise the real source boundary: a claimed BYE without a valid snapshot remains unavailable.
@@ -28,13 +53,13 @@ b.seasonRenderRunning=false;b.queueSeasonRerender(true,'weekly');assert.equal(b.
 const run=b.seasonRunWork;b.seasonRunWork=(...args)=>run(...args).then(v=>{b.seasonRenderRevision++;return v;});await assert.rejects(b.renderTradeWorkspace([],{},1,10,true,{targets:[target]}),/SUPERSEDED/);assert.equal(b.els.tradeList.innerHTML,'');assert.equal(b.seasonTradeDiagnostic().status,'SUPERSEDED');b.seasonRunWork=run;
 const bad=b.seasonTradeBlocker('PROJECTION_UNAVAILABLE',{p:{id:'x',name:'<img onerror=alert(1)>'.repeat(30),team:'MIN'}},'OWN_BEFORE','projected_points');assert(bad.player.length<=80);assert.doesNotMatch(b.seasonTradeSummaryHtml({...missing.s,blockers:[bad]}),/<img/);
 assert.match(b.seasonTradeSummaryHtml(b.seasonSummarizeTradeFunnel([])),/Kein Paket erzeugt/);
-const weeklyHtml=b.seasonTradeSummaryHtml(missing.s);
 assert.match(weeklyHtml,/Keine belastbare Bewertung.*Wochenprojektionen fehlen.*<details>.*Pakete geprüft/s);
 const marketHtml=b.seasonTradeSummaryHtml({...missing.s,blockers:[{reason:'TRADE_VALUE_UNAVAILABLE'}]});
 assert.match(marketHtml,/Bestätigte Marktwerte fehlen.*<details>/s);
 const holdHtml=b.seasonTradeSummaryHtml({...good.s,watchCandidates:0,evaluations:1,fullyScored:1,strategyHold:1,blockers:[],ownershipRejected:0,unavailable:0,evidenceBlocked:0});
 assert.match(holdHtml,/Halten.*keinen ausreichenden Vorteil.*<details>/s);
 assert.doesNotMatch(holdHtml,/Keine belastbare Bewertung/);
+assert(!holdHtml.includes(retryHint)&&!marketHtml.includes(retryHint));
 console.log('TRADE_STATUS_PASS '+JSON.stringify({comparedOriginalDecisions:compared,results,bye:'claimed BYE without validated source snapshot remains unavailable',snapshotIsolation:'PASS',domEscaping:'PASS'}));
 
 // Independent closeout counterprobes: terminal status and committed presentation.
