@@ -64,6 +64,20 @@ try{
     p=>{p.TE=p.TE.replace('Fixture Athlete 301</td>','Fixture Athlete 300</td>');}
   ]){const r=await run(f,{mutate});assert.equal(r.status,422,String(mutate));assert.deepEqual(r.payload.records,[]);}
   for(const html of [f.seed.replaceAll('week-3','week-2').replaceAll('Week 3','Week 2'),f.seed.replaceAll('2026','2025'),f.seed.replaceAll('justin-boones','other-author').replaceAll('Justin Boone','Other Author'),f.seed.replaceAll('trade-value','rankings').replaceAll('trade value','rankings'),f.seed.replaceAll('sports.yahoo.com','third-party.test')])assert(POSITIONS.every(p=>discoverBooneTradeChartUrls(html,{season:2026,week:3})[p].length===0));
+  // Yahoo may rename the same positional trade-value table to ROS rankings.
+  const ros={...f,urls:Object.fromEntries(POSITIONS.map(p=>[p,f.urls[p].replace('trade-value-'+labels[p].replaceAll(' ','-'),'rest-of-season-'+labels[p].replaceAll(' ','-')+'-rankings')]))};
+  ros.links=POSITIONS.map(p=>'<a href="'+ros.urls[p]+'">Justin Boone rest-of-season '+labels[p]+' rankings Week 3</a>').join('');
+  ros.pages=Object.fromEntries(POSITIONS.map(p=>[p,f.pages[p].replace('trade value '+labels[p],'rest-of-season '+labels[p]+' rankings').replace('</h1>','</h1><p>Use these trade values to evaluate offers.</p>')]));
+  for(const p of POSITIONS)assert.deepEqual(discoverBooneTradeChartUrls(ros.links,{season:2026,week:3})[p],[ros.urls[p]]);
+  const renamed=await run(ros,{modes:['ALL','EMPTY','EMPTY']});
+  assert.equal(renamed.status,200,JSON.stringify(renamed.payload));
+  for(const p of POSITIONS)assert.equal(renamed.payload.records.find(r=>r.playerId===p+'0').value,100);
+  for(const [from,to] of [['rest-of-season','weekly'],['rest-of-season','dynasty-rest-of-season'],['week-3','week-4'],['2026','2025'],['sports.yahoo.com','third-party.test']]){
+    const html='<a href="'+ros.urls.WR.replace(from,to)+'">WR</a>';
+    assert(POSITIONS.every(p=>discoverBooneTradeChartUrls(html,{season:2026,week:3,latestPublished:true})[p].length===0),from+' -> '+to);
+  }
+  const nonMarket=await run(ros,{modes:['ALL','EMPTY','EMPTY'],mutate:p=>{p.WR=p.WR.replace('HALF','PPR');}});
+  assert.equal(nonMarket.status,422);assert.deepEqual(nonMarket.payload.records,[]);
   const oversized=Array.from({length:30},(_,i)=>f.seed.replace('fixture.html','fixture'+i+'.html')).join('');assert.equal(discoverBooneTradeChartUrls(oversized,{season:2026,week:3}).QB.length,2);
   console.log('BOONE_WEEK_DISCOVERY_REGRESSION_PASS: bounded author/news/validated-seed chain weeks 2/3/4; strict negatives, classifications, native values and request bounds; synthetic only');
 }finally{globalThis.fetch=nativeFetch;Date.now=nativeNow;}

@@ -4623,7 +4623,25 @@ function seasonTradeInputIdentity(){
 }
 function seasonTradeSummaryHtml(f){
   const title=!f.evaluations?'KEINE BEWERTBAREN ZIELKANDIDATEN':f.watchDisplayed?'WATCH · UNTERSTÜTZTE BERATUNGSOPTIONEN':f.watchCandidates?'TRADE HOLD · WATCH NICHT AKTUELL BESTÄTIGT':f.evidenceBlocked||f.unavailable||f.ownershipRejected?'TRADE HOLD · VORAUSSETZUNGEN FEHLEN':f.strategyHold?'STRATEGIE-HOLD · KEIN POSITIVER NUTZEN':'TRADE HOLD · LEGALITÄT ODER SPIELSPERRE';
-  return '<div class="notice warn"><b>'+title+'</b> · '+(!f.evaluations?'Kein Paket erzeugt; Live-Kader und aktuelle Marktwerte für die Zielauswahl prüfen. ':'')+f.evaluations+' Pakete geprüft (Prüfaufrufe, keine eindeutigen Trades); '+f.legal+' strukturell legal mit bestätigter Ownership; '+f.fullyScored+' vollständig bewertet; '+f.strategyHold+' ohne ausreichenden Nutzen; '+f.evidenceBlocked+' evidenzblockiert; '+f.ownershipRejected+' Ownership abgelehnt; '+f.unavailable+' nicht prüfbar. '+f.watchCandidates+' positive WATCH-Kandidaten vor begrenzter Anzeigeprüfung; '+(f.watchDisplayed||0)+' angezeigt. Keine vollständige Marktsuche, keine Aktion aus WATCH freigegeben.</div>'+f.blockers.map(x=>'<div class="tiny">'+esc([x.phase,x.player||x.playerId,x.team,x.reason,x.evidence].filter(Boolean).join(' · '))+'</div>').join('')+(f.blockers.length?'<div class="tiny">Begrenzte Fehlerbeispiele; Voraussetzungen aktualisieren und erneut prüfen.</div>':'');
+  const reasons=[];
+  const has=reason=>f.blockers.some(x=>x.reason===reason);
+  if(has('TRADE_VALUE_UNAVAILABLE'))reasons.push('Bestätigte Marktwerte fehlen.');
+  if(has('TRADE_VALUE_EDITION_CONFLICT'))reasons.push('Die Marktwerte stammen aus verschiedenen Ausgaben.');
+  if(has('PROJECTION_UNAVAILABLE'))reasons.push('Wochenprojektionen fehlen.');
+  if(f.ownershipRejected)reasons.push('Die Kaderzuordnung ist nicht bestätigt.');
+  if(has('GAME_CONTEXT_UNAVAILABLE'))reasons.push('Der Spielkontext ist ungeklärt.');
+  if(has('LIVE_STATUS_UNAVAILABLE'))reasons.push('Der Spielstatus ist ungeklärt.');
+  if(has('DRAFT_PREFERENCE_UNRESOLVED'))reasons.push('Die Draft-Präferenz ist ungeklärt.');
+  let summary;
+  if(!f.evaluations)summary='Keine belastbare Bewertung. Kein Paket erzeugt. Prüfe Live-Kader und Marktwerte für die Zielauswahl.';
+  else if(f.watchDisplayed)summary='Beobachten. Die angezeigten Optionen sind nur zur Prüfung vorgemerkt.';
+  else if(f.watchCandidates)summary='Abwarten. Aktuell ist kein Angebot bestätigt.';
+  else if(f.evidenceBlocked||f.unavailable||f.ownershipRejected){
+    const why=reasons.slice(0,2).join(' ')||'Für einzelne Pakete fehlen bestätigte Voraussetzungen.';
+    summary=(f.strategyHold?'Kein ausreichender Vorteil bei den bewerteten Paketen. Weitere Pakete sind offen. ':'Keine belastbare Bewertung. ')+why;
+  }else if(f.strategyHold)summary='Halten. Die bewerteten Pakete bieten keinen ausreichenden Vorteil.';
+  else summary='Abwarten. Kaderregeln oder Spielsperren verhindern einen Vergleich.';
+  return '<div class="notice warn"><b>'+summary+'</b><details><summary>Prüfdetails</summary><div>'+title+' · '+f.evaluations+' Pakete geprüft (Prüfaufrufe, keine eindeutigen Trades); '+f.legal+' strukturell legal mit bestätigter Ownership; '+f.fullyScored+' vollständig bewertet; '+f.strategyHold+' ohne ausreichenden Nutzen; '+f.evidenceBlocked+' evidenzblockiert; '+f.ownershipRejected+' Ownership abgelehnt; '+f.unavailable+' nicht prüfbar. '+f.watchCandidates+' positive WATCH-Kandidaten vor begrenzter Anzeigeprüfung; '+(f.watchDisplayed||0)+' angezeigt. Keine vollständige Marktsuche, keine Aktion aus WATCH freigegeben.</div>'+f.blockers.map(x=>'<div class="tiny">'+esc([x.phase,x.player||x.playerId,x.team,x.reason,x.evidence].filter(Boolean).join(' · '))+'</div>').join('')+(f.blockers.length?'<div class="tiny">Begrenzte Fehlerbeispiele; Voraussetzungen aktualisieren und erneut prüfen.</div>':'')+'</details></div>';
 }
 function seasonProjectionMissingReason(p,season){const api=globalThis.PittiWeeklyEvidenceV2,weekly=store.get(api?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),reject=weekly?.rejections?.find(r=>String(r.playerId||'')===String(p.id)||r.name===p.name),reason=reject?.reason;if(reason&&/MATCH|MAPPING|IDENTITY|COLLISION/.test(reason))return'Mapping offen';if(p.injury&&/OUT|PUP|IR|SUSPEND/i.test(p.injury))return p.injury+' / keine aktuelle Projektion';return'keine aktuelle Provider-Projektion';}
 function seasonWeeklyStrip(p,season=lastDraftContext?.season){

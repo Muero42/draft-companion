@@ -155,7 +155,7 @@ function discoverBooneTradeChartUrls(html,{week,season,latestPublished=false}={}
     const parsed=new URL(candidate);parsed.search='';parsed.hash='';const url=parsed.href;
     const label=(stripHtml(match[2])+' '+parsed.pathname).replace(/[-_]+/g,' ');
     const weeks=[...label.matchAll(/\bweek\s+(\d+)\b/gi)].map(m=>Number(m[1])),years=[...label.matchAll(/\b20\d{2}\b/g)].map(m=>Number(m[0]));
-    if(!/Justin\s+Boone/i.test(label)||!/trade\s+value/i.test(label)||!weeks.length||weeks.some(w=>latestPublished?(!validWeek(w)||w>Number(week)||(w===1&&week>1)):w!==Number(week))||(/dynasty|superflex/i.test(label))||(season!=null&&years.some(y=>y!==Number(season))))continue;
+    if(!/Justin\s+Boone/i.test(label)||!(/trade\s+value/i.test(label)||/\brest\s+of\s+season\s+(?:quarterback|running\s+back|wide\s+receiver|tight\s+end)\s+rankings\b/i.test(label))||!weeks.length||weeks.some(w=>latestPublished?(!validWeek(w)||w>Number(week)||(w===1&&week>1)):w!==Number(week))||(/dynasty|superflex/i.test(label))||(season!=null&&years.some(y=>y!==Number(season))))continue;
     for(const position of POSITIONS)if(POSITION_LABELS[position].test(label)||new RegExp(`\\b${position}\\b`,'i').test(label)){if(!out[position].includes(url))out[position].push(url);}
   }
   for(const p of POSITIONS){if(latestPublished)out[p].sort((a,b)=>Number(b.match(/week[-_ ]+(\d+)/i)?.[1]||0)-Number(a.match(/week[-_ ]+(\d+)/i)?.[1]||0));out[p]=out[p].slice(0,2);}
