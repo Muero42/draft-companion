@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  if(released.previewHead===TRADE_HEAD){
+  const ci=released.candidateHead===CI_HEAD&&released.predecessor===TRADE_HEAD;
+  if(released.previewHead===TRADE_HEAD||ci){
     must(gitBlobSha('tools/fixtures/companion-preview-control-seal.json')==='e869f09cbf6f4e93aff8f78923342da4eb1d98e5','historical preview overlay drift');
     const next=JSON.parse(text('tools/fixtures/trade-boone-control-seal.json'));
     must(next.previewHead===TRADE_HEAD&&next.parentPreview===released.parentPreview,'successor control anchor mismatch');
@@ -285,7 +286,23 @@ if(released){
       overlay[file]={...overlay[file],current:entry.current};
     }
     must(gitBlobSha('tools/season-boone-week-discovery-regression.mjs')==='0c71b1d928c0d49bbee016e994a6daf622d591f2','Boone test drift');
-    must(gitBlobSha('tools/season-trade-status-regression.mjs')==='6336bac222b3483dda9730f9d797a748011ed0c5','Trade test drift');
+    if(ci){
+      must(gitBlobSha('tools/fixtures/trade-browser-control-seal.json')==='79a3da7af468c81bc6f997a9990f8ee1737a1f0d','browser seal drift');
+      const control=JSON.parse(text('tools/fixtures/partial-ci-control-seal.json'));
+      must(control.candidate===CI_HEAD&&control.purpose==='ci-only','CI anchor mismatch');
+      must(JSON.stringify(Object.keys(control.files).sort())===JSON.stringify([...controls].sort()),'CI scope mismatch');
+      for(const file of controls){
+        const entry=control.files[file];
+        must(overlay[file].current===entry.previous,'CI predecessor mismatch: '+file);
+        overlay[file]={...overlay[file],current:entry.current};
+      }
+      for(const [file,pin] of Object.entries({
+        'tools/season-trade-status-regression.mjs':'904abb477c08376dc625a442c870681b4222da78',
+        'tools/season-compare-partial-regression.mjs':'841d0039202531907a32a6801b2ad287857495be',
+        'tools/local-recovery/verify.mjs':'e40754676ea7a014bd7b6ab4c4ece8a266ff0289',
+        'tools/local-partial/verify.mjs':'3e7c92e55823a1cf74a9e1951a15e696d3ada1c9'
+      }))must(gitBlobSha(file)===pin,'CI candidate drift: '+file);
+    }else must(gitBlobSha('tools/season-trade-status-regression.mjs')==='6336bac222b3483dda9730f9d797a748011ed0c5','Trade test drift');
   }
   const requiredControl=['tools/companion-preview-runtime-receipt.mjs','tools/companion-preview-runtime-receipt-regression.mjs','tools/companion-preview-frozen-history.mjs'];
   for(const p of requiredControl) must(Object.hasOwn(overlay,p),'preview control seal missing: '+p);

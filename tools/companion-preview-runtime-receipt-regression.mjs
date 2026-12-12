@@ -1,23 +1,29 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {loadAuthority,validateAuthority} from './postmerge-authority-contract.mjs';
-import {verifyCurrentRuntime,TRADE_HEAD,verifyActivePreview,historicalAuthorityForPreview} from './companion-preview-runtime-receipt.mjs';
+import {verifyCurrentRuntime,TRADE_HEAD,verifyActivePreview,CI_HEAD,verifyValidationRuntime,historicalAuthorityForPreview} from './companion-preview-runtime-receipt.mjs';
 
-const receipt=verifyActivePreview();
-if(receipt.previewHead===TRADE_HEAD){
+const receipt=verifyValidationRuntime();
+if(receipt.candidateHead===CI_HEAD){
+  assert.throws(()=>verifyActivePreview(),/runtime blob mismatch/);
+  assert.equal(receipt.publicationAuthorized,false);
+  for(const change of [{browserEvidence:'HTTPS_FIXTURE_SMOKE_ONLY'},{publicationAuthorized:true},{candidateTree:'0'.repeat(40)}])
+    assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,...change}}),/immutable Git sources/);
+}
+if(receipt.previewHead===TRADE_HEAD||receipt.candidateHead===CI_HEAD){
   assert.throws(()=>verifyCurrentRuntime(),/runtime blob mismatch/);
-  assert.throws(()=>verifyActivePreview({receipt:{...receipt,previewTree:'0'.repeat(40)}}),/immutable Git sources/);
+  assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,previewTree:'0'.repeat(40)}}),/immutable Git sources/);
 }
 const active=loadAuthority();
 const historical=historicalAuthorityForPreview(active);
 assert.deepEqual(validateAuthority(historical),[],'unchanged historic authority must pass its own validator');
 for (const file of Object.keys(receipt.runtimeBlobs)){
-  assert.throws(()=>verifyActivePreview({receipt,read:path=>path===file
+  assert.throws(()=>verifyValidationRuntime({receipt,read:path=>path===file
     ?Buffer.concat([fs.readFileSync(path),Buffer.from('\nchanged')]):fs.readFileSync(path)}),
     /runtime blob mismatch/);
 }
 const forged={...receipt,productionVerified:true};
-assert.throws(()=>verifyActivePreview({receipt:forged}),/must match immutable Git sources/);
+assert.throws(()=>verifyValidationRuntime({receipt:forged}),/must match immutable Git sources/);
 for (const file of ['PITTI_CURRENT_STATE.json','PITTI_PROJECT_STATE.md']){
   const forgedAuthority={...active,[file]:typeof active[file]==='string'?active[file]+'\nchanged':{...active[file],unexpected:true}};
   assert.throws(()=>historicalAuthorityForPreview(forgedAuthority),/unexpected authority change/);

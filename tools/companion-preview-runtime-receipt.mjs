@@ -68,6 +68,29 @@ export function verifyActivePreview({root='.',read=file=>fs.readFileSync(root+'/
   return verifyBytes(receipt??expected,expected,read);
 }
 
+// CI eligibility is independent of HTTPS smoke or publication authority.
+export const CI_HEAD='d7d94350b3a21781030f68489c0684d4328f2a67';
+const CI_APP='4b617f59526b414e0552d52e4f787a67a1c859d2';
+export const isValidationBlob=blob=>blob===CI_APP||isPreviewBlob(blob);
+export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
+  const blob=normalizedBlob(read('app.js'));
+  if(receipt)assert.equal(blob,receipt.runtimeBlobs['app.js'],'runtime blob mismatch: app.js');
+  if(blob!==CI_APP)return verifyActivePreview({root,read,receipt});
+  const prior=successorReceipt(root);
+  const tree='593f9205e2a224d075e8dd9bc561a18839a9c37b';
+  assert.equal(ref(root,CI_HEAD+'^{tree}'),tree);
+  assert.equal(ref(root,CI_HEAD+'^'),'b7d64a2a68db652480157419de2c845b179e5924');
+  assert.equal(ref(root,CI_HEAD+'^^'),'97cd474627fdaae217b69607b3062fed2a247fd0');
+  git(root,'merge-base','--is-ancestor',CI_HEAD,'HEAD');
+  const runtimeBlobs={...prior.runtimeBlobs,'app.js':CI_APP};
+  for(const [file,pin] of Object.entries(runtimeBlobs))assert.equal(ref(root,CI_HEAD+':'+file),pin,file);
+  const expected={schema:'pitti.ci-runtime.v1',candidateHead:CI_HEAD,candidateTree:tree,
+    predecessor:TRADE_HEAD,parentPreview:prior.parentPreview,historicalHead:prior.historicalHead,
+    runtimeBlobs,changed:prior.changed,browserEvidence:'LOCAL_FIXTURES_ONLY',
+    publicationAuthorized:false,productionVerified:false,androidAcceptance:'PENDING'};
+  return verifyBytes(receipt??expected,expected,read);
+}
+
 export function verifyCurrentRuntime({root='.',receipt=buildPreviewReceipt(root),read=file=>fs.readFileSync(root+'/'+file)}={}){
   return verifyBytes(receipt,buildPreviewReceipt(root),read);
 }
@@ -96,9 +119,9 @@ export function historicalAuthorityForPreview(authority,root='.'){
 
 export function previewAuthorityContext(authority,root='.',historyRoot=root){
   const appBlob=normalizedBlob(authority['app.js']);
-  if(!isPreviewBlob(appBlob))
+  if(!isValidationBlob(appBlob))
     return {authority:Object.fromEntries(Object.entries(authority).map(([k,v])=>[k,typeof v==='string'?v.replace(/\r\n/g,'\n'):v])),receipt:null};
-  const receipt=verifyActivePreview({root:historyRoot,read:file=>fs.readFileSync(root+'/'+file)});
+  const receipt=verifyValidationRuntime({root:historyRoot,read:file=>fs.readFileSync(root+'/'+file)});
   assert.equal(appBlob,receipt.runtimeBlobs['app.js'],'authority runtime mismatch');
   return {authority:historicalAuthorityForPreview(authority,historyRoot),receipt};
 }
