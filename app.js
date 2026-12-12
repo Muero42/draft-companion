@@ -138,6 +138,12 @@ function seasonCompareFutureModel(display,a,b,week){
   if(!entry||!entry.records?.length||entry.expiresAt<=now)return load();
   const version={...context,week}, metric=x=>seasonEvidenceValue(entry.records.filter(r=>r.position===x.p.pos&&seasonDstTeam(r.team)===seasonDstTeam(x.p.team)&&PittiWeeklyEvidenceV2.weeklyRecordChronology(r,version,now)),x.p.id,'projected_points',version,now);
   const pa=metric(a),pb=metric(b);
+  if((pa.status==='VERIFIED')!==(pb.status==='VERIFIED')){
+    const line=(row,projection)=>row.p.name+': '+(projection.status==='VERIFIED'
+      ?projection.value.toLocaleString('de-DE')+' Half-PPR-Punkte (FantasyPros)'
+      :'keine verifizierte Projektion für diese Woche');
+    return {...load(),reasons:[line(a,pa),line(b,pb)]};
+  }
   if(pa.status!=='VERIFIED'||pb.status!=='VERIFIED'||pa.sourceId!==pb.sourceId)return load();
   const diff=Math.abs(pa.value-pb.value), lead=(pa.value>=pb.value?a:b).p.name;
   return {title:'Woche '+week+': '+(diff<1?'Projektionen nah beieinander':lead+' nach Projektion vorn'),reasons:[a.p.name+' '+pa.value.toLocaleString('de-DE')+' · '+b.p.name+' '+pb.value.toLocaleString('de-DE')+' Half-PPR-Punkte (FantasyPros).','Frühe Prognose. Kein Start-/Sit-Urteil für diese Woche.'],watch:'Vor Kickoff Einsatzstatus, Rolle und Matchup prüfen.',canLoad:true};
@@ -4627,7 +4633,13 @@ function seasonTradeSummaryHtml(f){
   const has=reason=>f.blockers.some(x=>x.reason===reason);
   if(has('TRADE_VALUE_UNAVAILABLE'))reasons.push('Bestätigte Marktwerte fehlen.');
   if(has('TRADE_VALUE_EDITION_CONFLICT'))reasons.push('Die Marktwerte stammen aus verschiedenen Ausgaben.');
-  if(has('PROJECTION_UNAVAILABLE'))reasons.push('Wochenprojektionen fehlen.');
+  if(has('PROJECTION_UNAVAILABLE')){
+    const retryAt=Number(store.get('pitti.weekly-evidence.v2.retryAfterUntil',0));
+    const hint=globalThis.navigator?.onLine===false?'Erst wieder online gehen, dann oben „Jetzt prüfen“ wählen.'
+      :retryAt>Date.now()?'Die Quelle begrenzt Anfragen. Erst nach der Wartezeit oben „Jetzt prüfen“ wählen.'
+      :'Oben mit „Jetzt prüfen“ nach aktuellen Daten suchen. Ob die Quelle passende Werte liefert, ist offen.';
+    reasons.push('Wochenprojektionen fehlen. '+hint);
+  }
   if(f.ownershipRejected)reasons.push('Die Kaderzuordnung ist nicht bestätigt.');
   if(has('GAME_CONTEXT_UNAVAILABLE'))reasons.push('Der Spielkontext ist ungeklärt.');
   if(has('LIVE_STATUS_UNAVAILABLE'))reasons.push('Der Spielstatus ist ungeklärt.');

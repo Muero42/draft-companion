@@ -1,0 +1,30 @@
+{
+  "candidate": "d7d94350b3a21781030f68489c0684d4328f2a67",
+  "purpose": "ci-only",
+  "files": {
+    "tools/companion-preview-frozen-history.mjs": {
+      "previous": "13d67ff0e92799bc7add5f6eff2fa54de8213128",
+      "current": "c97ee239caa95202584946aedce44c63768d4f05"
+    },
+    "tools/companion-preview-runtime-receipt-regression.mjs": {
+      "previous": "a77ca8d212c24c1f63db8ff3e4359ab14443e4d2",
+      "current": "d27bb34b3d715251808f901bc56ba17bb85c66f6"
+    },
+    "tools/companion-preview-runtime-receipt.mjs": {
+      "previous": "934148e9d32f47530030dbf2cb6346210afc3344",
+      "current": "b4bb1b45061e560771e67fbb835191a8c003b61b"
+    },
+    "tools/pitti_guardrail_check.mjs": {
+      "previous": "16d93d93a6fc05ea9bb1b2d68242513f2aa309c2",
+      "current": "84882d3b5a383bba8353ccd2f9f4a54a65083d23"
+    },
+    "tools/season-trade-status-regression.mjs": {
+      "previous": "6336bac222b3483dda9730f9d797a748011ed0c5",
+      "current": "904abb477c08376dc625a442c870681b4222da78"
+    },
+    "tools/strict-suite.mjs": {
+      "previous": "40a134b59eec074d2343a7c3fb1bae063fbcb1ac",
+      "current": "15cfef7041a5a37b95ed6c532403cf69ab790d4f"
+    }
+  }
+}
