@@ -28,6 +28,13 @@ b.seasonRenderRunning=false;b.queueSeasonRerender(true,'weekly');assert.equal(b.
 const run=b.seasonRunWork;b.seasonRunWork=(...args)=>run(...args).then(v=>{b.seasonRenderRevision++;return v;});await assert.rejects(b.renderTradeWorkspace([],{},1,10,true,{targets:[target]}),/SUPERSEDED/);assert.equal(b.els.tradeList.innerHTML,'');assert.equal(b.seasonTradeDiagnostic().status,'SUPERSEDED');b.seasonRunWork=run;
 const bad=b.seasonTradeBlocker('PROJECTION_UNAVAILABLE',{p:{id:'x',name:'<img onerror=alert(1)>'.repeat(30),team:'MIN'}},'OWN_BEFORE','projected_points');assert(bad.player.length<=80);assert.doesNotMatch(b.seasonTradeSummaryHtml({...missing.s,blockers:[bad]}),/<img/);
 assert.match(b.seasonTradeSummaryHtml(b.seasonSummarizeTradeFunnel([])),/Kein Paket erzeugt/);
+const weeklyHtml=b.seasonTradeSummaryHtml(missing.s);
+assert.match(weeklyHtml,/Keine belastbare Bewertung.*Wochenprojektionen fehlen.*<details>.*Pakete geprüft/s);
+const marketHtml=b.seasonTradeSummaryHtml({...missing.s,blockers:[{reason:'TRADE_VALUE_UNAVAILABLE'}]});
+assert.match(marketHtml,/Bestätigte Marktwerte fehlen.*<details>/s);
+const holdHtml=b.seasonTradeSummaryHtml({...good.s,watchCandidates:0,evaluations:1,fullyScored:1,strategyHold:1,blockers:[],ownershipRejected:0,unavailable:0,evidenceBlocked:0});
+assert.match(holdHtml,/Halten.*keinen ausreichenden Vorteil.*<details>/s);
+assert.doesNotMatch(holdHtml,/Keine belastbare Bewertung/);
 console.log('TRADE_STATUS_PASS '+JSON.stringify({comparedOriginalDecisions:compared,results,bye:'claimed BYE without validated source snapshot remains unavailable',snapshotIsolation:'PASS',domEscaping:'PASS'}));
 
 // Independent closeout counterprobes: terminal status and committed presentation.
@@ -42,6 +49,8 @@ for(const failure of ['validation','dom']){
  const {b,mine,opp}=statusFixture(),g=b.seasonDrainWorkSync(b.seasonTradeOfferWork(mine,opp,opp[2])),target={...g,slot:2,x:opp[2]};
  const render=()=>b.runSeasonSurface('Trades',()=>b.renderTradeWorkspace([],{},1,10,true,{targets:[target]}),b.els.tradeStatus,b.els.tradeList);
  assert.equal((await render()).ok,true);assert.equal(b.seasonTradeDiagnostic().watchDisplayed,3);
+ assert.match(b.els.tradeList.innerHTML,/Beobachten.*Prüfdetails/s);
+ assert.doesNotMatch(b.els.tradeList.innerHTML,/Keine belastbare Bewertung/);
  if(failure==='validation'){const original=b.renderTradeWorkspace;b.renderTradeWorkspace=(...args)=>{if(args[5]?.advisoryValidated)b.validateBooneTradeValueSnapshot=()=>{throw new TypeError('synthetic presentation failure')};return original(...args);};}
  else{let html=b.els.tradeList.innerHTML,once=true;Object.defineProperty(b.els.tradeList,'innerHTML',{get:()=>html,set:v=>{if(once){once=false;throw Error('synthetic DOM failure');}html=v;},configurable:true});}
  assert.equal((await render()).ok,false);assert.equal(b.els.tradeList.innerHTML,'');assert.equal(b.seasonTradeDiagnostic().status,'FAILED');assert.equal(b.seasonTradeDiagnostic().watchDisplayed,undefined);

@@ -38,8 +38,42 @@ export function buildPreviewReceipt(root='.'){
     browserEvidence:'HTTPS_FIXTURE_SMOKE_ONLY',productionVerified:false,androidAcceptance:'PENDING'};
 }
 
+export const TRADE_HEAD='d8c403e3c2207cc1971bde9bdbe3a511a918f35c';
+const TRADE_PARENT='c5a2e5bd697f8362f9b51486a87a9ca0cf371fd8';
+const TRADE_APP='32eae1224759d7d00cc8a8852c3d7afce3986eb8';
+export const isPreviewBlob=blob=>[TRADE_APP,'f8b9faef561a9e5af34caa14649ce219628ed654'].includes(blob);
+
+function successorReceipt(root){
+  const prior=buildPreviewReceipt(root);
+  assert.equal(ref(root,TRADE_HEAD+'^{tree}'),'16aec4c2f902654bf470320eb8e8efdaf9812cfa');
+  assert.equal(ref(root,TRADE_HEAD+'^'),TRADE_PARENT);
+  assert.equal(ref(root,TRADE_PARENT+'^{tree}'),'72bb322dc8186af38ff57411e03e72ed8932dfd9');
+  git(root,'merge-base','--is-ancestor',PREVIEW_HEAD,TRADE_PARENT);
+  git(root,'merge-base','--is-ancestor',TRADE_HEAD,'HEAD');
+  const runtimeBlobs={...prior.runtimeBlobs,'app.js':TRADE_APP,
+    'boone-trade-values-v1.mjs':'5bd05d42eeb7c91e11b349212feefa4b92943e17'};
+  for(const [commit,expected] of [[TRADE_PARENT,prior.runtimeBlobs],[TRADE_HEAD,runtimeBlobs]]){
+    const entries=git(root,'ls-tree','-z',commit,'--',...RUNTIME_FILES).toString().split('\0').filter(Boolean);
+    assert.deepEqual(entries,RUNTIME_FILES.map(file=>'100644 blob '+expected[file]+'\t'+file).sort((a,b)=>
+      Buffer.compare(Buffer.from(a.split('\t')[1]),Buffer.from(b.split('\t')[1]))));
+  }
+  return {...prior,previewHead:TRADE_HEAD,previewTree:ref(root,TRADE_HEAD+'^{tree}'),
+    parentPreview:prior.previewHead,runtimeBlobs,changed:[...prior.changed,'boone-trade-values-v1.mjs'].sort()};
+}
+
+export function verifyActivePreview({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
+  const appBlob=normalizedBlob(read('app.js'));
+  if(receipt)assert.equal(appBlob,receipt.runtimeBlobs['app.js'],'runtime blob mismatch: app.js');
+  const expected=appBlob===TRADE_APP?successorReceipt(root):buildPreviewReceipt(root);
+  return verifyBytes(receipt??expected,expected,read);
+}
+
 export function verifyCurrentRuntime({root='.',receipt=buildPreviewReceipt(root),read=file=>fs.readFileSync(root+'/'+file)}={}){
-  assert.deepEqual(receipt,buildPreviewReceipt(root),'preview receipt must match immutable Git sources, without promotion claims');
+  return verifyBytes(receipt,buildPreviewReceipt(root),read);
+}
+
+function verifyBytes(receipt,expectedReceipt,read){
+  assert.deepEqual(receipt,expectedReceipt,'preview receipt must match immutable Git sources, without promotion claims');
   for(const [file,expected] of Object.entries(receipt.runtimeBlobs)){
     assert.equal(normalizedBlob(read(file)),expected,'runtime blob mismatch: '+file);
   }
@@ -62,13 +96,10 @@ export function historicalAuthorityForPreview(authority,root='.'){
 
 export function previewAuthorityContext(authority,root='.',historyRoot=root){
   const appBlob=normalizedBlob(authority['app.js']);
-  // Literal is the already-served preview blob; it is rechecked against Git below.
-  const previewBlob='f8b9faef561a9e5af34caa14649ce219628ed654';
-  // Only the specifically reviewed successor can enter the two-layer check.
-  // Unknown candidates still go through their normal release-authority path.
-  if(appBlob!==previewBlob)
+  if(!isPreviewBlob(appBlob))
     return {authority:Object.fromEntries(Object.entries(authority).map(([k,v])=>[k,typeof v==='string'?v.replace(/\r\n/g,'\n'):v])),receipt:null};
-  const receipt=verifyCurrentRuntime({root:historyRoot,read:file=>fs.readFileSync(root+'/'+file)});
+  const receipt=verifyActivePreview({root:historyRoot,read:file=>fs.readFileSync(root+'/'+file)});
+  assert.equal(appBlob,receipt.runtimeBlobs['app.js'],'authority runtime mismatch');
   return {authority:historicalAuthorityForPreview(authority,historyRoot),receipt};
 }
 

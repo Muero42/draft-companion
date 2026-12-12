@@ -37,7 +37,29 @@ let browser;try{
  assert.equal(await page.locator('#rosterFaList').isVisible(),false);
  assert.equal(await page.locator('#rosterSummary').isVisible(),false);
  assert.equal(await page.locator('#rosterBenchList').innerText().then(t=>t.includes('Fixture q')),false,'starter grid must not repeat compact roster');
- for(const workspace of ['waiver','trade','live','roster']){const button=page.locator('[data-workspace-target="'+workspace+'"]');assert.equal(await button.count(),1);await button.click();assert.equal(await page.locator('[data-workspace="'+workspace+'"]').first().isVisible(),true);if(workspace==='waiver'){const board=await page.locator('#waiverList').innerText();for(const w of [4,5,6])assert(board.includes('WEEK '+w));assert(board.includes('MONITOR'));assert(!board.includes('Fixture fd'),'missing DST evidence must not produce pseudo-ranked cards');assert(!board.includes('Current-week Special Teams evidence is not verified.'));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'waiver mobile overflow');assert.match(await page.locator('#waiverStatus').innerText(),/Waiver\/FA Decision Board v3/);}if(workspace==='trade'){assert.match(await page.locator('#tradeStatus').innerText(),/Trade Offer Board v9/);const trade=await page.locator('#tradeList').innerText();assert.match(trade,/KEINE BEWERTBAREN ZIELKANDIDATEN/);assert.match(trade,/0 Pakete geprüft/);assert.match(trade,/keine Aktion aus WATCH freigegeben/);}}
+ for(const workspace of ['waiver','trade','live','roster']){const button=page.locator('[data-workspace-target="'+workspace+'"]');assert.equal(await button.count(),1);await button.click();assert.equal(await page.locator('[data-workspace="'+workspace+'"]').first().isVisible(),true);if(workspace==='waiver'){const board=await page.locator('#waiverList').innerText();for(const w of [4,5,6])assert(board.includes('WEEK '+w));assert(board.includes('MONITOR'));assert(!board.includes('Fixture fd'),'missing DST evidence must not produce pseudo-ranked cards');assert(!board.includes('Current-week Special Teams evidence is not verified.'));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'waiver mobile overflow');assert.match(await page.locator('#waiverStatus').innerText(),/Waiver\/FA Decision Board v3/);}if(workspace==='trade'){
+   assert.match(await page.locator('#tradeStatus').innerText(),/Trade Offer Board v9/);
+   const list=page.locator('#tradeList');
+   assert(await list.isVisible());
+   const trade=await list.innerText();
+   assert.match(trade,/^Keine belastbare Bewertung\. Kein Paket erzeugt\. Prüfe Live-Kader und Marktwerte für die Zielauswahl\./);
+   assert.match(trade,/\b0 belegte Spieler erreichbar · 0 Gegner\./);
+   assert.match(trade,/Keine aktuell belegten Recherchekandidaten mit verifizierter Wochenprojektion verfügbar\./);
+   assert.equal(await list.locator('.trade-offer-card, .advisory-card').count(),0);
+   const details=list.locator('details').filter({has:page.getByText('Prüfdetails',{exact:true})});
+   const toggle=details.locator('summary');
+   assert.equal(await details.evaluate(el=>el.open),false);
+   await toggle.click();
+   const counts=details.locator('div').first();
+   assert(await counts.isVisible());
+   const text=await counts.innerText();
+   assert.match(text,/^KEINE BEWERTBAREN ZIELKANDIDATEN · 0 Pakete geprüft/);
+   assert.match(text,/\b0 vollständig bewertet;/);
+   assert.match(text,/\b0 positive WATCH-Kandidaten vor begrenzter Anzeigeprüfung; 0 angezeigt\./);
+   assert.match(text,/keine Aktion aus WATCH freigegeben/);
+   await toggle.click();
+   assert.equal(await details.evaluate(el=>el.open),false);
+ }}
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile horizontal overflow');
  assert.deepEqual(errors,[],'uncaught runtime errors');
 

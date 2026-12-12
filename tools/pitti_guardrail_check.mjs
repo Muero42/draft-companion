@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -260,8 +260,33 @@ const previousRoot=historyRoot;
 let overlay={};
 if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
-  must(overlayReceipt.previewHead===released.previewHead&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
+  must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
+  if(released.previewHead===TRADE_HEAD){
+    must(gitBlobSha('tools/fixtures/companion-preview-control-seal.json')==='e869f09cbf6f4e93aff8f78923342da4eb1d98e5','historical preview overlay drift');
+    const next=JSON.parse(text('tools/fixtures/trade-boone-control-seal.json'));
+    must(next.previewHead===TRADE_HEAD&&next.parentPreview===released.parentPreview,'successor control anchor mismatch');
+    const controls=['companion-preview-runtime-receipt','companion-preview-runtime-receipt-regression',
+      'companion-preview-frozen-history','strict-suite','pitti_guardrail_check','season-trade-status-regression'].map(n=>'tools/'+n+'.mjs');
+    must(JSON.stringify(Object.keys(next.files).sort())===JSON.stringify(controls.sort()),'successor control scope mismatch');
+    for(const file of controls){
+      must(overlay[file].current===next.files[file].previous,'successor predecessor mismatch: '+file);
+      overlay[file]={...overlay[file],current:next.files[file].current};
+    }
+    // Browser contract successor. Keep both historical control manifests pinned.
+    must(gitBlobSha('tools/fixtures/trade-boone-control-seal.json')==='b0f66fc195e18674100fd258b071806823ca486e','trade control seal drift');
+    const browserSeal=JSON.parse(text('tools/fixtures/trade-browser-control-seal.json'));
+    must(browserSeal.parent==='3437176afe41fec80fc68cb0acfb18b2cca248ce','browser control anchor mismatch');
+    const browserFiles=['tools/pitti_guardrail_check.mjs','tools/season-browser-review.mjs'];
+    must(JSON.stringify(Object.keys(browserSeal.files).sort())===JSON.stringify(browserFiles),'browser control scope mismatch');
+    for(const file of browserFiles){
+      const entry=browserSeal.files[file];
+      must(overlay[file].current===entry.previous,'browser control predecessor mismatch: '+file);
+      overlay[file]={...overlay[file],current:entry.current};
+    }
+    must(gitBlobSha('tools/season-boone-week-discovery-regression.mjs')==='0c71b1d928c0d49bbee016e994a6daf622d591f2','Boone test drift');
+    must(gitBlobSha('tools/season-trade-status-regression.mjs')==='6336bac222b3483dda9730f9d797a748011ed0c5','Trade test drift');
+  }
   const requiredControl=['tools/companion-preview-runtime-receipt.mjs','tools/companion-preview-runtime-receipt-regression.mjs','tools/companion-preview-frozen-history.mjs'];
   for(const p of requiredControl) must(Object.hasOwn(overlay,p),'preview control seal missing: '+p);
   for(const [p,entry] of Object.entries(overlay)){
