@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const ci=released.candidateHead===CI_HEAD&&released.predecessor===TRADE_HEAD;
+  const tradeStatusCandidate=released.candidateHead===STATUS_HEAD&&released.predecessor===CI_HEAD;
+  const ci=tradeStatusCandidate||released.candidateHead===CI_HEAD&&released.predecessor===TRADE_HEAD;
   if(released.previewHead===TRADE_HEAD||ci){
     must(gitBlobSha('tools/fixtures/companion-preview-control-seal.json')==='e869f09cbf6f4e93aff8f78923342da4eb1d98e5','historical preview overlay drift');
     const next=JSON.parse(text('tools/fixtures/trade-boone-control-seal.json'));
@@ -302,6 +303,19 @@ if(released){
         'tools/local-recovery/verify.mjs':'e40754676ea7a014bd7b6ab4c4ece8a266ff0289',
         'tools/local-partial/verify.mjs':'3e7c92e55823a1cf74a9e1951a15e696d3ada1c9'
       }))must(gitBlobSha(file)===pin,'CI candidate drift: '+file);
+      if(tradeStatusCandidate){
+        must(gitBlobSha('tools/fixtures/partial-ci-control-seal.json')==='e7bdcff8cdf6bf927a81507e25f309f1223a0fe7','partial control drift');
+        const binding=JSON.parse(text('tools/fixtures/trade-status-ci-control-seal.json'));
+        must(binding.candidate===STATUS_HEAD&&binding.parent===CI_HEAD&&binding.purpose==='ci-only','STATUS anchor mismatch');
+        const paths=['tools/companion-preview-runtime-receipt-regression.mjs','tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs','tools/season-game-refresh-revision-regression.mjs'];
+        must(JSON.stringify(Object.keys(binding.files).sort())===JSON.stringify(paths),'STATUS control scope mismatch');
+        for(const file of paths){
+          must(overlay[file].current===binding.files[file].previous,'STATUS predecessor mismatch: '+file);
+          overlay[file]={...overlay[file],current:binding.files[file].current};
+        }
+        must(gitBlobSha('tools/season-game-refresh-revision-regression.mjs')==='53bae0e94b4509f3aec323ee99e34bfbc281d8cd','STATUS test drift');
+        must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
+      }
     }else must(gitBlobSha('tools/season-trade-status-regression.mjs')==='6336bac222b3483dda9730f9d797a748011ed0c5','Trade test drift');
   }
   const requiredControl=['tools/companion-preview-runtime-receipt.mjs','tools/companion-preview-runtime-receipt-regression.mjs','tools/companion-preview-frozen-history.mjs'];
