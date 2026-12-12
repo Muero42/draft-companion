@@ -273,6 +273,17 @@ if(released){
       must(overlay[file].current===next.files[file].previous,'successor predecessor mismatch: '+file);
       overlay[file]={...overlay[file],current:next.files[file].current};
     }
+    // Browser contract successor. Keep both historical control manifests pinned.
+    must(gitBlobSha('tools/fixtures/trade-boone-control-seal.json')==='b0f66fc195e18674100fd258b071806823ca486e','trade control seal drift');
+    const browserSeal=JSON.parse(text('tools/fixtures/trade-browser-control-seal.json'));
+    must(browserSeal.parent==='3437176afe41fec80fc68cb0acfb18b2cca248ce','browser control anchor mismatch');
+    const browserFiles=['tools/pitti_guardrail_check.mjs','tools/season-browser-review.mjs'];
+    must(JSON.stringify(Object.keys(browserSeal.files).sort())===JSON.stringify(browserFiles),'browser control scope mismatch');
+    for(const file of browserFiles){
+      const entry=browserSeal.files[file];
+      must(overlay[file].current===entry.previous,'browser control predecessor mismatch: '+file);
+      overlay[file]={...overlay[file],current:entry.current};
+    }
     must(gitBlobSha('tools/season-boone-week-discovery-regression.mjs')==='0c71b1d928c0d49bbee016e994a6daf622d591f2','Boone test drift');
     must(gitBlobSha('tools/season-trade-status-regression.mjs')==='6336bac222b3483dda9730f9d797a748011ed0c5','Trade test drift');
   }
