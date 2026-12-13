@@ -14,7 +14,11 @@
     },
     "tools/pitti_guardrail_check.mjs": {
       "previous": "59e7fa4d4e1f2258620e20e2ee18f38f73550b3b",
-      "current": "c39057c427e81c7a8139cb117306ad490f3f0364"
+      "current": "029599a0d74835ace0888de0463ef9db415534cb"
+    },
+    "tools/season-browser-review.mjs": {
+      "previous": "5f92ad1bcb51efb293a2890406a6adcfb6dbf41d",
+      "current": "bfbf1e28fe8c83c72b22eb146ab72bd9398d29d3"
     }
   }
 }

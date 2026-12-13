@@ -419,8 +419,10 @@ if(released){
           must(gitBlobSha('tools/fixtures/startsit-pair-ci-control-seal.json')==='422d630bb5d7e0ee801719c2bbb68b24ca4963ca','dst control drift');
           const next=JSON.parse(text('tools/fixtures/dst-kicker17-ci-control-seal.json'));
           must(next.candidate===DST_KICKER_HEAD&&next.parent===PAIR_HEAD&&next.release==='f996a3750d9877cf240a16b6f53fa98ad6465840'&&next.purpose==='ci-only','dst anchor mismatch');
-          const controls=["tools/companion-preview-runtime-receipt-regression.mjs","tools/companion-preview-runtime-receipt.mjs","tools/pitti_guardrail_check.mjs"];
+          const browserTest='tools/season-browser-review.mjs';
+          const controls=["tools/companion-preview-runtime-receipt-regression.mjs","tools/companion-preview-runtime-receipt.mjs","tools/pitti_guardrail_check.mjs",browserTest];
           must(JSON.stringify(Object.keys(next.files).sort())===JSON.stringify(controls.slice().sort()),'dst scope mismatch');
+          must(next.files[browserTest].previous==='5f92ad1bcb51efb293a2890406a6adcfb6dbf41d'&&next.files[browserTest].current==='bfbf1e28fe8c83c72b22eb146ab72bd9398d29d3','dst browser test binding mismatch');
           for(const file of controls){
             must(overlay[file].current===next.files[file].previous,'dst predecessor mismatch: '+file);
             overlay[file]={...overlay[file],current:next.files[file].current};
