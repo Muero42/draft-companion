@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const news=released.candidateHead===NEWS_HEAD&&released.predecessor===STATUS_HEAD;
+  const playoff=released.candidateHead===PLAYOFF_HEAD&&released.predecessor===NEWS_HEAD;
+  const news=playoff||released.candidateHead===NEWS_HEAD&&released.predecessor===STATUS_HEAD;
   const tradeStatusCandidate=news||released.candidateHead===STATUS_HEAD&&released.predecessor===CI_HEAD;
   const ci=tradeStatusCandidate||released.candidateHead===CI_HEAD&&released.predecessor===TRADE_HEAD;
   if(released.previewHead===TRADE_HEAD||ci){
@@ -327,6 +328,30 @@ if(released){
           }
           must(gitBlobSha('tools/season-interaction-e2e-gate.mjs')==='25789e798f0eaa896ac000639f6c5e1338b0bd41','news gate drift');
           must(gitBlobSha('tools/local-news/verify.mjs')==='be7d83e0e76925078f5a733249fc717a2b939462','news verifier drift');
+        }
+        if(playoff){
+          must(gitBlobSha('tools/fixtures/news-ci-control-seal.json')==='be87be9ab4ba444466c924831f41d4f1fce37d4a','news control drift');
+          const next=JSON.parse(text('tools/fixtures/playoff-ci-control-seal.json'));
+          must(next.candidate===PLAYOFF_HEAD&&next.parent===NEWS_HEAD&&next.purpose==='ci-only','playoff anchor mismatch');
+          const controls=["tools/companion-preview-runtime-receipt-regression.mjs","tools/companion-preview-runtime-receipt.mjs","tools/pitti_guardrail_check.mjs"];
+          const regressionPins={
+            'tools/season-rc4220-trade-model-regression.mjs':{"previous":"b5503cf7e8cc53cd911b2a89736442df75caea5f","current":"e44baaa7650c0984ca77d3ab30bbd2c71b0fb53f"},
+            'tools/season-trade-research-regression.mjs':{"previous":"3e3de291ee4a6866ad1ab2c42ae0c078fbec76e7","current":"3ad30c93961401a8a1e506392a66ab765898437e"},
+            'tools/season-weekly-persisted-snapshot-regression.mjs':{"previous":"ea6a160195c7ee7a0b7be1fc66eaeded82398fe6","current":"66b291fc681b30de8a99104b62aacb2038979689"}
+          };
+          const scope=[...controls,...Object.keys(regressionPins)].sort();
+          must(JSON.stringify(Object.keys(next.files).sort())===JSON.stringify(scope),'playoff control scope mismatch');
+          for(const file of controls){
+            must(overlay[file].current===next.files[file].previous,'playoff predecessor mismatch: '+file);
+            overlay[file]={...overlay[file],current:next.files[file].current};
+          }
+          for(const [file,pair] of Object.entries(regressionPins)){
+            const entry=next.files[file];
+            must(entry.previous===pair.previous&&entry.current===pair.current,'playoff regression pin mismatch: '+file);
+            must(gitBlobSha(file)===pair.current,'playoff regression drift: '+file);
+            if(Object.hasOwn(seal.integrity,file))overlay[file]=pair;
+          }
+          must(gitBlobSha('tools/local-playoff/verify.mjs')==='1c0558189da1e157435e766482c43542deeabe8e','playoff verifier drift');
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }
