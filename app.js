@@ -4109,7 +4109,33 @@ function seasonDstPlan(c,now=Date.now()){
 }
 function renderSeasonDstPlanner(c,now=Date.now()){
   const plan=seasonDstPlan(c,now),name=plan.current?.p?.name||'kein aktiver D/ST',kicker=plan.kicker?.p?.name||'nicht bestätigt';
-  const header='<div class="coach-section-title">D/ST · Saisonplanung</div><div class="notice"><b>Aktueller D/ST: '+esc(name)+'</b> · Aktueller Kicker: '+esc(kicker)+'. Kicker nur gegen Kicker; ohne verifizierten Vergleich HOLD.</div>';
+  function kickerWeek(week){
+    const line=text=>'<div class="notice"><b>Kicker W'+week+'</b> · '+text+'</div>';
+    if(!plan.live)return line('Frischer Kader und freie Spieler nicht bestätigt.');
+    const roster=c.seasonRows.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos==='K');
+    if(roster.length!==1)return line('Kaderkicker nicht eindeutig bestätigt.');
+    const owned=new Set(Object.keys(c.season.ownership));
+    for(const r of c.season.league_rosters)for(const id of [...(r.players||[]),...(r.reserve||[]),...(r.taxi||[])])owned.add(String(id));
+    const context={...seasonEvidenceContext(c.season),week},records=seasonEvidenceCache();
+    const projection=p=>seasonEvidenceValue(records,p.id,'projected_points',context,now);
+    const ready=p=>{
+      const raw=c.players?.[p.id];
+      if(raw?.position!=='K'||raw.active!==true||raw.status!=='Active'||!raw.team||raw.team!==p.team||raw.injury_status)return false;
+      const check=seasonCurrentWeekEligibility({...p,injury_status:raw.injury_status},{...c.season,current_nfl_week:week},now);
+      return check.eligible&&check.game?.status==='VERIFIED'&&check.game.locked===false;
+    };
+    const own=roster[0].p,base=projection(own),missing=[];
+    if(base.status!=='VERIFIED')missing.push('verifizierte Wochenprojektion fehlt');
+    if(!ready(own))missing.push('Einsatz oder Spieltermin nicht bestätigt');
+    if(missing.length)return line(esc(own.name)+' · '+missing.join(' · '));
+    const free=(c.availableK||[]).filter(p=>p.pos==='K'&&p.id&&!owned.has(String(p.id))&&ready(p));
+    const matches=free.map(p=>({p,v:projection(p)})).filter(({v})=>v.status==='VERIFIED'&&v.sourceId===base.sourceId);
+    const detail=matches.length?matches.map(({p,v})=>'<div>Frei · '+esc(p.name)+' · '+v.value+' Pkt</div>').join(''):
+      free.length?'Vergleichbare Wochenprojektion für freie Kicker fehlt.':'Kein freier, einsatzfähiger Kicker bestätigt.';
+    return line('Kader · '+esc(own.name)+' · '+base.value+' Pkt · Projektion<br>'+detail);
+  }
+  const kickerPanel=[16,17].filter(w=>w>=plan.week&&plan.week>=1).map(kickerWeek).join('');
+  const header='<div class="coach-section-title">D/ST · Saisonplanung</div><div class="notice"><b>Aktueller D/ST: '+esc(name)+'</b> · Aktueller Kicker: '+esc(kicker)+'</div>'+kickerPanel;
   if(!plan.live)return header+'<div class="notice warn">MONITOR · Frische vollständige Live-Sleeper-Ownership und aktiver Kader fehlen.</div>';
   if(!plan.horizons.length)return header+'<div class="notice warn">MONITOR · Verifizierte Sleeper-Woche fehlt.</div>';
   const league=c.season.league, settings=league.settings;
