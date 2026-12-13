@@ -31,5 +31,33 @@ await assert.rejects(()=>b.renderTradeWorkspace([],{},1,10,true,{targets:[],coop
 // Compare the untouched market pool and package decision functions byte-for-byte.
 const {execFileSync}=await import('node:child_process');
 const old=execFileSync('git',['show','c6b49dbe5e99abb6eea1d074970f753ed44f1404:app.js'],{encoding:'utf8',maxBuffer:16*1024*1024}).replace(/\r\n/g,'\n');
-for(const name of ['seasonTradeTargetPool','seasonTradeTargetWork','seasonTradeOfferWork','seasonTradeDecision']){const start=old.indexOf('function '+name+'('),end=old.indexOf('\nfunction ',start+1);assert.equal(functionSource(name).replace(/\r\n/g,'\n'),old.slice(start,end));checks++;}
+// Verify the predecessor against the historical release, then reverse only the pinned January filter.
+const {createHash}=await import('node:crypto');
+const previous=execFileSync('git',['show','eba9065ca6da2b5129a9c00731834a2b8f21296d:app.js'],{encoding:'utf8',maxBuffer:16*1024*1024}).replace(/\r\n/g,'\n');
+function body(src,name){
+  const start=src.indexOf('function '+name+'('),end=src.indexOf('\nfunction ',start+1);
+  assert(start>=0&&end>start);
+  return src.slice(start,end);
+}
+function verifyJanuary(actual,prior){
+  const start=actual.indexOf('  // The transactions endpoint'),end=actual.indexOf("&&t.status==='complete'",start);
+  assert(start>=0&&end>start);
+  assert.equal(createHash('sha256').update(actual.slice(start,end)).digest('hex'),'c79cdb611c1561b74cd3f193998e6f5d2215242ccb1877766b4e947fe1f62e7e');
+  const from=prior.indexOf('  const tx=[...new Map('),to=prior.indexOf("&&t.status==='complete'",from);
+  assert(from>=0&&to>from);
+  assert.equal(actual.slice(0,start)+prior.slice(from,to)+actual.slice(end),prior);
+}
+for(const name of ['seasonTradeTargetPool','seasonTradeTargetWork','seasonTradeOfferWork','seasonTradeDecision']){
+  const prior=body(previous,name),actual=functionSource(name).replace(/\r\n/g,'\n');
+  assert.equal(prior,body(old,name));checks++;
+  if(name==='seasonTradeDecision'){
+    verifyJanuary(actual,prior);
+    for(const token of ['[17,18]','30*86400000','result.ourUtility']){
+      assert(actual.includes(token));
+      assert.throws(()=>verifyJanuary(actual.replace(token,token+' '),prior),assert.AssertionError);
+      checks++;
+    }
+  }else assert.equal(actual,prior);
+  checks++;
+}
 console.log('TRADE_RESEARCH_PASS '+checks+' assertions; synthetic players, real source/ownership validators and renderer');
