@@ -71,13 +71,15 @@ export function verifyActivePreview({root='.',read=file=>fs.readFileSync(root+'/
 // CI eligibility is independent of HTTPS smoke or publication authority.
 export const CI_HEAD='d7d94350b3a21781030f68489c0684d4328f2a67';
 const CI_APP='4b617f59526b414e0552d52e4f787a67a1c859d2';
+export const NEWS_HEAD='a687a0e614e8762e43affb8329b9e310d569c316';
+const NEWS_APP='b683cd3881d707b614f5dd944747ad8a5623efea';
 export const STATUS_HEAD='86985dcaa538a68a91399f88bfa4483e658fee94';
 const STATUS_APP='94e9453076943212ade2d974637ec3b3f84a2a8c';
-export const isValidationBlob=blob=>blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
+export const isValidationBlob=blob=>blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
 export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
   const blob=normalizedBlob(read('app.js'));
   if(receipt)assert.equal(blob,receipt.runtimeBlobs['app.js'],'runtime blob mismatch: app.js');
-  if(blob!==STATUS_APP&&blob!==CI_APP)return verifyActivePreview({root,read,receipt});
+  if(blob!==NEWS_APP&&blob!==STATUS_APP&&blob!==CI_APP)return verifyActivePreview({root,read,receipt});
   const prior=successorReceipt(root);
   const tree='593f9205e2a224d075e8dd9bc561a18839a9c37b';
   assert.equal(ref(root,CI_HEAD+'^{tree}'),tree);
@@ -90,6 +92,16 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
     predecessor:TRADE_HEAD,parentPreview:prior.parentPreview,historicalHead:prior.historicalHead,
     runtimeBlobs,changed:prior.changed,browserEvidence:'LOCAL_FIXTURES_ONLY',
     publicationAuthorized:false,productionVerified:false,androidAcceptance:'PENDING'};
+  if(blob===NEWS_APP){
+    const candidateTree='b0aefbddfe7edd9a1d6aac1a72c549e6c37ee681';
+    assert.equal(ref(root,NEWS_HEAD+'^{tree}'),candidateTree);
+    assert.equal(ref(root,NEWS_HEAD+'^'),'208300e1001d77059fcd0124f3bd8f17012f3f26');
+    git(root,'merge-base','--is-ancestor',NEWS_HEAD,'HEAD');
+    const newsCandidate={...expected,candidateHead:NEWS_HEAD,candidateTree,predecessor:STATUS_HEAD,
+      runtimeBlobs:{...runtimeBlobs,'app.js':NEWS_APP}};
+    for(const [file,pin] of Object.entries(newsCandidate.runtimeBlobs))assert.equal(ref(root,NEWS_HEAD+':'+file),pin,file);
+    return verifyBytes(receipt??newsCandidate,newsCandidate,read);
+  }
   if(blob===STATUS_APP){
     const candidateTree='0da2caf71e8cac5fd57252d99cddb8f8b9cc3d6c';
     assert.equal(ref(root,STATUS_HEAD+'^{tree}'),candidateTree);
