@@ -4838,7 +4838,20 @@ function seasonTradeDecision(mine,opponent,gives,gets,season){
   const needs=gives.map(x=>({position:x.p.pos,before:counts(opponent,x.p.pos),after:counts(nextOpp,x.p.pos)}));
   result.opponentFit={needs,severe:needs.some(n=>n.before===0&&n.after>0),depthRepair:needs.some(n=>n.before===1&&n.after>=2),lineupDelta:result.opponentGain};
   const strongNeed=result.opponentFit.severe||result.opponentFit.depthRepair;
-  const tx=[...new Map((Array.isArray(season.transactions)?season.transactions:[]).slice(0,128).filter(t=>t?.transaction_id).map(t=>[String(t.transaction_id),t])).values()].filter(t=>(!t.season||String(t.season)===String(season.league.season))&&new Date(t.created).getUTCFullYear()===Number(season.league.season)&&t.status==='complete'&&Number.isFinite(t.created)&&t.created<=Date.now()&&Date.now()-t.created<=30*86400000&&(t.roster_ids||[]).map(Number).includes(Number(oppId)));
+  // The transactions endpoint and its cache are scoped by league ID and round.
+  // January playoff transactions can belong to the preceding NFL season.
+  const inSeason=t=>{
+    const year=Number(season.league.season),created=new Date(t.created);
+    if(t.season!=null&&String(t.season)!==String(season.league.season))return false;
+    if(t.league_id!=null&&String(t.league_id)!==String(season.league_id))return false;
+    if(t.leg!=null&&Number(t.leg)!==Number(season.transaction_round))return false;
+    return created.getUTCFullYear()===year||
+      (created.getUTCFullYear()===year+1&&created.getUTCMonth()===0&&
+       Boolean(season.league_id)&&String(season.league.league_id)===String(season.league_id)&&
+       Number(season.league.settings?.leg)===Number(season.transaction_round)&&
+       [17,18].includes(Number(season.transaction_round)));
+  };
+  const tx=[...new Map((Array.isArray(season.transactions)?season.transactions:[]).slice(0,128).filter(t=>t?.transaction_id).map(t=>[String(t.transaction_id),t])).values()].filter(t=>inSeason(t)&&t.status==='complete'&&Number.isFinite(t.created)&&t.created<=Date.now()&&Date.now()-t.created<=30*86400000&&(t.roster_ids||[]).map(Number).includes(Number(oppId)));
   const acquired=tx.filter(t=>Object.keys(t.adds||{}).some(id=>Number(t.adds[id])===Number(oppId)&&gives.some(x=>x.p.pos===(lastDraftContext?.players?.[id]?.position)))).length;
   result.managerEvidence={currentAcquisitions:acquired,transactionScope:'CURRENT_ROUND_PARTIAL',transactionRound:season.transaction_round,historicalWeight:historicalMapped?.25:0,historicalMapping:historicalMapped?'EXACT_UNIQUE_OWNER_AND_PLAYER':'UNKNOWN_NEUTRAL',confidence:strongNeed?'LIVE_ROSTER_VERIFIED':acquired?'CURRENT_ROUND_PARTIAL_MODERATE':'UNKNOWN'};
   const deviation=(getValue-giveValue)/Math.max(1,giveValue,getValue);
@@ -6240,12 +6253,21 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
   if(!navigator.onLine){renderSeasonRankingFreshness('Offline · letzter verifizierter Ranking-Stand bleibt aktiv.');return{ok:false,offline:true};}
   if(!lastDraftContext?.players){renderSeasonRankingFreshness('Weekly Evidence wartet auf das Sleeper-Spielerverzeichnis.');return{ok:false,skipped:'players-unavailable'};}
   seasonRankingRefreshBusy=true;
+  let superseded=()=>false;
+  const obsolete={ok:false,skipped:'week-superseded'};
   let completionNote='',persistedProjectionSnapshot=null,persistedAuthoritativeSnapshot=null;
   
   if(els.seasonRefreshEvidenceBtn)els.seasonRefreshEvidenceBtn.disabled=true;
   if(els.seasonRankingStatus){els.seasonRankingStatus.className='notice';els.seasonRankingStatus.textContent='Weekly Projections QB/RB/WR/TE/K/DST werden atomar geprüft …';}
   try{
     const season=Number(els.season.value.trim()),week=await currentSleeperNflWeek(season),payloads={},rankingPayloads={};
+    // Another tab can advance the shared snapshot during either acquisition stage.
+    superseded=()=>{
+      const saved=store.get(api.CACHE_KEY,null),savedWeek=Number(saved?.week);
+      return Number(saved?.season)===season&&Number.isInteger(savedWeek)&&savedWeek>week&&savedWeek<=18
+        &&(persistedProjectionSnapshot!==null||saved.snapshotId!==previous?.snapshotId);
+    };
+    if(superseded())return obsolete;
     // Sleeper week authority precedes cache freshness and optional provider gates.
     // Preserve old snapshot bytes on failure, but immediately stop consuming them.
     const priorWeek=Number(lastDraftContext?.season?.current_nfl_week??lastDraftContext?.season?.transaction_round??lastDraftContext?.season?.league?.settings?.leg);
@@ -6287,6 +6309,7 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
     const projectionValidation=api.validateSnapshot?.(projectionSnapshot,{season,week,scoring:els.scoring.value},Date.now())||{ok:true};
     if(!freshUsable.length||!projectionValidation.ok)throw codedError('PROJECTION_LANE_UNAVAILABLE','Keine frischen verbrauchbaren Weekly Projection Records verfügbar.');
     // Fence displayed and in-flight decisions before the storage adapter can expose new evidence.
+    if(superseded())return obsolete;
     queueSeasonRerender(true,'weekly');
     persistedProjectionSnapshot=api.atomicWrite(localStorage,{...projectionSnapshot,refreshTrigger:trigger,refreshStage:'PROJECTIONS'});
     persistedAuthoritativeSnapshot=persistedProjectionSnapshot;
@@ -6301,16 +6324,18 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
       :{selectedRankingPayloads:{},requests:[],directoryResults:[],resolved:{}};
     persistSeasonProjectionRetryAfter([...rankResponses,...selectedAcquisition.requests,...selectedAcquisition.directoryResults],Date.now());
     const snapshot=api.buildSnapshot({season,week,scoring:els.scoring.value,projectionPayloads:payloads,sleeperProjectionPayload:publicEvidence?.sleeperProjectionPayload,rankingPayloads,selectedRankingPayloads:selectedAcquisition.selectedRankingPayloads,sleeperPlayers:lastDraftContext.players,priorSnapshot:persistedProjectionSnapshot,verifiedAt:Date.now()});
+    if(superseded())return obsolete;
     queueSeasonRerender(true,'weekly');
     const persistedSnapshot=api.atomicWrite(localStorage,{...snapshot,refreshTrigger:trigger});
     persistedAuthoritativeSnapshot=persistedSnapshot;
     await gamePromise;
+    if(superseded())return obsolete;
     persistSeasonWeeklyMetadata('pitti.weekly-evidence.v2.lastSuccess',persistedSnapshot.lastSuccessAt);
-    if(lastDraftContext?.season)lastDraftContext.season.current_nfl_week=week;
     completionNote=`Weekly Evidence · W${week} · ${persistedSnapshot.records.length} Records · Broad ECR ${persistedSnapshot.lanes.expertWeeklyRanks.status} · PITTI-Panel ${persistedSnapshot.lanes.pittiSelectedWeeklyRanks.status}`;
     if(typeof refreshSeasonDecisionSources==='function'&&lastDraftContext?.season)await refreshSeasonDecisionSources(lastDraftContext.season,{force});
     return{ok:true,snapshotId:persistedSnapshot.snapshotId,count:persistedSnapshot.records.length,status:persistedSnapshot.status,projectionStatus:persistedSnapshot.lanes.projections.status,rankStatus:persistedSnapshot.lanes.expertWeeklyRanks.status};
   }catch(e){
+    if(superseded())return obsolete;
     if(e?.status===429&&Number.isFinite(e.retryAfterMs))persistSeasonProjectionRetryAfter([{status:'rejected',reason:e}],Date.now());
     if(persistedAuthoritativeSnapshot){
       persistSeasonWeeklyMetadata('pitti.weekly-evidence.v2.lastSuccess',persistedAuthoritativeSnapshot.lastSuccessAt);
