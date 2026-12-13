@@ -1,0 +1,35 @@
+{
+  "candidate": "eca3aecf68e8ff7611e6d55d504c6e7e88a7a73f",
+  "parent": "1e5f2357852c318e67b29ed5fa485f51d05cd5ff",
+  "purpose": "ci-only",
+  "files": {
+    "tools/companion-preview-runtime-receipt-regression.mjs": {
+      "previous": "cd56aed538c408a2dd7e08701b8bae7717037b21",
+      "current": "a9224792d217636fa7dc30716e8e1c42b59a9d91"
+    },
+    "tools/companion-preview-runtime-receipt.mjs": {
+      "previous": "b510df87ffd12b84d7d64bb0a837ecf7598817f6",
+      "current": "ac74899d32f32ae8733a0c92fe48ba88282979f6"
+    },
+    "tools/pitti_guardrail_check.mjs": {
+      "previous": "e608c765a5b44f09636a83e42e84903b9cc1e86b",
+      "current": "f5d3dc1363b2ec9cd4b82c64bec09e8d81ae95c8"
+    },
+    "tools/season-p0-advisory-regression.mjs": {
+      "previous": "820349a1f475e6f865975e1a11f7d8c112d167af",
+      "current": "a98482adf55f3b9998f5e21c9b23ebb353df1e9a"
+    },
+    "tools/season-p0-repair-regression.mjs": {
+      "previous": "ab81f59c0dc63eb589e3d244f33d8fa3c81d4e5a",
+      "current": "b5641a3214374ab11a15a3711018f587d169c876"
+    },
+    "tools/season-shell-158-regression.mjs": {
+      "previous": null,
+      "current": "32094450db0f18b153da9250e9efb830ed77a2d7"
+    },
+    "tools/season-waiver-render-consistency-regression.mjs": {
+      "previous": "e02c60eacfaa9426024c8cc46a5393fbe8abaace",
+      "current": "8087f30c75d070c1fc45d6648c226383e5f74211"
+    }
+  }
+}
