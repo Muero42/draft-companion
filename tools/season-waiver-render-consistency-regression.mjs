@@ -10,6 +10,10 @@ cache.set('v190_seasonEvidence',cache.get('v190_seasonEvidence').map(r=>r.player
 let html=render();assert.doesNotMatch(html,/ACTIONABLE|CLEAR ADD:|class="score">4.0|\+10.0/);assert.match(html,/Freigabe: HOLD/);assert.match(html,/\+1.0/);assert.equal(stored.score,4,'stored diagnosis remains historical');
 setup(null);html=render();assert.match(html,/RECHERCHE/);assert.doesNotMatch(html,/ACTIONABLE|CLEAR ADD:|WATCH ·/);
 setup([100,1]);assert.match(render(),/DROP_VALUE_LOSS/);assert.doesNotMatch(b.els.waiverList.innerHTML,/ACTIONABLE|CLEAR ADD:/);
+assert.match(b.els.waiverList.innerHTML,/Kein Wechsel empfohlen/);
+assert.match(b.els.waiverList.innerHTML,/ist in diesem Vergleich kein Abgabekandidat/);
+assert.match(b.els.waiverList.innerHTML,/Projektionsquellen für diese Recherche \(1\)/);
+assert.doesNotMatch(b.els.waiverList.innerHTML,/Prüf-Drop|Einzelprojektionen|Differenz/);
 setup([1,10]);cache.set('v190_seasonEvidence',cache.get('v190_seasonEvidence').map(r=>({...r,expiresAt:1})));assert.doesNotMatch(render(),/ACTIONABLE|CLEAR ADD:|WATCH ·/);assert.match(b.els.waiverList.innerHTML,/KEINE BEURTEILBARE OPTION/);
 setup([1,10]);const context=b.lastDraftContext;b.lastDraftContext={...context};assert.doesNotMatch(render(),/ACTIONABLE|CLEAR ADD:/);b.lastDraftContext=context;
 // Simulate revision replacement in downstream market presentation; final publish must fence.

@@ -36,6 +36,12 @@ assert(generated.advisories.every(a=>!generated.offers.some(o=>o.gives===a.gives
 await b.renderTradeWorkspace([],{},1,10,true,{targets:[{...target,offers:[]}]});
 assert.match(b.els.tradeList.innerHTML,/WATCH/);assert.match(b.els.tradeList.innerHTML,/ACCEPTANCE_UNSUPPORTED/);assert.match(b.els.tradeList.innerHTML,/nicht ausführbar/);assert.doesNotMatch(b.els.tradeList.innerHTML,/<button|onclick|Annahme.*%/);
 const visible=b.els.tradeList.innerHTML;
+assert.match(visible,/Beobachten · /);assert.match(visible,/Woche 2, erwartete Startaufstellung:/);
+assert.match(visible,/Dein Team .* Pkt\. · anderes Team .* Pkt\./);
+assert.match(visible,/Derzeit kein Trade-Vorschlag/);
+assert.match(visible,/<details class="tiny"><summary>Bewertungsdetails/);
+assert.equal((visible.match(/https:\/\/example\.test\/fixture/g)||[]).length,1,'identical provenance appears once across the visible trade cards');
+assert.match(visible,/Marktwertquellen für diese Vergleiche \(1\)/);
 const saved=b.lastDraftContext;b.lastDraftContext={...saved};assert.equal(await advisory([target]),'');b.lastDraftContext=saved;
 const savedPos=b.lastDraftContext.players.target.position;b.lastDraftContext.players.target.position='QB';assert.equal(await advisory([{...target,advisories:[{gives:[mine[2]],gets:[opp[2]],mine,opponent:opp,context:saved}]}]),'');b.lastDraftContext.players.target.position=savedPos;
 cache.set('v190_seasonEvidence',records.map(r=>({...r,expiresAt:1})));assert.equal(await advisory([target]),'');
