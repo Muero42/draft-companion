@@ -328,11 +328,26 @@ if(released){
           }
           must(gitBlobSha('tools/season-interaction-e2e-gate.mjs')==='25789e798f0eaa896ac000639f6c5e1338b0bd41','news gate drift');
           must(gitBlobSha('tools/local-news/verify.mjs')==='be7d83e0e76925078f5a733249fc717a2b939462','news verifier drift');
-        }
+          const testBindingFile='tools/fixtures/news-browser-test-control-seal.json';
+          const originalGuard=overlay['tools/pitti_guardrail_check.mjs'].current;
+          if(fs.existsSync(testBindingFile)){
+            must(gitBlobSha('tools/fixtures/news-ci-control-seal.json')==='be87be9ab4ba444466c924831f41d4f1fce37d4a','news CI seal drift');
+            const receipt=JSON.parse(text(testBindingFile));
+            must(receipt.candidate===NEWS_HEAD&&receipt.parent==='77e78ed3f139eb9366b5d1f84a16e7c49ef51dbe'&&receipt.purpose==='ci-only','news browser test anchor mismatch');
+            const testScope=['tools/pitti_guardrail_check.mjs','tools/season-browser-review.mjs'];
+            must(JSON.stringify(Object.keys(receipt.files).sort())===JSON.stringify(testScope),'news browser test control scope mismatch');
+            must(receipt.files['tools/season-browser-review.mjs'].current==='5f92ad1bcb51efb293a2890406a6adcfb6dbf41d','news browser test target mismatch');
+            for(const file of testScope){
+              must(overlay[file].current===receipt.files[file].previous,'news browser test predecessor mismatch: '+file);
+              overlay[file]={...overlay[file],current:receipt.files[file].current};
+            }
+          }
         if(playoff){
           must(gitBlobSha('tools/fixtures/news-ci-control-seal.json')==='be87be9ab4ba444466c924831f41d4f1fce37d4a','news control drift');
           const next=JSON.parse(text('tools/fixtures/playoff-ci-control-seal.json'));
           must(next.candidate===PLAYOFF_HEAD&&next.parent===NEWS_HEAD&&next.purpose==='ci-only','playoff anchor mismatch');
+          must(gitBlobSha(testBindingFile)==='fc20c36ac67b53ce8e2b8902778bcf5055b79a9f','browser seal drift');
+          must(gitBlobSha('tools/fixtures/playoff-ci-control-seal.json')==='b0b3828b3cb71db45c6b9f45edc72f6392216b2e','playoff seal drift');
           const controls=["tools/companion-preview-runtime-receipt-regression.mjs","tools/companion-preview-runtime-receipt.mjs","tools/pitti_guardrail_check.mjs"];
           const regressionPins={
             'tools/season-rc4220-trade-model-regression.mjs':{"previous":"b5503cf7e8cc53cd911b2a89736442df75caea5f","current":"e44baaa7650c0984ca77d3ab30bbd2c71b0fb53f"},
@@ -342,9 +357,14 @@ if(released){
           const scope=[...controls,...Object.keys(regressionPins)].sort();
           must(JSON.stringify(Object.keys(next.files).sort())===JSON.stringify(scope),'playoff control scope mismatch');
           for(const file of controls){
-            must(overlay[file].current===next.files[file].previous,'playoff predecessor mismatch: '+file);
+            must((file==='tools/pitti_guardrail_check.mjs'?originalGuard:overlay[file].current)===next.files[file].previous,'playoff predecessor mismatch: '+file);
             overlay[file]={...overlay[file],current:next.files[file].current};
           }
+          const bridge=JSON.parse(text('tools/fixtures/playoff-browser-control-seal.json'));
+          const guardFile='tools/pitti_guardrail_check.mjs';
+          must(bridge.purpose==='ci-only'&&bridge.playoff==='95b6079c07f99f12d3e512017de712b65aff9bf5'&&bridge.browser==='18a1539a27dd206508349ed6e55542d7bb3b97c2','integration anchor mismatch');
+          must(bridge.playoffGuard===overlay[guardFile].current&&bridge.browserGuard===JSON.parse(text(testBindingFile)).files[guardFile].current,'integration predecessor mismatch');
+          overlay[guardFile].current=bridge.current;
           for(const [file,pair] of Object.entries(regressionPins)){
             const entry=next.files[file];
             must(entry.previous===pair.previous&&entry.current===pair.current,'playoff regression pin mismatch: '+file);
@@ -352,6 +372,7 @@ if(released){
             if(Object.hasOwn(seal.integrity,file))overlay[file]=pair;
           }
           must(gitBlobSha('tools/local-playoff/verify.mjs')==='1c0558189da1e157435e766482c43542deeabe8e','playoff verifier drift');
+        }
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }
