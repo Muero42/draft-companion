@@ -70,7 +70,7 @@ let browser;try{
      const waiver=document.querySelector('#waiverStatus').textContent,trade=document.querySelector('#tradeStatus').textContent;
      const state=window.__review.state();
      // Capture the clearing boundary once per revision, before its new partial work.
-     if(waiver.startsWith('HOLD')&&trade.startsWith('HOLD')&&!window.__refreshReview.holds.some(h=>h.state.revision===state.revision))window.__refreshReview.holds.push({
+     if(waiver.startsWith('HOLD')&&/^Trades · (?:Daten abgelaufen\. Kader und Weekly prüfen, dann „Entscheidungen berechnen“ wählen\.|Daten geändert\. Nach der Aktualisierung „Entscheidungen berechnen“ wählen\.) Keine Aktion freigegeben\.$/.test(trade)&&!window.__refreshReview.holds.some(h=>h.state.revision===state.revision))window.__refreshReview.holds.push({
        empty:['rosterBenchList','rosterFaList','tradeList','waiverList','seasonActionList'].every(id=>!document.getElementById(id)?.innerHTML),
        pairs:window.__review.pairs().length,state
      });
@@ -83,11 +83,11 @@ let browser;try{
  for(;drainSteps<200;drainSteps++){
    await page.clock.runFor(10);
    refreshFinal=await page.evaluate(()=>({state:window.__review.state(),waiver:document.querySelector('#waiverStatus').textContent,trade:document.querySelector('#tradeStatus').textContent}));
-   if(!refreshFinal.state.running&&!refreshFinal.state.queued&&!refreshFinal.state.live&&refreshFinal.state.generated>refreshBefore.generated&&refreshFinal.waiver.startsWith('HOLD')&&refreshFinal.trade.startsWith('HOLD'))break;
+   if(!refreshFinal.state.running&&!refreshFinal.state.queued&&!refreshFinal.state.live&&refreshFinal.state.generated>refreshBefore.generated&&refreshFinal.waiver.startsWith('HOLD')&&/^Trades · (?:Daten abgelaufen\. Kader und Weekly prüfen, dann „Entscheidungen berechnen“ wählen\.|Daten geändert\. Nach der Aktualisierung „Entscheidungen berechnen“ wählen\.) Keine Aktion freigegeben\.$/.test(refreshFinal.trade))break;
  }
  await page.evaluate(()=>window.__refreshObserver.disconnect());
  const transientHolds=await page.evaluate(()=>window.__refreshReview.holds);
- assert(transientHolds.length>0,'expired results must expose fail-closed HOLD');
+ assert(transientHolds.length>0,'expired results must show the trade refresh instruction and no action');
  assert(transientHolds.every(h=>h.empty&&h.pairs===0),'no stale ADD/trade recommendation survives supersession');
  assert(drainSteps<200,'background refresh must finish within bounded virtual drain');
  assert(refreshFinal.state.revision>refreshBefore.revision,'expired input invalidates prior decisions');
