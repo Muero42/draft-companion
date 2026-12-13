@@ -327,6 +327,19 @@ if(released){
           }
           must(gitBlobSha('tools/season-interaction-e2e-gate.mjs')==='25789e798f0eaa896ac000639f6c5e1338b0bd41','news gate drift');
           must(gitBlobSha('tools/local-news/verify.mjs')==='be7d83e0e76925078f5a733249fc717a2b939462','news verifier drift');
+          const testBindingFile='tools/fixtures/news-browser-test-control-seal.json';
+          if(fs.existsSync(testBindingFile)){
+            must(gitBlobSha('tools/fixtures/news-ci-control-seal.json')==='be87be9ab4ba444466c924831f41d4f1fce37d4a','news CI seal drift');
+            const receipt=JSON.parse(text(testBindingFile));
+            must(receipt.candidate===NEWS_HEAD&&receipt.parent==='77e78ed3f139eb9366b5d1f84a16e7c49ef51dbe'&&receipt.purpose==='ci-only','news browser test anchor mismatch');
+            const testScope=['tools/pitti_guardrail_check.mjs','tools/season-browser-review.mjs'];
+            must(JSON.stringify(Object.keys(receipt.files).sort())===JSON.stringify(testScope),'news browser test control scope mismatch');
+            must(receipt.files['tools/season-browser-review.mjs'].current==='5f92ad1bcb51efb293a2890406a6adcfb6dbf41d','news browser test target mismatch');
+            for(const file of testScope){
+              must(overlay[file].current===receipt.files[file].previous,'news browser test predecessor mismatch: '+file);
+              overlay[file]={...overlay[file],current:receipt.files[file].current};
+            }
+          }
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }
