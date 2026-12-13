@@ -27,11 +27,38 @@ b.seasonReadUnit=work=>{inUnit=0;const t=performance.now();try{return realUnit(w
 b.els.tradeList.innerHTML='sentinel';
 const normalYield=b.seasonUiYield;
 b.seasonUiYield=()=>new Promise(resolve=>setTimeout(()=>{sentinels++;assert.equal(b.els.tradeList.innerHTML,'sentinel');resolve();},0));
+const watchInputs=()=>JSON.stringify([mine,opp,b.lastDraftContext.players,records,[...cache],target]);
+const watchBefore=watchInputs();
 started=performance.now();await b.renderTradeWorkspace([],{},1,10,true,{targets:[{...target,offers:[]}]});
 const after={ms:performance.now()-started,reads,parses,units,sentinels,totalDecisions,maxUnitMs:Math.max(...units.map(x=>x.ms))};
 assert(totalDecisions===3&&sentinels>=3);assert(units.every(x=>x.decisions<=1));
 const researchSuffix=b.seasonTradeResearchPresentation({rows:[],eligible:0}).html;
-assert(b.els.tradeList.innerHTML.endsWith(beforeHtml+researchSuffix),'byte-identical WATCH output followed only by empty research section');
+// Exact historical fixture and its display-only successor. Keep the suffix boundary.
+import {createHash} from 'node:crypto';
+// Only the exact fixture expiry varies with the clock. Require it in every source row.
+const expiry=new Date(records[0].expiresAt).toLocaleString('de-DE');
+function watchDigest(value,count){
+  assert.equal(value.split(expiry).length,count+1);
+  return createHash('sha256').update(value.replaceAll(expiry,'[expiry]')).digest('hex');
+}
+assert.equal(watchDigest(beforeHtml,9),'cf2f17d4efde48667a75921ed1579165d671da67cc8e638ee5bfc2ee8853f121');
+function verifyWatch(markup){
+  assert.equal(watchDigest(markup,1),'f68b8884b94b42665f489a91cd1db9c21dfdc4f782d4685d8f6a77cd82e3592d');
+  assert.equal((markup.match(/WATCH \u00b7 HOLD, nicht ausf\u00fchrbar \(ACCEPTANCE_UNSUPPORTED\)/gu)||[]).length,3);
+  assert.equal((markup.match(/Kein Versand\./g)||[]).length,3);
+  assert.doesNotMatch(markup,/<(?:button|form|input)\b/i);
+}
+verifyWatch(html);
+assert.throws(()=>verifyWatch(html.replace('Kein Versand','Versand')),assert.AssertionError);
+assert.throws(()=>verifyWatch(html.replace(expiry,'unknown')),assert.AssertionError);
+assert.equal(watchInputs(),watchBefore);
+assert.equal(generated.offers.length,0);
+assert.equal(generated.advisories.length,3);
+for(const {decision} of generated.advisories){
+  assert.equal(decision.actionable,false);
+  assert.equal(decision.status,'ACCEPTANCE_UNSUPPORTED');
+}
+assert(b.els.tradeList.innerHTML.endsWith(html+researchSuffix),'exact successor WATCH followed only by empty research section');
 assert(parses<before.parses,'per-unit parsing replaces repeated storage parsing');
 b.seasonReadUnit=realUnit;b.seasonTradeDecision=realDecision;b.store.get=(k,def)=>cache.get(k)??def;
 // Every cancellation must leave the newer surface untouched, never publish partial cards.
