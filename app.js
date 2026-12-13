@@ -2427,7 +2427,7 @@ seasonRenderPassCurrent.diagnostic=(()=>{
   return{record,snapshot:()=>({schema:'pitti.render-lifecycle.v1',scope:'CURRENT_PAGE_MEMORY_ONLY',capacity:64,dropped:Math.max(0,sequence-events.length),
     revision:seasonRenderRevision,queued:seasonRenderQueued,running:seasonRenderRunning,lastCompletedStage,events:events.map(e=>({...e}))})};
 })();
-function seasonClearDecisionSurfaces(message='HOLD · Berechnung ausstehend oder überholt; keine Aktion freigegeben.'){
+function seasonClearDecisionSurfaces(message='HOLD · Berechnung ausstehend oder überholt; keine Aktion freigegeben.',tradeReason){
   if(typeof seasonTradeDiagnostic==='function')seasonTradeDiagnostic.state='SUPERSEDED';
   if(els.rosterBenchList)delete els.rosterBenchList.briefingLineup;
   const briefingPlan=typeof $==='function'&&$('seasonBriefingLineup');
@@ -2435,13 +2435,15 @@ function seasonClearDecisionSurfaces(message='HOLD · Berechnung ausstehend oder
   lastPostDraftPairs=[];
   for(const [status,list] of [[els.rosterBenchStatus,els.rosterBenchList],[els.rosterFaStatus,els.rosterFaList],[els.tradeStatus,els.tradeList],[els.waiverStatus,els.waiverList],[els.seasonActionStatus,els.seasonActionList]]){
     if(list)list.innerHTML='';
-    if(status){status.className='notice warn';status.textContent=message;}
+    if(status){status.className='notice warn';status.textContent=status===els.tradeStatus
+      ? 'Trades · '+(tradeReason||'Daten geändert. Nach der Aktualisierung „Entscheidungen berechnen“ wählen.')+' Keine Aktion freigegeben.'
+      : message;}
   }
 }
 function seasonRenderPassCurrent(c,revision,deadline){
   if(lastDraftContext===c&&seasonRenderRevision===revision&&Date.now()<deadline)return true;
   seasonRenderPassCurrent.diagnostic?.record('ABORT',{context:c,revision,deadline,reason:lastDraftContext!==c?'CONTEXT_REPLACED':seasonRenderRevision!==revision?'REVISION_CHANGED':'DEADLINE_EXPIRED'});
-  seasonClearDecisionSurfaces();
+  seasonClearDecisionSurfaces(undefined,Date.now()>=deadline?'Daten abgelaufen. Kader und Weekly prüfen, dann „Entscheidungen berechnen“ wählen.':undefined);
   return false;
 }
 // Passive source/render events invalidate decisions, but never schedule full work.
@@ -2459,16 +2461,20 @@ function queueSeasonRerender(beforeWrite=false,trigger='unspecified'){
   const identity=beforeWrite?null:seasonCurrentInputIdentity(),expired=seasonCompletedDeadline>0&&Date.now()>=seasonCompletedDeadline;
   seasonRenderPassCurrent.diagnostic?.record('REQUEST',{trigger});
   if(!beforeWrite&&identity===seasonInputIdentity&&!expired)return false;
+  const first=!seasonRenderRunning&&seasonInputIdentity===null&&!seasonCompletedDeadline&&seasonRenderRevision===0&&!els.tradeList?.innerHTML;
   seasonInputIdentity=identity;seasonCompletedDeadline=0;seasonRenderRevision++;
-  seasonClearDecisionSurfaces();
+  seasonClearDecisionSurfaces(undefined,expired?'Daten abgelaufen. Kader und Weekly prüfen, dann „Entscheidungen berechnen“ wählen.':
+    first?'Noch keine Berechnung. „Entscheidungen berechnen“ wählen.':undefined);
   return true;
 }
 async function requestSeasonComputation(){
-  if(seasonRenderRunning||!lastDraftContext?.players)return false;
+  if(seasonRenderRunning)return false;
+  if(!lastDraftContext?.players){seasonClearDecisionSurfaces(undefined,'Berechnung blockiert. „Kader aktualisieren“ wählen.');return false;}
   queueSeasonRerender(false,'manual');
   seasonRenderRunning=true;seasonRenderQueued=false;
+  if(els.tradeStatus)els.tradeStatus.textContent='Berechnung läuft. Noch keine Aktion freigegeben.';
   try{return await rerenderPostDraftFromContext();}
-  catch(error){seasonClearDecisionSurfaces();seasonRenderPassCurrent.diagnostic?.record('ERROR',{reason:'UNEXPECTED_ERROR',errorType:error?.name});return false;}
+  catch(error){seasonClearDecisionSurfaces(undefined,'Berechnung fehlgeschlagen. Daten prüfen und „Entscheidungen berechnen“ erneut wählen.');seasonRenderPassCurrent.diagnostic?.record('ERROR',{reason:'UNEXPECTED_ERROR',errorType:error?.name});return false;}
   finally{seasonRenderRunning=false;seasonRenderPassCurrent.diagnostic?.record('DRAIN_END');}
 }
 function manualSeasonUpdate(operation){
@@ -4243,7 +4249,7 @@ async function rerenderPostDraftFromContext(){
   const c=lastDraftContext,revision=seasonRenderRevision,deadline=seasonDecisionDeadline(c,Date.now());
   const current=()=>seasonRenderPassCurrent(c,revision,deadline);
   for(const el of [els.waiverList,els.tradeList,els.seasonActionList])if(el)el.innerHTML='';
-  if(!c?.draftComplete||!Array.isArray(c.mine)||!Array.isArray(c.rankedAvailable)||!c.players){seasonRenderPassCurrent.diagnostic?.record('ABORT',{stage:'preflight',reason:'CONTEXT_INCOMPLETE',context:c,revision,deadline});return false;}
+  if(!c?.draftComplete||!Array.isArray(c.mine)||!Array.isArray(c.rankedAvailable)||!c.players){seasonClearDecisionSurfaces(undefined,'Berechnung blockiert. Draftabschluss prüfen und „Kader aktualisieren“ wählen.');seasonRenderPassCurrent.diagnostic?.record('ABORT',{stage:'preflight',reason:'CONTEXT_INCOMPLETE',context:c,revision,deadline});return false;}
   const rows=Array.isArray(c.seasonRows)&&c.seasonRows.length?c.seasonRows:c.mine.map(pk=>{const p=pinfo(String(pk.player_id),pk.metadata,c.players),r=rankFor(p.name,p.pos),a=adpFor(p.name);return{pk,p,r,a}});
   seasonRenderPassCurrent.diagnostic?.record('STAGE_START',{stage:'roster',context:c,revision,deadline});
   if(els.rosterList&&c.season?.ok)els.rosterList.innerHTML=seasonLineupHtml(rows,c.season);
@@ -5004,10 +5010,16 @@ function watcherEvidenceInput(row){
   return{id:`watcher_${row.id}`,playerId:String(row.player_id||''),evidenceType:critical?'WATCHER_INJURY_STATE_CHANGE':'WATCHER_ROLE_STATE_CHANGE',sourceId:String(row.original_source||row.source||'Sleeper Player Data'),observedAt:observed,sourcePublishedAt:0,eventOccurredAt:critical?0:Number(row.occurred_at||0),currentStatusCorroboratedAt:critical?observed:0,thesisPath:String(row.thesis_link||'player_state'),sourceOriginality:'primary_platform_state',confidence:Number(row.confidence??.5),payload:{...payload,watcherEventId:row.id,watcherFeed:true,chronologyNote:critical?'Sleeper state observation only; not a source publication timestamp':null}};
 }
 async function syncWatcherFeed(){
-  if(!watcherFeedFlight)watcherFeedFlight=performWatcherFeedSync().finally(()=>{watcherFeedFlight=null;});
+  if(!watcherFeedFlight)watcherFeedFlight=performWatcherFeedSync().finally(()=>{watcherFeedFlight=null;watcherNextAttempt=Date.now()+60000;});
   return watcherFeedFlight;
 }
-let watcherFeedFlight,regularNewsDisplay;
+let watcherFeedFlight,regularNewsDisplay,watcherNextAttempt=0;
+function pollVisibleWatcher(){
+  if(document.hidden||watcherFeedFlight||Date.now()<watcherNextAttempt)return;
+  const last=regularNewsDisplay?.lastChecked;
+  if(last!=null&&Date.now()-last<=5*60*1000)return;
+  void syncWatcherFeed();
+}
 const watcherNewsPresentation=(()=>{
 const MAX_BYTES=1024*1024;
 const signature=e=>JSON.stringify([e.id,e.playerId,e.sourceId,e.sourceUrl,e.sourcePublishedAt,e.payload?.sourceUpdatedAt,e.payload?.headline]);
@@ -5054,7 +5066,7 @@ function createFeedController({reader,append,load,render,clock=Date.now}){
   }catch(e){error=['FEED_UNAVAILABLE','IDENTITY_CONFLICT','STORAGE_FAILED','TIMEOUT','BYTE_LIMIT'].includes(e.message)?e.message:'FETCH_FAILED';}
   draw();
  }
- return {accept,unavailable(){error='FETCH_FAILED';draw();},draw};
+ return {accept,get lastChecked(){return error?null:lastChecked;},unavailable(){error='FETCH_FAILED';draw();},draw};
 }
 async function fetchLocalFeed(fetcher,url){
  const abort=new AbortController();let timer;
@@ -6359,8 +6371,8 @@ if(els.seasonLiveStateStatus){els.seasonLiveStateStatus.className='notice';els.s
 if(els.rosterStatus)els.rosterStatus.textContent='Season-Modul gestartet · Live-Kader wird vorbereitet …';
 rehydrateDerivedExpertPanelsOnStartup();
 // Freshness is rendered after bootstrap settles; preserving this marker makes the physical canary diagnostic.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)regularNewsDisplay?.draw();});
-setInterval(()=>{if(!document.hidden)void syncWatcherFeed()},15*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){regularNewsDisplay?.draw();pollVisibleWatcher();}});
+setInterval(pollVisibleWatcher,15*60*1000);
 setInterval(()=>{if(!document.hidden)void refreshSeasonLiveRoster({trigger:'timer'});},SEASON_LIVE_RETRY_MS);
 setInterval(()=>{if(!document.hidden&&lastDraftContext?.players)void refreshSeasonRankings({auto:true,trigger:'timer'});},SEASON_RANKING_AUTO_MS);
 setInterval(()=>{if(!document.hidden&&lastDraftContext?.players)void refreshTradeValues({auto:true,trigger:'timer'});},SEASON_TRADE_VALUE_AUTO_MS);

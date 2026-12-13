@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {loadAuthority,validateAuthority} from './postmerge-authority-contract.mjs';
-import {verifyCurrentRuntime,TRADE_HEAD,verifyActivePreview,CI_HEAD,verifyValidationRuntime,historicalAuthorityForPreview} from './companion-preview-runtime-receipt.mjs';
+import {verifyCurrentRuntime,TRADE_HEAD,verifyActivePreview,CI_HEAD,STATUS_HEAD,NEWS_HEAD,verifyValidationRuntime,historicalAuthorityForPreview} from './companion-preview-runtime-receipt.mjs';
 
 const receipt=verifyValidationRuntime();
-if(receipt.candidateHead===CI_HEAD){
+if([CI_HEAD,STATUS_HEAD,NEWS_HEAD].includes(receipt.candidateHead)){
   assert.throws(()=>verifyActivePreview(),/runtime blob mismatch/);
   assert.equal(receipt.publicationAuthorized,false);
+  if(receipt.candidateHead===NEWS_HEAD){
+    assert.equal(receipt.predecessor,STATUS_HEAD);
+    assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,candidateHead:STATUS_HEAD}}),/immutable Git sources/);
+  }
+  if(receipt.candidateHead===STATUS_HEAD){
+    assert.equal(receipt.predecessor,CI_HEAD);
+    assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,candidateHead:CI_HEAD}}),/immutable Git sources/);
+  }
   for(const change of [{browserEvidence:'HTTPS_FIXTURE_SMOKE_ONLY'},{publicationAuthorized:true},{candidateTree:'0'.repeat(40)}])
     assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,...change}}),/immutable Git sources/);
 }
-if(receipt.previewHead===TRADE_HEAD||receipt.candidateHead===CI_HEAD){
+if(receipt.previewHead===TRADE_HEAD||[CI_HEAD,STATUS_HEAD,NEWS_HEAD].includes(receipt.candidateHead)){
   assert.throws(()=>verifyCurrentRuntime(),/runtime blob mismatch/);
   assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,previewTree:'0'.repeat(40)}}),/immutable Git sources/);
 }
