@@ -3769,6 +3769,7 @@ function renderRosterBenchAudit(rows,players,current,draftComplete){
   const weekly=store.get(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),asOf=weekly?.lastSuccessAt?(Number.isFinite(weekly.lastSuccessAt)&&Number.isFinite(new Date(weekly.lastSuccessAt).getTime())?new Date(weekly.lastSuccessAt).toISOString():null):null;
   const evidence=optimizer?.adaptEvidence?.({week,scoring:'HALF_PPR',source:'FantasyPros weekly projection + current-week Half-PPR ECR',as_of:asOf,players:values},{week,now:Date.now()}),currentAssignments=starterGeometry.map((x,slotIndex)=>({...x,slotIndex}));
   let result=optimizer?.evaluate?.({roster:active,evidence,week,slots,currentAssignments,now:Date.now()});
+  const projected=result;
   const decisionApi=globalThis.PittiSeasonDecisionV1,decisions={};if(decisionApi&&result?.lineup?.complete){
     for(const row of active){const id=String(row.p.id),v=values[id]||{},cached=seasonDecisionCached(id,season);decisions[id]=cached&&cached.baselineProjection.value===v.projected_points?{...cached,eligibility:v.lineup_eligible===true&&v.projection_available===true,locked:v.locked===true}:decisionApi.playerDecision({playerId:id,week,position:row.p.pos,eligibility:v.lineup_eligible===true&&v.projection_available===true,locked:v.locked===true,projection:{value:v.projection_available===true?v.projected_points:null,provider:v.projection_source||null}});}
     result=decisionApi.decideLineup({roster:active,decisions,currentAssignments,legacy:result,isEligible:optimizer.eligible,playerEvidence:optimizer.playerEvidence,values:evidence});
@@ -3778,13 +3779,48 @@ function renderRosterBenchAudit(rows,players,current,draftComplete){
   els.rosterBenchStatus.className=complete&&!missingProjection.length?'notice ok':'notice warn';
   els.rosterBenchStatus.textContent=complete?'Start/Sit · aktuelle Aufstellung geprüft':'Start/Sit · Daten oder legale Belegung offen';
   const lean=result?.decisionPresentation,unverifiedSlots=['INCOMPLETE_LINEUP_IDENTITY','LOCKED_PLAYER_MOVED'].includes(presentation.reason);
-  const cards=complete&&!unverifiedSlots&&lean?.status==='LEAN'?seasonDecisionPresentationHtml(lean):'';
+  const byId=new Map(active.map(row=>[String(row.p.id),row]));
+  function comparable(candidate,allSlots){
+    if(!complete||!gameValid||!evidence?.available||!candidate?.lineup?.complete||
+      byId.size!==active.length||!slots.length||candidate.lineup.assignments.length!==slots.length)return false;
+    const seen=new Set(),sources=new Set();
+    for(const {slot,slotIndex,playerId} of currentAssignments){
+      const next=candidate.lineup.assignments[slotIndex],id=String(next?.player?.p?.id||'');
+      if(!id||seen.has(id)||next.slot!==slot)return false;
+      seen.add(id);
+      for(const key of [playerId,id]){
+        const row=byId.get(key),value=values[key];
+        if(!row||!optimizer.eligible(slot,row.p.pos))return false;
+        if(id===playerId&&(!allSlots||value?.locked===true))continue;
+        if(!row.p.name||value?.projection_available!==true||value.projection_status!=='VERIFIED'||
+          !value.projection_source||value.lineup_eligible!==true||value.locked!==false||
+          !optimizer.playerEvidence(row,evidence).available)return false;
+        sources.add(value.projection_source);
+      }
+    }
+    return sources.size===1;
+  }
+  const leanReady=lean?.status==='LEAN'&&!unverifiedSlots&&comparable(result,false);
+  const cards=leanReady?seasonDecisionPresentationHtml(lean):
+    complete&&lean?.status==='LEAN'&&!unverifiedSlots&&!missingProjection.length?'<div class="notice warn">START/SIT OFFEN · Einsatzstatus oder vergleichbare Wochenprojektion fehlt.</div>':'';
+  let projectionCard='';
+  if(comparable(projected,true)){
+    const view=seasonStartSitPresentation(projected,currentAssignments,active);
+    if(view.status==='CHANGE'&&view.entered.length>=2&&view.entered.length===view.exited.length){
+      const differs=projected.lineup.assignments.some(x=>!result.lineup.assignedIds.has(String(x.player.p.id)));
+      projectionCard='<div class="notice"><b>W'+esc(String(week))+' · Aufstellung nach Projektion</b>'+
+        '<div>Rein: '+esc(view.entered.join(', '))+'</div><div>Raus: '+esc(view.exited.join(', '))+'</div>'+
+        '<div>Belegung: '+esc(view.slotMoves.map(x=>x.slot+' '+x.player).join(' · '))+'</div>'+
+        '<div>Zusammen +'+view.delta.toFixed(2)+' projizierte Punkte gegenüber der aktuellen Aufstellung.</div>'+
+        (differs?'Die Paarbewertung weicht ab. Ihre Konfidenz gilt nur für die Paarentscheidung.':'')+'</div>';
+    }
+  }
   const hold=complete&&!missingProjection.length&&unverifiedSlots?'<div class="notice warn"><b>START/SIT OFFEN</b> · Aktuelle Startplätze nicht bestätigt oder gesperrt.</div>':complete&&!missingProjection.length&&lean?.status!=='LEAN'?seasonDecisionPresentationHtml(lean,{result,currentAssignments,active,optimizer,gameValid,slotsView:presentation}):'';
   const unavailable=missingProjection.length?'<div class="notice warn"><b>START/SIT OFFEN</b> · '+missingProjection.length+' berechtigte Spieler ohne aktuelle Punkte.</div>':evidence?.reason==='STALE_WEEKLY_EVIDENCE'?'<div class="notice warn"><b>START/SIT OFFEN</b> · Wochenwerte veraltet.</div>':!complete?'<div class="notice warn"><b>AUFSTELLUNG OFFEN</b> · Aktueller Kader / Spielkontext oder legale Belegung fehlt.</div>':'';
 
   const advanced=typeof $==='function'?$('seasonOptimizerDetails'):null;if(advanced)advanced.textContent=JSON.stringify({decisionEngine:decisionApi?seasonDecisionDiagnostic(active):null,decisionEvidence:decisions,decisionCalls:result?.decisionCalls,week,gameValid,complete,presentation:lean||presentation,currentAssignments,optimalAssignments:result?.lineup?.assignments?.map(x=>({slot:x.slot,player:x.player?.p?.name})),alternatives:result?.alternatives,missingProjection:missingProjection.map(x=>x.p.name),missingRank:missingRank.map(x=>x.p.name),changes:changes.map(m=>({slot:m.slot,start:m.start.p.name,sit:m.sit.p.name,delta:m.delta,startEvidence:m.startEvidence,sitEvidence:m.sitEvidence}))},null,2);
-  els.rosterBenchList.innerHTML=unavailable+hold+(cards||(!hold&&!unavailable?'<div class="notice">Entscheidungsevidence offen · aktuelle Aufstellung prüfen.</div>':''));
-  if(complete&&gameValid&&!missingProjection.length&&lean&&presentation.status!=='OPEN')return seasonBriefingLineup(result,active);
+  els.rosterBenchList.innerHTML=unavailable+hold+projectionCard+(cards||(!hold&&!unavailable?'<div class="notice">Entscheidungsevidence offen · aktuelle Aufstellung prüfen.</div>':''));
+  if(complete&&gameValid&&!missingProjection.length&&lean&&(lean.status!=='LEAN'||leanReady)&&presentation.status!=='OPEN')return seasonBriefingLineup(result,active);
 }
 function seasonBriefingLineup(result,active){
   const assignments=result.lineup.assignments,starters=new Set(),slots=[];
