@@ -71,6 +71,8 @@ export function verifyActivePreview({root='.',read=file=>fs.readFileSync(root+'/
 // CI eligibility is independent of HTTPS smoke or publication authority.
 export const CI_HEAD='d7d94350b3a21781030f68489c0684d4328f2a67';
 const CI_APP='4b617f59526b414e0552d52e4f787a67a1c859d2';
+export const LINEUP_HEAD='f4d06e5e4e8230c30f46c831127ee097575dfb91';
+const LINEUP_APP='436fedabe23f70a68a402c6ad94bbad5eed1088a';
 export const DST_KICKER_HEAD='118320ee015e47e9ad5b33616211f765d85f08ab';
 const DST_KICKER_APP='110e8bd0fd9baabd6d756c7852ac7fb8e5677ae0';
 export const PAIR_HEAD='97ca7782f35c6489f21cc5f4118639af2b608f08';
@@ -83,11 +85,11 @@ export const NEWS_HEAD='a687a0e614e8762e43affb8329b9e310d569c316';
 const NEWS_APP='b683cd3881d707b614f5dd944747ad8a5623efea';
 export const STATUS_HEAD='86985dcaa538a68a91399f88bfa4483e658fee94';
 const STATUS_APP='94e9453076943212ade2d974637ec3b3f84a2a8c';
-export const isValidationBlob=blob=>blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
+export const isValidationBlob=blob=>blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
 export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
   const blob=normalizedBlob(read('app.js'));
   if(receipt)assert.equal(blob,receipt.runtimeBlobs['app.js'],'runtime blob mismatch: app.js');
-  if(blob!==DST_KICKER_APP&&blob!==PAIR_APP&&blob!==STARTUP_APP&&blob!==PLAYOFF_APP&&blob!==NEWS_APP&&blob!==STATUS_APP&&blob!==CI_APP)return verifyActivePreview({root,read,receipt});
+  if(blob!==LINEUP_APP&&blob!==DST_KICKER_APP&&blob!==PAIR_APP&&blob!==STARTUP_APP&&blob!==PLAYOFF_APP&&blob!==NEWS_APP&&blob!==STATUS_APP&&blob!==CI_APP)return verifyActivePreview({root,read,receipt});
   const prior=successorReceipt(root);
   const tree='593f9205e2a224d075e8dd9bc561a18839a9c37b';
   assert.equal(ref(root,CI_HEAD+'^{tree}'),tree);
@@ -100,6 +102,17 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
     predecessor:TRADE_HEAD,parentPreview:prior.parentPreview,historicalHead:prior.historicalHead,
     runtimeBlobs,changed:prior.changed,browserEvidence:'LOCAL_FIXTURES_ONLY',
     publicationAuthorized:false,productionVerified:false,androidAcceptance:'PENDING'};
+  if(blob===LINEUP_APP){
+    const candidateTree='f08bcea4d2a418ed22ef589949ba51d2f3508b21';
+    assert.equal(ref(root,LINEUP_HEAD+'^{tree}'),candidateTree);
+    assert.equal(ref(root,LINEUP_HEAD+'^'),'90f15a2a8ffb19edf4a500e54254063b57714114');
+    git(root,'merge-base','--is-ancestor',LINEUP_HEAD,'HEAD');
+    assert.equal(ref(root,'90f15a2a8ffb19edf4a500e54254063b57714114^{tree}'),'5ddbb2600a9b5920514018716f115977575b7552');
+    const lineupCandidate={...expected,candidateHead:LINEUP_HEAD,candidateTree,predecessor:DST_KICKER_HEAD,
+      runtimeBlobs:{...runtimeBlobs,'app.js':LINEUP_APP,'styles.css':'ff52ba84400cbdfcc2639f7b1fc1ad58f03b1452'}};
+    for(const [file,pin] of Object.entries(lineupCandidate.runtimeBlobs))assert.equal(ref(root,LINEUP_HEAD+':'+file),pin,file);
+    return verifyBytes(receipt??lineupCandidate,lineupCandidate,read);
+  }
   if(blob===DST_KICKER_APP){
     const candidateTree='ee5dab7c1f6551a5443e37addf0649ad5268b36c';
     assert.equal(ref(root,DST_KICKER_HEAD+'^{tree}'),candidateTree);

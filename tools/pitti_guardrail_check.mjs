@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const dstKickerCandidate=released.candidateHead===DST_KICKER_HEAD&&released.predecessor===PAIR_HEAD;
+  const lineupCandidate=released.candidateHead===LINEUP_HEAD&&released.predecessor===DST_KICKER_HEAD;
+  const dstKickerCandidate=lineupCandidate||released.candidateHead===DST_KICKER_HEAD&&released.predecessor===PAIR_HEAD;
   const pairCandidate=dstKickerCandidate||released.candidateHead===PAIR_HEAD&&released.predecessor===STARTUP_HEAD;
   const startup=pairCandidate||released.candidateHead===STARTUP_HEAD&&released.predecessor===PLAYOFF_HEAD;
   const playoff=startup||released.candidateHead===PLAYOFF_HEAD&&released.predecessor===NEWS_HEAD;
@@ -431,6 +432,19 @@ if(released){
           must(gitBlobSha('tools/season-kicker-horizon-regression.mjs')==='ea748340dc2e5b634296e3997925c4be793bf92c','kicker drift: tools/season-kicker-horizon-regression.mjs');
           must(gitBlobSha('tools/local-kicker17/verify.mjs')==='40f7a9780eb394c91b4a10b5648a585b479af5d2','kicker drift: tools/local-kicker17/verify.mjs');
           must(gitBlobSha('tools/local-dst17/verify.mjs')==='96473948c8e83512b0ac500b19e597b8b1547f59','dst verifier drift');
+        }
+        if(lineupCandidate){
+          must(gitBlobSha('tools/fixtures/dst-kicker17-ci-control-seal.json')==='c8f990710c6cbfdccbf159b4de8240c7d95d2446','dst kicker control drift');
+          const next=JSON.parse(text('tools/fixtures/lineup246-ci-control-seal.json'));
+          must(next.candidate===LINEUP_HEAD&&next.parent===DST_KICKER_HEAD&&next.release==='90f15a2a8ffb19edf4a500e54254063b57714114'&&next.purpose==='ci-only','lineup anchor mismatch');
+          const controls=["tools/companion-preview-runtime-receipt-regression.mjs","tools/companion-preview-runtime-receipt.mjs","tools/pitti_guardrail_check.mjs"];
+          must(JSON.stringify(Object.keys(next.files).sort())===JSON.stringify(controls.slice().sort()),'lineup scope mismatch');
+          for(const file of controls){
+            must(overlay[file].current===next.files[file].previous,'lineup predecessor mismatch: '+file);
+            overlay[file]={...overlay[file],current:next.files[file].current};
+          }
+          must(gitBlobSha('tools/season-lineup-total-regression.mjs')==='0c6458c9a3266937e01ba4f2b45933029f9c9e36','lineup regression drift');
+          must(gitBlobSha('tools/local-lineup246/verify.mjs')==='882b1172e4eec633cbfe74c6856e1d97f003d986','lineup verifier drift');
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }
