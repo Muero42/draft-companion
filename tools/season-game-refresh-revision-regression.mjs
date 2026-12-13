@@ -54,7 +54,7 @@ for(const change of ['venue','state','odds','odds-unavailable','weather','source
  if(change==='expired-odds')f.memory.get(game.CACHE_KEY).games[1].vegas.expiresAt=f.now();
  let release;b.seasonUiYield=()=>new Promise(r=>release=r);
  await b.refreshSeasonGameContext({season:2026,week:5});assert.equal(f.trace().revision,revision+1,change);
- assert.equal(f.els.waiverList.innerHTML,'');assert.equal(f.els.tradeList.innerHTML,'');assert.match(f.els.tradeStatus.textContent,/Berechnung ausstehend oder überholt/);
+ assert.equal(f.els.waiverList.innerHTML,'');assert.equal(f.els.tradeList.innerHTML,'');assert.match(f.els.tradeStatus.textContent,/^Trades · Daten geändert.*Entscheidungen berechnen.*Keine Aktion freigegeben/);
  b.seasonUiYield=async()=>{};if(release)release();await settle(f);assert(!f.els.waiverList.innerHTML.includes('ACTIONABLE'));
 }
 // A response from a replaced league/context, even with the same season/week,
