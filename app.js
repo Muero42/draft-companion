@@ -3724,8 +3724,39 @@ function seasonStartSitPresentation(result,currentAssignments,rows){
   if(!Number.isFinite(delta)||delta<=.05)return open('NO_POSITIVE_VERIFIED_DELTA');
   return{status:'CHANGE',entered:entered.map(id=>byId.get(id).p.name),exited:exited.map(id=>byId.get(id).p.name),delta,slotMoves};
 }
-function seasonDecisionPresentationHtml(presentation){
-  if(!presentation||presentation.status!=='LEAN')return'<div class="notice"><b>'+(!presentation||presentation.status==='CLOSE_HOLD'?'ZU KNAPP':'AKTUELLE AUFSTELLUNG BEHALTEN')+'</b> · Zusatzachsen und Unsicherheit unter Erweitert.</div>';
+function seasonDecisionPresentationHtml(presentation,context){
+  if(presentation?.status!=='LEAN'){
+    const open=reason=>'<div class="notice warn"><b>START/SIT OFFEN</b> · '+reason+'</div>';
+    if(!context||!presentation)return open('Geprüfter Spielervergleich fehlt.');
+    const {result,currentAssignments,active,optimizer,gameValid,slotsView}=context;
+    if(!gameValid)return open('Aktueller Spielkontext fehlt.');
+    const rows=new Map(active.map(row=>[String(row.p.id),row]));
+    const starters=new Map(currentAssignments.map(x=>[x.playerId,x.slot]));
+    const evidence=row=>optimizer.playerEvidence(row,result.evidence);
+    if(slotsView.status!=='OPTIMAL'||!starters.size||rows.size!==active.length||
+      currentAssignments.some(({playerId,slot})=>!rows.has(playerId)||!optimizer.eligible(slot,rows.get(playerId).p.pos)))
+      return open('Aktuelle Startplätze nicht eindeutig bestätigt.');
+    const pairs=(result.decisionCalls||[]).flatMap(call=>{
+      const bench=rows.get(call.startId),starter=rows.get(call.sitId),slot=starters.get(call.sitId);
+      if(!bench||!starter||!slot||starters.has(call.startId)||!optimizer.eligible(slot,bench.p.pos)||
+        !starter.p.name||!bench.p.name||!evidence(bench).available||!evidence(starter).available||
+        call.action!=='HOLD'||call.winner!==call.sitId)return [];
+      return [{bench,starter,slot,call,edge:evidence(bench).projection-evidence(starter).projection}];
+    });
+    if(presentation.status==='CLOSE_HOLD'){
+      const pair=pairs.filter(x=>x.call.reason==='ZU_KNAPP'&&Math.abs(x.edge)<=x.call.nearTie)
+        .sort((a,b)=>b.edge-a.edge)[0];
+      if(pair){
+        const {starter,bench,slot,call}=pair;
+        const reason=call.reasonsFor.length&&call.reasonsAgainst.length?'Die Zusatzsignale sprechen für unterschiedliche Spieler.':
+          call.reasonsFor.length||call.reasonsAgainst.length?'Die Zusatzsignale reichen für einen Wechsel nicht aus.':
+          'Kein bestätigtes Zusatzsignal gibt den Ausschlag.';
+        return '<div class="notice"><b>ZU KNAPP</b> · '+esc(slot)+' · Start: '+esc(starter.p.name)+' · Bank: '+esc(bench.p.name)+
+          '<br>Projektionen liegen eng zusammen. '+reason+'</div>';
+      }
+    }else if(presentation.status==='HOLD'&&pairs.length)return '<div class="notice"><b>AKTUELLE AUFSTELLUNG BEHALTEN</b> · Zusatzachsen und Unsicherheit unter Erweitert.</div>';
+    return open(active.some(row=>evidence(row).locked)?'Spieler gesperrt. Kein freier Vergleich bestätigt.':'Kein gültiges Start-/Bank-Paar bestätigt.');
+  }
   const label=presentation.confidence==='HIGH'?'HOCH':presentation.confidence==='MEDIUM'?'MITTEL':'NIEDRIG';
   return'<article class="start-sit-action"><b>PITTI LEAN · '+esc(presentation.entered.join(' · '))+'</b><span>Konfidenz '+label+' · '+esc(presentation.exited.join(' · '))+' Bank</span>'+presentation.reasonsFor.slice(0,2).map(r=>'<span>+ '+esc(r)+'</span>').join('')+presentation.reasonsAgainst.slice(0,1).map(r=>'<span>− '+esc(r)+'</span>').join('')+'</article>';
 }
@@ -3746,8 +3777,10 @@ function renderRosterBenchAudit(rows,players,current,draftComplete){
   const missingProjection=active.filter(x=>['QB','RB','WR','TE'].includes(x.p.pos)&&seasonCurrentWeekEligibility(x,season).eligible&&values[String(x.p.id)]?.projection_available!==true),missingRank=active.filter(x=>['QB','RB','WR','TE'].includes(x.p.pos)&&values[String(x.p.id)]?.lineup_eligible===true&&values[String(x.p.id)]?.projection_available===true&&values[String(x.p.id)]?.rank_available!==true),complete=result?.lineup?.complete&&seasonLiveAuthority(season),changes=result?.changes||[],presentation=seasonStartSitPresentation(result,currentAssignments,active);
   els.rosterBenchStatus.className=complete&&!missingProjection.length?'notice ok':'notice warn';
   els.rosterBenchStatus.textContent=complete?'Start/Sit · aktuelle Aufstellung geprüft':'Start/Sit · Daten oder legale Belegung offen';
-  const lean=result?.decisionPresentation,cards=complete&&lean?.status==='LEAN'?seasonDecisionPresentationHtml(lean):'',hold=complete&&lean?.status!=='LEAN'?seasonDecisionPresentationHtml(lean):'';
-  const unavailable=missingProjection.length?'<div class="notice warn"><b>START/SIT OFFEN</b> · '+missingProjection.length+' berechtigte Spieler ohne aktuelle Punkte.</div>':!complete?'<div class="notice warn"><b>AUFSTELLUNG OFFEN</b> · Aktueller Kader / Spielkontext oder legale Belegung fehlt.</div>':'';
+  const lean=result?.decisionPresentation,unverifiedSlots=['INCOMPLETE_LINEUP_IDENTITY','LOCKED_PLAYER_MOVED'].includes(presentation.reason);
+  const cards=complete&&!unverifiedSlots&&lean?.status==='LEAN'?seasonDecisionPresentationHtml(lean):'';
+  const hold=complete&&!missingProjection.length&&unverifiedSlots?'<div class="notice warn"><b>START/SIT OFFEN</b> · Aktuelle Startplätze nicht bestätigt oder gesperrt.</div>':complete&&!missingProjection.length&&lean?.status!=='LEAN'?seasonDecisionPresentationHtml(lean,{result,currentAssignments,active,optimizer,gameValid,slotsView:presentation}):'';
+  const unavailable=missingProjection.length?'<div class="notice warn"><b>START/SIT OFFEN</b> · '+missingProjection.length+' berechtigte Spieler ohne aktuelle Punkte.</div>':evidence?.reason==='STALE_WEEKLY_EVIDENCE'?'<div class="notice warn"><b>START/SIT OFFEN</b> · Wochenwerte veraltet.</div>':!complete?'<div class="notice warn"><b>AUFSTELLUNG OFFEN</b> · Aktueller Kader / Spielkontext oder legale Belegung fehlt.</div>':'';
 
   const advanced=typeof $==='function'?$('seasonOptimizerDetails'):null;if(advanced)advanced.textContent=JSON.stringify({decisionEngine:decisionApi?seasonDecisionDiagnostic(active):null,decisionEvidence:decisions,decisionCalls:result?.decisionCalls,week,gameValid,complete,presentation:lean||presentation,currentAssignments,optimalAssignments:result?.lineup?.assignments?.map(x=>({slot:x.slot,player:x.player?.p?.name})),alternatives:result?.alternatives,missingProjection:missingProjection.map(x=>x.p.name),missingRank:missingRank.map(x=>x.p.name),changes:changes.map(m=>({slot:m.slot,start:m.start.p.name,sit:m.sit.p.name,delta:m.delta,startEvidence:m.startEvidence,sitEvidence:m.sitEvidence}))},null,2);
   els.rosterBenchList.innerHTML=unavailable+hold+(cards||(!hold&&!unavailable?'<div class="notice">Entscheidungsevidence offen · aktuelle Aufstellung prüfen.</div>':''));
