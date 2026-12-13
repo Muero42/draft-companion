@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 const app=fs.readFileSync('app.js','utf8');
 const functionSource=name=>{const start=app.indexOf('function '+name+'(');assert(start>=0,name);const end=app.indexOf('\nfunction ',start+1);return (app.slice(start-6,start)==='async '?'async ':'')+app.slice(start,end<0?undefined:end);};
-const cache=new Map(),now=Date.now();
+const cache=new Map(),now=Date.parse('2026-10-01T12:00Z');
 const season={ok:true,source:'Sleeper direct',generated_at:now,player_directory:{fetchedAt:now},league_rosters:Array.from({length:10},(_,i)=>({roster_id:i+1})),ownership:{},league:{season:'2026',roster_positions:['QB','RB','WR','TE','FLEX','WRRB_FLEX','BN','BN','BN','BN','BN','BN']},transaction_round:2};
 // Decision-unit fixtures mock the source boundary; real validation is covered by the Production parity regression.
-const sandbox={Date,console,BOONE_TRADE_VALUE_CACHE_KEY:'pitti.boone-trade-values.v1.current',adaptBooneTradeEvidence:()=>({available:true,values:Object.fromEntries((cache.get('v190_seasonEvidence')||[]).filter(r=>r.metric==='trade_value').map(r=>[r.playerId,r]))}),store:{get:(key,fallback)=>cache.get(key)??fallback},lastDraftContext:{season},SLEEPER_NON_STARTER_SLOTS:new Set(['BN','IR','TAXI']),esc:s=>String(s),loadResearchEvents:()=>[]};
+const sandbox={Date:class extends Date{static now(){return now}},console,BOONE_TRADE_VALUE_CACHE_KEY:'pitti.boone-trade-values.v1.current',adaptBooneTradeEvidence:()=>({available:true,values:Object.fromEntries((cache.get('v190_seasonEvidence')||[]).filter(r=>r.metric==='trade_value').map(r=>[r.playerId,r]))}),store:{get:(key,fallback)=>cache.get(key)??fallback},lastDraftContext:{season},SLEEPER_NON_STARTER_SLOTS:new Set(['BN','IR','TAXI']),esc:s=>String(s),loadResearchEvents:()=>[]};
 // These model-unit fixtures provide verified future game context at the source boundary.
   Object.assign(sandbox,{seasonDstTeam:x=>x,PittiGameContextV1:{CACHE_KEY:'verified-future-game-fixture',validateSnapshot:()=>({ok:true}),contextForTeam:()=>({status:'VERIFIED',locked:false})}});if(sandbox.globalThis)sandbox.globalThis.PittiGameContextV1=sandbox.PittiGameContextV1;
   vm.createContext(sandbox);
@@ -62,3 +62,23 @@ season.transactions=[{...tx,created:now-31*86400000}];assert.equal(sandbox.seaso
 for(const field of ['PITTI BENEFIT','MARKET PRICE','OPPONENT FIT','ACCEPTANCE PLAUSIBILITY','WHY THEY MIGHT ACCEPT','WHY WE WANT IT','INVALIDATOR'])assert(app.includes(field));
 assert(!/result.actionable=result.ourGain>0&&result.opponentGain>0/.test(app));
 console.log('RC4220_TRADE_MODEL_PASS: actual rc4219 asymmetric rejection; RC4220 LOW exploratory admission; live need; history cannot rescue unfairness; BUY_LOW/SELL_HIGH; bilateral preservation; bench utility; evidence negatives; bounded four package shapes; sync/cooperative parity; cancellation.');
+
+reset();
+const january=Date.parse('2027-01-04T12:00Z'),shift=january-now;
+sandbox.Date=class extends Date{static now(){return january}};
+Object.assign(season,{league_id:'A',transaction_round:17,generated_at:january});
+Object.assign(season.league,{league_id:'A',settings:{leg:17}});
+season.player_directory.fetchedAt=january;
+for(const r of cache.get('v190_seasonEvidence')){
+  r.week=17;
+  for(const k of ['publishedAt','verifiedAt','expiresAt'])r[k]+=shift;
+}
+function acquisitions(extra){
+  season.transactions=[{...tx,created:january-86400000,...extra}];
+  return sandbox.seasonTradeDecision(mine,opp,[mine[2]],[opp[2]],season).managerEvidence.currentAcquisitions;
+}
+assert.equal(acquisitions({}),1,'January transaction from league/round route');
+assert.equal(acquisitions({season:'2026',league_id:'A',leg:17}),1);
+for(const mismatch of [{season:2027},{league_id:'B'},{leg:16},{adds:{txrb:1}},{created:january+1},{created:january-31*86400000}])
+  assert.equal(acquisitions(mismatch),0,JSON.stringify(mismatch));
+console.log('JANUARY_TX_PASS 8/8');

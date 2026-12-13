@@ -99,4 +99,35 @@ assert.equal(writes,0,'failed week context must not write a replacement snapshot
 assert.equal(cache.get(api.CACHE_KEY),retainedSnapshot,'last verified snapshot must remain the exact stored object');
 assert.match(els.seasonRankingStatus.textContent,/letzter verifizierter Stand bleibt unverändert/);
 
+// Two independent refreshes share only the evidence store. Hold W16 after projections.
+let releaseRanks,started;
+const pending=new Promise(resolve=>{releaseRanks=resolve}),waiting=new Promise(resolve=>{started=resolve}),weeks=[];
+function weeklyTab(officialWeek){
+  const tab={...context,lastDraftContext:{players:{},season:{current_nfl_week:16}},
+    currentSleeperNflWeek:async()=>officialWeek,refreshSeasonGameContext:async()=>{},queueSeasonRerender:()=>{},
+    fpProxyRequest:async path=>{
+      if(officialWeek===16&&path.includes('consensus-rankings')){started();await pending;}
+      return{ok:true,status:200,data:{}};
+    },
+    PittiWeeklyEvidenceV2:{...api,buildSnapshot:({season,week,rankingPayloads})=>{
+      const sample=rankingPayloads?fullSnapshot:projectionSnapshot;
+      return{...sample,season,week,snapshotId:week+'-'+sample.snapshotId};
+    },atomicWrite(storage,snapshot){weeks.push(snapshot.week);store.set(api.CACHE_KEY,snapshot);return snapshot;}}
+  };
+  tab.globalThis=tab;
+  vm.runInNewContext(acquisitionSource+'\n'+sourceOf('refreshSeasonRankings',{async:true}),tab);
+  return tab;
+}
+const delayed=weeklyTab(16).refreshSeasonRankings({force:true});
+await Promise.race([waiting,delayed.then(()=>assert.fail('W16 rankings never reached'))]);
+const next=weeklyTab(17);
+assert.equal((await next.refreshSeasonRankings({force:true})).ok,true);
+assert.equal(next.lastDraftContext.season.current_nfl_week,17);
+const confirmed=cache.get(api.CACHE_KEY);
+assert.equal(confirmed.week,17);
+releaseRanks();
+assert.equal((await delayed).skipped,'week-superseded');
+assert.deepEqual(weeks,[16,17,17]);
+assert.equal(cache.get(api.CACHE_KEY),confirmed);
+
 console.log('SEASON_WEEKLY_PERSISTED_SNAPSHOT_REGRESSION_PASS');

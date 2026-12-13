@@ -1,0 +1,31 @@
+{
+  "candidate": "1e5f2357852c318e67b29ed5fa485f51d05cd5ff",
+  "parent": "a687a0e614e8762e43affb8329b9e310d569c316",
+  "purpose": "ci-only",
+  "files": {
+    "tools/companion-preview-runtime-receipt-regression.mjs": {
+      "previous": "77910ed108ea31baf6795823420bbe1450347d39",
+      "current": "cd56aed538c408a2dd7e08701b8bae7717037b21"
+    },
+    "tools/companion-preview-runtime-receipt.mjs": {
+      "previous": "d696008e7aa69375e7ab519299063d9355fe7f1c",
+      "current": "b510df87ffd12b84d7d64bb0a837ecf7598817f6"
+    },
+    "tools/pitti_guardrail_check.mjs": {
+      "previous": "4460f3c9c533c3026cb87d6f0c5704e33a287a19",
+      "current": "7aba090f785078af06dec8c356439babb0220443"
+    },
+    "tools/season-rc4220-trade-model-regression.mjs": {
+      "previous": "b5503cf7e8cc53cd911b2a89736442df75caea5f",
+      "current": "e44baaa7650c0984ca77d3ab30bbd2c71b0fb53f"
+    },
+    "tools/season-trade-research-regression.mjs": {
+      "previous": "3e3de291ee4a6866ad1ab2c42ae0c078fbec76e7",
+      "current": "3ad30c93961401a8a1e506392a66ab765898437e"
+    },
+    "tools/season-weekly-persisted-snapshot-regression.mjs": {
+      "previous": "ea6a160195c7ee7a0b7be1fc66eaeded82398fe6",
+      "current": "66b291fc681b30de8a99104b62aacb2038979689"
+    }
+  }
+}
