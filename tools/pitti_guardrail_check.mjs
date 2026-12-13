@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const startup=released.candidateHead===STARTUP_HEAD&&released.predecessor===PLAYOFF_HEAD;
+  const pairCandidate=released.candidateHead===PAIR_HEAD&&released.predecessor===STARTUP_HEAD;
+  const startup=pairCandidate||released.candidateHead===STARTUP_HEAD&&released.predecessor===PLAYOFF_HEAD;
   const playoff=startup||released.candidateHead===PLAYOFF_HEAD&&released.predecessor===NEWS_HEAD;
   const news=playoff||released.candidateHead===NEWS_HEAD&&released.predecessor===STATUS_HEAD;
   const tradeStatusCandidate=news||released.candidateHead===STATUS_HEAD&&released.predecessor===CI_HEAD;
@@ -399,6 +400,19 @@ if(released){
             if(Object.hasOwn(seal.integrity,file))overlay[file]=pair;
           }
           must(gitBlobSha('tools/local-shell-158/verify.mjs')==='2a77a1c3f33412800f757b8e5e7cc41beafb9b9a','startup verifier drift');
+        }
+        if(pairCandidate){
+          must(gitBlobSha('tools/fixtures/startup-ci-control-seal.json')==='7eb6b47235c07fc331a027c02ffce86ce9e563bb','startup control drift');
+          const next=JSON.parse(text('tools/fixtures/startsit-pair-ci-control-seal.json'));
+          must(next.candidate===PAIR_HEAD&&next.parent===STARTUP_HEAD&&next.release==='afed96b18ed7346642322d478f05800a124443fa'&&next.purpose==='ci-only','pair anchor mismatch');
+          const controls=["tools/companion-preview-runtime-receipt-regression.mjs","tools/companion-preview-runtime-receipt.mjs","tools/pitti_guardrail_check.mjs"];
+          must(JSON.stringify(Object.keys(next.files).sort())===JSON.stringify(controls.slice().sort()),'pair scope mismatch');
+          for(const file of controls){
+            must(overlay[file].current===next.files[file].previous,'pair predecessor mismatch: '+file);
+            overlay[file]={...overlay[file],current:next.files[file].current};
+          }
+          must(gitBlobSha('tools/season-startsit-pair-regression.mjs')==='188b37b2efd16f2a2a2d84a783812e45987db460','pair regression drift');
+          must(gitBlobSha('tools/local-startsit-pair/verify.mjs')==='f72f4c5be0dffdb257163fd267a07bf86441cfef','pair verifier drift');
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }
