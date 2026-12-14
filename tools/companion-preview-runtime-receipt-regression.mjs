@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {loadAuthority,validateAuthority} from './postmerge-authority-contract.mjs';
-import {verifyCurrentRuntime,TRADE_HEAD,verifyActivePreview,CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,verifyValidationRuntime,historicalAuthorityForPreview} from './companion-preview-runtime-receipt.mjs';
+import {verifyCurrentRuntime,TRADE_HEAD,verifyActivePreview,CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,verifyValidationRuntime,historicalAuthorityForPreview} from './companion-preview-runtime-receipt.mjs';
 
 const receipt=verifyValidationRuntime();
-if([CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD].includes(receipt.candidateHead)){
+if([CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD].includes(receipt.candidateHead)){
   assert.throws(()=>verifyActivePreview(),/runtime blob mismatch/);
   assert.equal(receipt.publicationAuthorized,false);
+  if(receipt.candidateHead===RB247_HEAD){
+    assert.equal(receipt.predecessor,LINEUP_HEAD);
+    assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,candidateHead:LINEUP_HEAD}}),/immutable Git sources/);
+  }
   if(receipt.candidateHead===LINEUP_HEAD){
     assert.equal(receipt.predecessor,DST_KICKER_HEAD);
     assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,candidateHead:DST_KICKER_HEAD}}),/immutable Git sources/);
@@ -38,7 +42,7 @@ if([CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER
   for(const change of [{browserEvidence:'HTTPS_FIXTURE_SMOKE_ONLY'},{publicationAuthorized:true},{candidateTree:'0'.repeat(40)}])
     assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,...change}}),/immutable Git sources/);
 }
-if(receipt.previewHead===TRADE_HEAD||[CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD].includes(receipt.candidateHead)){
+if(receipt.previewHead===TRADE_HEAD||[CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD].includes(receipt.candidateHead)){
   assert.throws(()=>verifyCurrentRuntime(),/runtime blob mismatch/);
   assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,previewTree:'0'.repeat(40)}}),/immutable Git sources/);
 }
