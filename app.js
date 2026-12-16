@@ -355,8 +355,20 @@ function renderSeasonDataCompactHeader(){
   const season=lastDraftContext?.season,c=seasonEvidenceContext(season),api=globalThis.PittiWeeklyEvidenceV2,w=store.get(api?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),gapi=globalThis.PittiGameContextV1,g=store.get(gapi?.CACHE_KEY||'pitti.game-context.v1.current',null),health=seasonRosterDecisionHealth(season,g,Date.now());
   if(api?.validateSnapshot?.(w,c)?.ok!==true)health.reasons.push({code:'WEEKLY_SNAPSHOT_INVALID_OR_STALE'});
   if(gapi?.validateSnapshot?.(g,c)?.ok!==true)health.reasons.push({code:'GAME_SNAPSHOT_INVALID_OR_STALE'});
-  const healthy=health.reasons.length===0,details=$('seasonHealthDetails');if(details)details.textContent=JSON.stringify(health.reasons,null,2);
-  const contextStatus=$('seasonContextStatus');if(contextStatus){contextStatus.hidden=healthy||!season;contextStatus.textContent=healthy?'':'Entscheidungsdaten teilweise offen · '+health.reasons.map(r=>r.code+(r.player?' ('+r.player+')':'')).join(' · ')+' · Details unter Erweitert.';}if(els.rosterStatus)els.rosterStatus.hidden=healthy;
+  const loadingRoster=els.seasonRefreshLiveBtn?.disabled===true,loadingWeekly=els.seasonRefreshEvidenceBtn?.disabled===true;
+  const pending=loadingRoster||loadingWeekly,rosterMissing=health.reasons.some(r=>r.code==='LIVE_ROSTER_UNAVAILABLE_OR_STALE');
+  const live=els.seasonLiveStateStatus;
+  if(season&&rosterMissing&&!loadingRoster){
+    const age=Date.now()-season.generated_at;
+    if(els.seasonLiveStateAge)els.seasonLiveStateAge.textContent=Number.isFinite(age)&&age>=0?Math.floor(age/60000)+' Min.':'unbekannt';
+    if(live){
+      const failed=live.textContent.includes('fehlgeschlagen');
+      live.className='notice warn';
+      live.textContent=(failed?'Aktualisierung fehlgeschlagen. ':'')+(age>300000?'Gespeicherter Kader ist älter als fünf Minuten.':'Kader derzeit nicht bestätigt.')+' Bitte „Kader aktualisieren“ wählen.';
+    }
+  }
+  const healthy=!pending&&health.reasons.length===0,details=$('seasonHealthDetails');if(details)details.textContent=JSON.stringify(health.reasons,null,2);
+  const contextStatus=$('seasonContextStatus');if(contextStatus){contextStatus.hidden=healthy||!season;contextStatus.textContent=healthy?'':pending?(loadingRoster&&loadingWeekly?'Kader und Wochenprojektionen werden geprüft.':loadingRoster?'Kader wird aktualisiert.':'Wochenprojektionen werden geprüft.'):rosterMissing?'Kader für Entscheidungen nicht aktuell bestätigt. Bitte „Kader aktualisieren“ wählen.':'Entscheidungsdaten teilweise offen · '+health.reasons.map(r=>r.code+(r.player?' ('+r.player+')':'')).join(' · ')+' · Details unter Erweitert.';}if(els.rosterStatus)els.rosterStatus.hidden=healthy;
   card.classList.toggle('is-healthy',healthy);strip.hidden=!healthy;strip.textContent=healthy?'✓ Kader '+(els.seasonLiveStateAge?.textContent||'')+' · ✓ Weekly '+(els.seasonRankingAge?.textContent||'')+' · '+seasonExpertPanelHealth(season).label:'';
 }
 
@@ -2494,8 +2506,10 @@ function refreshSeasonLiveRoster({force=false,trigger='timer'}={}){
   if(!navigator.onLine)return Promise.resolve({ok:false,offline:true});
   seasonLiveRefreshAttempt=now;
   if(els.seasonRefreshLiveBtn)els.seasonRefreshLiveBtn.disabled=true;
+  if(els.seasonLiveStateStatus){els.seasonLiveStateStatus.className='notice';els.seasonLiveStateStatus.textContent='Kader wird aktualisiert.';}
   seasonLiveRefreshPromise=(async()=>{
     try{
+    if(typeof renderSeasonDataCompactHeader==='function')renderSeasonDataCompactHeader();
       const season=await fetchSeasonLeagueState({});
       if(!season?.ok)throw new Error(season?.reason||'LIVE_AUTHORITY_UNAVAILABLE');
       let players=c.players,playersLoadedAt=c.playersLoadedAt||0;
@@ -6394,6 +6408,7 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
   if(els.seasonRefreshEvidenceBtn)els.seasonRefreshEvidenceBtn.disabled=true;
   if(els.seasonRankingStatus){els.seasonRankingStatus.className='notice';els.seasonRankingStatus.textContent='Weekly Projections QB/RB/WR/TE/K/DST werden atomar geprüft …';}
   try{
+    if(typeof renderSeasonDataCompactHeader==='function')renderSeasonDataCompactHeader();
     const season=Number(els.season.value.trim()),week=await currentSleeperNflWeek(season),payloads={},rankingPayloads={};
     // Another tab can advance the shared snapshot during either acquisition stage.
     superseded=()=>{
