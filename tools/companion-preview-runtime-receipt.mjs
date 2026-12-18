@@ -71,6 +71,8 @@ export function verifyActivePreview({root='.',read=file=>fs.readFileSync(root+'/
 // CI eligibility is independent of HTTPS smoke or publication authority.
 export const CI_HEAD='d7d94350b3a21781030f68489c0684d4328f2a67';
 const CI_APP='4b617f59526b414e0552d52e4f787a67a1c859d2';
+export const DRAFT252_HEAD='d6efb79fad80ff56548426abaf3af180259bf27a';
+const DRAFT252_INDEX='261d1a0cfa8d80c0ed36a8a3e493fb9aa28b5a25';
 export const NEWSNAME252_HEAD='0f49436feb0539ac3d78f50200d37216bcef5f3f';
 const NEWSNAME252_APP='9c486ad990955f4e1fd2f3173d51dbc362e0a618';
 export const RECOVERY251_HEAD='c24f1e6f755bbe9f4af66c35bb5ad3775441dbf6';
@@ -121,6 +123,18 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
     const newsName252Candidate={...expected,candidateHead:NEWSNAME252_HEAD,candidateTree,predecessor:RECOVERY251_HEAD,
       runtimeBlobs:{...runtimeBlobs,'app.js':NEWSNAME252_APP,'styles.css':'ff52ba84400cbdfcc2639f7b1fc1ad58f03b1452'}};
     for(const [file,pin] of Object.entries(newsName252Candidate.runtimeBlobs))assert.equal(ref(root,NEWSNAME252_HEAD+':'+file),pin,file);
+    // The draft guard changes only HTML. Select by committed shell, never by supplied bytes.
+    if(ref(root,'HEAD:index.html')===DRAFT252_INDEX){
+      const draftTree='bb8eb3b32d33239c496f78820bf0ec0c70a0d58e';
+      assert.equal(ref(root,DRAFT252_HEAD+'^{tree}'),draftTree);
+      assert.equal(ref(root,DRAFT252_HEAD+'^'),'1084e8f6651c55d4455cd7527beccb62791a83aa');
+      assert.equal(ref(root,'1084e8f6651c55d4455cd7527beccb62791a83aa^{tree}'),'166c560ec4517619b209a209009597ac932f69fd');
+      git(root,'merge-base','--is-ancestor',DRAFT252_HEAD,'HEAD');
+      const draft={...newsName252Candidate,candidateHead:DRAFT252_HEAD,candidateTree:draftTree,predecessor:NEWSNAME252_HEAD,
+        runtimeBlobs:{...newsName252Candidate.runtimeBlobs,'index.html':DRAFT252_INDEX}};
+      for(const [file,pin] of Object.entries(draft.runtimeBlobs))assert.equal(ref(root,DRAFT252_HEAD+':'+file),pin,file);
+      return verifyBytes(receipt??draft,draft,read);
+    }
     return verifyBytes(receipt??newsName252Candidate,newsName252Candidate,read);
   }
   if(blob===RECOVERY251_APP){
