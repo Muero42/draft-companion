@@ -2563,6 +2563,7 @@ function refreshSeasonLiveRoster({force=false,trigger='timer'}={}){
       const next={...c,season,players,playersLoadedAt,seasonRows:rows,rankedAvailable:available,availableDST,availableK};
       // Preserve object identity for equivalent live responses; never extend an existing result deadline.
       if(seasonSemanticIdentity([{...c.season,generated_at:null},c.players])===seasonSemanticIdentity([{...season,generated_at:null},players]))Object.assign(c,next);else lastDraftContext=next;
+      if(typeof regularNewsDisplay!=='undefined')regularNewsDisplay?.updateNames();
       refreshSeasonActualScores(season);
       void refreshSeasonWrMatchup(season);
       if(typeof refreshSeasonDecisionSources==='function')await refreshSeasonDecisionSources(season);
@@ -2636,6 +2637,7 @@ async function bootstrapSeasonWorkspace({force=false}={}){
     els.rosterSummary.innerHTML='';els.rosterSummary.style.display='none';
     els.rosterList.innerHTML=seasonLineupHtml(rows,season);
     lastDraftContext={id:LIVE_DRAFT_ID_2026,current:total,players,picks,mine,teams,rankedAvailable:available||[],availableDST,availableK,draftComplete:true,season,seasonRows:rows,specialTeamsModel:SEASON_SPECIAL_TEAMS_MODEL,historicalDraftAvailable:!!draft,playersLoadedAt:directory.fetchedAt};
+    if(typeof regularNewsDisplay!=='undefined')regularNewsDisplay?.updateNames();
     lastPostDraftPairs=[];
     refreshSeasonActualScores(season);
     void refreshSeasonWrMatchup(season);
@@ -5226,7 +5228,7 @@ function selectSnapshot(data,reader,now){
   if(!g){g={key,title:event.headline,url:event.sourceUrl,publishedAt:event.sourcePublishedAt,updatedAt:event.sourceUpdatedAt,players:[],reasons:[],conditional:false,reassuring:false};groups.set(key,g);}
   const meta=event.displayMetadata;
   const d=meta?.version===event.version&&meta.playerId===event.playerId?meta:null;
-  if(!g.players.some(p=>p.id===input.playerId))g.players.push({id:input.playerId,name:text(d?.name)||'Spieler '+input.playerId});
+  if(!g.players.some(p=>p.id===input.playerId))g.players.push({id:input.playerId,name:text(d?.name)});
   for(const signal of Array.isArray(d?.relevance?.signals)?d.relevance.signals:[]){const label=labels[signal?.type];if(label&&!g.reasons.includes(label))g.reasons.push(label);}
   g.conditional||=d?.relevance?.qualifiers?.conditional===true;
   g.reassuring||=d?.relevance?.qualifiers?.negatedOrReassuring===true;
@@ -5270,7 +5272,22 @@ async function fetchLocalFeed(fetcher,url){
  })(),new Promise((_,reject)=>{timer=setTimeout(()=>{abort.abort();reject(Error('TIMEOUT'));},4500);})]);}
  finally{clearTimeout(timer);abort.abort();}
 }
+function newsDirectoryName(id){
+ const c=typeof lastDraftContext==='undefined'?null:lastDraftContext;
+ if(!c?.season?.ok||!seasonDirectoryFresh({schema:'pitti.players.v1',players:c.players,fetchedAt:c.playersLoadedAt}))return '';
+ const row=c.players[id];
+ if(!row||(row.player_id!=null&&String(row.player_id)!==String(id)))return '';
+ const first=text(row.first_name).trim(),last=text(row.last_name).trim();
+ return text(row.full_name).trim()||(first&&last?first+' '+last:'');
+}
 function installAutomaticNewsDisplay({reader,append,load}){
+ const headings=new Map();
+ function updateNames(){
+  for(const [heading,players] of headings){
+   const title=players.map(p=>p.name||newsDirectoryName(p.id)||'Spieler '+p.id).join(' · ');
+   if(heading.textContent!==title)heading.textContent=title;
+  }
+ }
  let expiryTimer;
  const area=document.createElement('section');area.id='local-news-import';
  const status=document.createElement('p'),cards=document.createElement('div');area.append(status,cards);
@@ -5280,6 +5297,7 @@ function installAutomaticNewsDisplay({reader,append,load}){
  const controller=createFeedController({reader,append,load,render:s=>{
   clearTimeout(expiryTimer);
   if(s.inputs.length)expiryTimer=setTimeout(()=>controller.draw(),Math.max(1,Math.min(...s.inputs.map(i=>i.sourcePublishedAt+48*3600000-Date.now()+1))));
+  headings.clear();
   cards.replaceChildren();
   if(s.error && s.lastChecked===null){
    status.textContent=messages[s.error]+'. Der Feed konnte in dieser Sitzung noch nicht gelesen werden.';
@@ -5289,7 +5307,7 @@ function installAutomaticNewsDisplay({reader,append,load}){
   if(!s.groups.length)add(cards,'p','Keine zulässigen Meldungen innerhalb von 48 Stunden verfügbar.');
   for(const g of s.groups){
    const card=add(cards,'article','');card.className='notice';card.style.margin='10px 0';
-   add(card,'h3',g.players.map(p=>p.name).join(' · '));
+   headings.set(add(card,'h3',''),g.players);
    add(card,'strong',s.error?'Unbestätigt · gespeicherter Stand':'Unbestätigter Bericht · Bewertung offen');
    add(card,'p',g.title);
    const source=add(card,'p','Quelle: '),link=add(source,'a','ESPN ↗');link.href=g.url;link.target='_blank';link.rel='noopener noreferrer';
@@ -5300,8 +5318,9 @@ function installAutomaticNewsDisplay({reader,append,load}){
    add(technical,'p','REPORT_REQUIRES_EVALUATION · '+g.players.map(p=>p.name+': Sleeper '+p.id).join('; ')+'. Namensbasierte Zuordnung; Quellen-ID-Abgleich nicht für alle Spieler belegt.');
    add(technical,'p','Quellenaktualisierung: '+new Date(g.updatedAt).toLocaleString('de-DE')+' · Frischegrenze 48 Stunden.');
   }
+  updateNames();
  }});
- return controller;
+ return Object.assign(controller,{updateNames});
 }
 
 return {installAutomaticNewsDisplay,fetchLocalFeed};
