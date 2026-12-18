@@ -81,6 +81,19 @@
     <div class="section-head"><div><span class="step">2</span><h2>Draft verbinden</h2></div></div>
     <label for="draftInput">Sleeper-Draft-Link oder Draft-ID</label>
     <textarea id="draftInput" rows="1" inputmode="url" name="draft-link" placeholder="https://sleeper.app/draft/nfl/…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" aria-label="Sleeper-Draft-Link oder Draft-ID"></textarea>
+    <script>
+      // Module startup restores the saved draft ID before DOMContentLoaded.
+      {
+        const input = document.getElementById('draftInput');
+        const placeholder = input.placeholder;
+        input.readOnly = true;
+        input.placeholder = 'Draft-Eingabe wird vorbereitet …';
+        document.addEventListener('DOMContentLoaded', () => {
+          input.readOnly = false;
+          input.placeholder = placeholder;
+        }, {once:true});
+      }
+    </script>
     <div class="live-only live-lock"><b>LIVE-Konfiguration gesperrt</b><p class="tiny live-setup-copy">Dieselbe Decision Engine wie im Mock. Expertenpanel, Strategie, Managerprofile und Stresstest bleiben unverändert; hier werden sie nicht versehentlich bearbeitet.</p><div id="liveLockStatus" class="notice">Live-Ansicht bereit.</div></div>
     <div class="live-only preview-box"><b>Read-only Live-Vorschau</b><p class="tiny">Spielt einen bereits eingefrorenen Entscheidungspunkt mit der echten LIVE-Engine ab. Keine Forecast-/Decision-Fixtures werden geschrieben.</p><div class="two"><div><label for="livePreviewCutoff">Gespeicherter Entscheidungspunkt</label><select id="livePreviewCutoff"></select></div><button id="livePreviewBtn" class="secondary" type="button">Vorschau laden</button></div><button id="livePreviewExitBtn" class="secondary" type="button" hidden>Echte Live-Verbindung verwenden</button><div id="livePreviewStatus" class="notice">Vorschau inaktiv.</div></div>
     <div class="three mock-only">
