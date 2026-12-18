@@ -210,6 +210,24 @@
 
   <details class="card advanced-card">
     <summary>⚙️ Erweitert</summary>
+    <div class="advanced-section">
+      <button type="button" class="secondary" id="startBuildCheck" data-html-build="1084e8f6651c55d4455cd7527beccb62791a83aa" aria-controls="startBuildResult">Startdateien prüfen</button>
+      <output id="startBuildResult" class="tiny" aria-live="polite"></output>
+      <script>
+        // Keep the manual check usable even when an older module has no marker.
+        document.getElementById('startBuildCheck').addEventListener('click', function () {
+          const build = value => /^[0-9a-f]{40}$/.test(value) ? value : null;
+          const html = build(this.dataset.htmlBuild);
+          const js = build(this.dataset.jsBuild);
+          const label = value => value ? value.slice(0, 12) : 'unbekannt';
+          const result = !html || !js ? 'Abgleich nicht möglich.'
+            : html === js ? 'Beide Startdateien haben denselben Quellstand.'
+            : 'Gemischter Start. Die Quellstände unterscheiden sich.';
+          document.getElementById('startBuildResult').textContent =
+            result + ' HTML ' + label(html) + ' · JavaScript ' + label(js);
+        });
+      </script>
+    </div>
     <div class="advanced-section" data-season-only><h3>Season-Daten und Details</h3><button id="seasonDiagnosticCopyBtn" class="secondary" type="button">Daten-Diagnose kopieren</button>
     <button id="seasonAcquisitionAuditBtn" class="secondary" type="button">Akquisition gezielt diagnostizieren</button>
     <button id="seasonAcquisitionCopyBtn" class="secondary" type="button" disabled>Akquisitionsdiagnose kopieren</button>
