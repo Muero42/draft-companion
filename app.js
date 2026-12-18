@@ -6486,7 +6486,12 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
     }
     if(retryAfterUntil>now){completionNote='FantasyPros Rate Limit · erneuter Versuch nach Retry-After.';return{ok:false,skipped:'retry-after'};}
     if(auto&&sameContext&&attempt&&now-attempt<SEASON_RANKING_RETRY_MS){completionNote='Automatischer Ranking-Refresh nach letztem Versuch vorübergehend gedrosselt.';return{ok:false,skipped:'retry-throttle'};}
-    const publicPromise=fetch('/api/weekly-public-evidence?season='+season+'&week='+week,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+    // Bound the optional feed through JSON body completion so a stalled stream
+    // cannot keep both manual refresh buttons waiting on this Weekly run.
+    const publicPromise=(async()=>{
+      try{return await jf('/api/weekly-public-evidence?season='+season+'&week='+week,'Weekly Public Evidence',10000);}
+      catch{return null;}
+    })();
         persistSeasonWeeklyMetadata('pitti.weekly-evidence.v2.lastAttempt',now);
     const responses=await Promise.allSettled(SEASON_PROJECTION_POSITIONS.map(async position=>{
       // FantasyPros documents `week` as the projections endpoint's weekly selector.
