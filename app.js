@@ -27,6 +27,34 @@ const WATCHER_BASE_URL='https://pitti-watcher.tim-muero.workers.dev';
 const S='https://api.sleeper.app/v1';
 const SEASON_LEAGUE_ID_KEY='v118_seasonLeagueId',SEASON_USER_ID_KEY='v118_seasonUserId';
 function sleeperPlayerRow(pid,players){const p=players?.[String(pid)]||{};return{id:String(pid),name:p.full_name||[p.first_name,p.last_name].filter(Boolean).join(' ')||String(pid),pos:p.position||'',team:p.team||'FA',searchRank:Number(p.search_rank),injury:p.injury_status||null,availability:{status:p.status,active:p.active,activePresent:Object.hasOwn(p,'active'),injuryStatus:p.injury_status,injuryPresent:Object.hasOwn(p,'injury_status')},bye:p.bye_week||null,yearsExp:Number.isFinite(Number(p.years_exp))?Number(p.years_exp):null};}
+// Six teams, one week per round. Never infer a fantasy bye from NFL schedules.
+function seasonOpeningKey(s){
+  const l=s?.league,a=l?.settings;
+  if(a?.playoff_teams!==6||a.playoff_round_type!==0||a.playoff_week_start!==15||![14,15].includes(a.leg)||l.sport!=='nfl'||!/^\d{4}$/.test(l.season)||l.league_id!==s.league_id)return null;
+  return JSON.stringify([s.league_id,l.season,s.roster_id,s.user_id,s.generated_at]);
+}
+function seasonOpeningResult(s,bracket,matchups){
+  if(!Array.isArray(bracket)||!Array.isArray(matchups)||!bracket.every(g=>Number.isInteger(g?.m)&&g.m>0&&[1,2,3].includes(g.r))||
+     new Set(bracket.map(g=>g.m)).size!==bracket.length)return 'UNKNOWN';
+  const first=bracket.filter(g=>g.r===1),finals=bracket.filter(g=>g.p===1);
+  if(bracket.filter(g=>g.r===2&&g.p==null).length!==2||first.length!==2||first.some(g=>g.p!=null)||finals.length!==1||finals[0].r!==3)return 'UNKNOWN';
+  const final=finals[0],semis=[final.t1_from?.w,final.t2_from?.w].map(id=>bracket.find(g=>g.m===id));
+  if(final.t1!=null||final.t2!=null||semis[0]===semis[1]||semis.some(g=>g?.r!==2||g.p!=null||g.t1_from!=null||g.t2!==null))return 'UNKNOWN';
+  const seeded=semis.map(g=>g.t1),ids=[...first.flatMap(g=>[g.t1,g.t2]),...seeded];
+  if(new Set(ids).size!==6||!ids.every(id=>Number.isInteger(id)&&id>0&&s.league_rosters.some(r=>r.roster_id===id)))return 'UNKNOWN';
+  const own=matchups.filter(x=>x?.roster_id===s.roster_id);
+  if(own.length!==1)return 'UNKNOWN';
+  const match=own[0].matchup_id;
+  if(seeded.includes(s.roster_id)&&match===null)return 'BYE';
+  return Number.isInteger(match)&&match>0&&first.some(g=>[g.t1,g.t2].includes(s.roster_id))?'ACTIVE':'UNKNOWN';
+}
+function seasonOpeningNotice(s){
+  const key=seasonOpeningKey(s);
+  if(!key||seasonEvidenceContext(s).week!==15)return '';
+  const result=s.openingRound?.key===key&&s.my_roster?.roster_id===s.roster_id&&s.my_roster?.owner_id===s.user_id?s.openingRound.result:'UNKNOWN';
+  if(result==='ACTIVE')return '';
+  return result==='BYE'?'W16 zuerst · W15 ist dein Playoff-Freilos. Kein Wechsel oder Gebot für W15.':'W15 · Playoff-Paarung nicht bestätigt. Kein Wechsel oder Gebot. Kader aktualisieren.';
+}
 async function fetchSeasonLeagueState(draft){
   let draftMeta=(draft&&draft.draft_id)?draft:null;
   const persistedLeague=String(store.text(SEASON_LEAGUE_ID_KEY,'')||'').trim(),persistedUser=String(store.text(SEASON_USER_ID_KEY,'')||'').trim();
@@ -77,6 +105,16 @@ async function fetchSeasonLeagueState(draft){
   const faabBudget=Number(league?.settings?.waiver_budget||0);
   for(const rr of league_rosters)rr.faab_remaining=faabBudget>0?Math.max(0,faabBudget-rr.waiver_budget_used):null;
   const state={ok:true,league_id:leagueId,user_id:userId,roster_id:roster.roster_id,generated_at:Date.now(),league,my_roster:roster,rosters,league_rosters,users:Array.isArray(users)?users:[],faab_budget:faabBudget,transaction_round:transactionRound,transactions,my_starters:roster.starters||[],my_players:roster.players||[],my_reserve:roster.reserve||[],ownership,source:'Sleeper direct'};
+  // Sleeper league leg can lag NFL week at the playoff transition. Use the actual
+  // opening-week matchup and bracket; presentation still requires NFL week 15.
+  const key=league?.settings?.playoff_week_start===15&&seasonOpeningKey(state);
+  if(key){
+    const read=path=>jf(S+'/league/'+encodeURIComponent(leagueId)+'/'+path+'?_='+bust,'Sleeper Playoffs',3000);
+    try{
+      const [bracket,matchups]=await Promise.all([read('winners_bracket'),read('matchups/15')]);
+      state.openingRound={key,result:seasonOpeningResult(state,bracket,matchups)};
+    }catch{state.openingRound={key,result:'UNKNOWN'};}
+  }
   try{store.setText('v118_seasonLeagueState',JSON.stringify({generated_at:state.generated_at,league_id:leagueId,faab_budget:faabBudget,transaction_round:transactionRound,rosters:league_rosters,transactions:transactions.map(t=>({transaction_id:t.transaction_id,type:t.type,status:t.status,roster_ids:t.roster_ids,settings:t.settings,adds:t.adds,drops:t.drops,created:t.created}))}));}catch{}
   return state;
 }
@@ -4073,6 +4111,8 @@ function renderRosterFaAudit(rows,rankedAvailable,draftComplete,opts={render:tru
   }
   const surfaced=pairs.filter(x=>x.action!=='HOLD').slice(0,5);lastPostDraftPairs=pairs.slice(0,20);lastPostDraftPairs.advisoryContext=lastDraftContext;lastPostDraftPairs.diagnosticBinding=diagnosticBinding;
   if(!opts.render){if(els.rosterFaStatus){els.rosterFaStatus.style.display='none';}if(els.rosterFaList){els.rosterFaList.style.display='none';els.rosterFaList.innerHTML='';}return;}
+  const opening=lastDraftContext?.season?.openingRound&&seasonOpeningNotice(lastDraftContext?.season);
+  if(opening){els.rosterFaStatus.className='notice';els.rosterFaStatus.textContent=opening;els.rosterFaList.innerHTML='';return;}
   const panelAge=Number(store.get('v7_lastRankingUpdate',0)),adpAge=Number(adpMeta.updated||0);
   const provenance=`Panel ${panelAge?new Date(panelAge).toLocaleString('de-DE'):'Zeit unbekannt'} · Sleeper-ADP ${adpAge?new Date(adpAge).toLocaleString('de-DE'):'Zeit unbekannt'} · Research Cache append-only`;
   els.rosterFaStatus.className=`notice ${surfaced.some(x=>x.action==='CLEAR ADD')?'warn':'ok'}`;
@@ -4199,10 +4239,11 @@ function renderSeasonDstPlanner(c,now=Date.now()){
     const matchup=opponent?esc(name)+' gegen '+esc(baseline.opponent):'Spielpaarung nicht bestätigt – aktueller Spielkontext für W'+week+' fehlt oder ist unklar.';
     return matchup+(baseline.missing.includes('verifizierte D/ST-Projektion')?' · Verifizierte D/ST-Projektion fehlt.':'');
   }
+  const opening=c.season?.openingRound&&seasonOpeningNotice(c.season);
   const third=plan.week+3;
-  const kickoffNote=third<=18?'<details class="notice" open><summary><b>WEEK '+third+' · VORAUSPLANUNG 3'+(third===playoffStart?' · Playoff-Auftakt':'')+'</b></summary>'+
+  const kickoffNote=!opening&&third<=18?'<details class="notice" open><summary><b>WEEK '+third+' · VORAUSPLANUNG 3'+(third===playoffStart?' · Playoff-Auftakt':'')+'</b></summary>'+
     '<div>Nur Spielplan · '+schedule(third,plan.current?seasonDstEvidence(plan.current.p,c.season,third,now):null)+'</div></details>':'';
-  return header+plan.horizons.map(h=>'<details class="notice" open><summary><b>WEEK '+h.week+' · '+(h.week===plan.week?'JETZT':'VORAUSPLANUNG')+(h.week===playoffStart?' · Playoff-Auftakt':'')+'</b></summary>'+(h.baseline?'<div class="tiny">Roster-D/ST · '+esc(h.baseline.marketContext||'Marktlinie nicht verfügbar')+'</div>':'')+(h.decisions.some(d=>Number.isFinite(d.net))?h.decisions.filter(d=>Number.isFinite(d.net)).slice(0,8).map(d=>'<article class="coach trade-offer-card"><b>'+esc(d.status)+' · '+esc(d.p.name)+'</b><div>W'+h.week+' · '+(d.evidence.available?esc(d.evidence.opponent)+' · '+d.evidence.projection+' Pkt · '+esc(d.evidence.source)+' · '+esc(new Date(d.evidence.verifiedAt).toISOString()):'Evidence fehlt: '+esc(d.evidence.missing.join(', ')))+'</div><div>'+esc(d.missing.length?d.missing.join(' · '):'Netto-Vorteil '+d.net.toFixed(2)+' Pkt; Schwelle '+d.threshold)+'</div><div>'+esc(d.capacity.legal?(d.capacity.drop?'Erforderlicher DROP: '+d.capacity.drop.p.name:'Kein DROP; freier aktiver Platz')+' · Kapazitätskosten '+d.capacity.cost.toFixed(2)+' Pkt':d.capacity.reason)+'</div><div class="tiny">'+esc(d.evidence.marketContext||'Marktlinie nicht verfügbar')+' · '+esc(d.evidence.optional)+'</div></article>').join(''):'<div>MONITOR · '+schedule(h.week,h.baseline)+' · Kein vollständiger legaler D/ST-Vergleich.</div>')+'</details>').join('')+kickoffNote+'<div class="tiny">Nur Entscheidungshilfe. Vor Erwerb erneut prüfen; keine automatische Transaktion. STASH hält den aktuellen D/ST und kostet einen zusätzlichen aktiven Platz (0,5 Pkt pro Vorlaufwoche plus verifizierter Lineup-Verlust).</div>';
+  return header+plan.horizons.filter(h=>!opening||h.week!==plan.week).map(h=>'<details class="notice" open><summary><b>WEEK '+h.week+' · '+(h.week===plan.week?'JETZT':'VORAUSPLANUNG')+(h.week===playoffStart?' · Playoff-Auftakt':'')+'</b></summary>'+(h.baseline?'<div class="tiny">Roster-D/ST · '+esc(h.baseline.marketContext||'Marktlinie nicht verfügbar')+'</div>':'')+(h.decisions.some(d=>Number.isFinite(d.net))?h.decisions.filter(d=>Number.isFinite(d.net)).slice(0,8).map(d=>'<article class="coach trade-offer-card"><b>'+esc(d.status)+' · '+esc(d.p.name)+'</b><div>W'+h.week+' · '+(d.evidence.available?esc(d.evidence.opponent)+' · '+d.evidence.projection+' Pkt · '+esc(d.evidence.source)+' · '+esc(new Date(d.evidence.verifiedAt).toISOString()):'Evidence fehlt: '+esc(d.evidence.missing.join(', ')))+'</div><div>'+esc(d.missing.length?d.missing.join(' · '):'Netto-Vorteil '+d.net.toFixed(2)+' Pkt; Schwelle '+d.threshold)+'</div><div>'+esc(d.capacity.legal?(d.capacity.drop?'Erforderlicher DROP: '+d.capacity.drop.p.name:'Kein DROP; freier aktiver Platz')+' · Kapazitätskosten '+d.capacity.cost.toFixed(2)+' Pkt':d.capacity.reason)+'</div><div class="tiny">'+esc(d.evidence.marketContext||'Marktlinie nicht verfügbar')+' · '+esc(d.evidence.optional)+'</div></article>').join(''):'<div>MONITOR · '+schedule(h.week,h.baseline)+' · Kein vollständiger legaler D/ST-Vergleich.</div>')+'</details>').join('')+kickoffNote+'<div class="tiny">Nur Entscheidungshilfe. Vor Erwerb erneut prüfen; keine automatische Transaktion. STASH hält den aktuellen D/ST und kostet einen zusätzlichen aktiven Platz (0,5 Pkt pro Vorlaufwoche plus verifizierter Lineup-Verlust).</div>';
 }
 const SPECIAL_TEAMS_W1_BASELINE_EXPIRES_AT=Date.parse('2026-09-08T12:00:00Z');
 function historicalSpecialTeamsBaselineAllowed({week,now}={}){
@@ -4261,6 +4302,15 @@ function renderWaiverWorkspace(draftComplete){
     return;
   }
   const c=lastDraftContext,revision=seasonRenderRevision,deadline=seasonDecisionDeadline(c,Date.now()),storedCount=lastPostDraftPairs.length,currentPairs=seasonWaiverCurrentPairs(lastPostDraftPairs);
+  const opening=c?.season?.openingRound&&seasonOpeningNotice(c?.season);
+  if(opening){
+    const planning=renderSpecialTeamsBoard();
+    if(c!==lastDraftContext||revision!==seasonRenderRevision||Date.now()>=deadline||research!==seasonWaiverResearchIdentity()){els.waiverList.innerHTML='';els.waiverStatus.textContent='Bewertung überholt.';return;}
+    els.waiverStatus.className='notice';
+    els.waiverStatus.textContent=opening;
+    els.waiverList.innerHTML=planning;
+    return;
+  }
   const candidates=currentPairs.filter(x=>x.action!=='HOLD'&&x.freshEvidencePresent&&x.score>0).slice(0,8).map(x=>({...x,market:waiverMarketSummary(x,lastDraftContext?.players)}));
   const q=candidates.map(x=>({...x,displayAction:x.action==='CLEAR ADD'&&x.market.sufficient&&!x.market.overMarket?'CLEAR ADD':'WATCH'}));
   els.waiverStatus.className=`notice ${q.some(x=>x.displayAction==='CLEAR ADD')?'warn':'ok'}`;
