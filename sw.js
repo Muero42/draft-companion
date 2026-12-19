@@ -108,7 +108,13 @@ self.addEventListener('fetch',e=>{
       return response;
     }catch{
       const cache=await caches.open(CACHE);
-      return(await cache.match(key))||Response.error();
+      const hit=await cache.match(key);
+      if(!hit)return Response.error();
+      if(e.request.mode!=='navigate')return hit;
+      // Mark this navigation only. Leave cached bytes and metadata untouched.
+      const headers=new Headers(hit.headers);
+      headers.append('Server-Timing','pitti-shell-fallback');
+      return new Response(hit.body,{status:hit.status,statusText:hit.statusText,headers});
     }
   })());
 });
