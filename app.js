@@ -111,8 +111,15 @@ async function fetchSeasonLeagueState(draft){
   if(key){
     const read=path=>jf(S+'/league/'+encodeURIComponent(leagueId)+'/'+path+'?_='+bust,'Sleeper Playoffs',3000);
     try{
-      const [bracket,matchups]=await Promise.all([read('winners_bracket'),read('matchups/15')]);
+      const [bracket,matchups]=await Promise.all([read('winners_bracket').catch(()=>null),read('matchups/15')]);
+      const own=Array.isArray(matchups)?matchups.filter(x=>x?.roster_id===state.roster_id):[];
+      const row=own.length===1?own[0]:null;
       state.openingRound={key,result:seasonOpeningResult(state,bracket,matchups)};
+      if(row&&Array.isArray(row.starters)&&[row.week,row.round].every(w=>w==null||Number(w)===15)&&
+         (row.league_id==null||row.league_id===leagueId)&&(row.owner_id==null||row.owner_id===userId)&&
+         (row.season==null||String(row.season)===String(league.season))){
+        state.openingRound.starters=row.starters.slice();
+      }
     }catch{state.openingRound={key,result:'UNKNOWN'};}
   }
   try{store.setText('v118_seasonLeagueState',JSON.stringify({generated_at:state.generated_at,league_id:leagueId,faab_budget:faabBudget,transaction_round:transactionRound,rosters:league_rosters,transactions:transactions.map(t=>({transaction_id:t.transaction_id,type:t.type,status:t.status,roster_ids:t.roster_ids,settings:t.settings,adds:t.adds,drops:t.drops,created:t.created}))}));}catch{}
@@ -142,16 +149,42 @@ function seasonSlotEligible(slot,pos){
   return false;
 }
 function seasonStarterSlotMap(season){return new Map(seasonStarterSlotDefs(season).map(x=>[x.pid,x]));}
+// An explicit zero occupies its slot. Never compact the array before assigning FLEX positions.
+function seasonOpeningLineup(s,rows){
+  if(seasonEvidenceContext(s).week!==15)return null;
+  const round=s.openingRound,roster=s.my_roster;
+  const unknown={slots:[],message:'W15 · Wochenaufstellung nicht bestätigt. Kader aktualisieren.'};
+  if(!seasonLiveAuthority(s)||!round.key||round.key!==seasonOpeningKey(s)||roster?.owner_id!==s.user_id||
+     roster.roster_id!==s.roster_id||!s.league_rosters.some(r=>r.roster_id===s.roster_id&&r.owner_id===s.user_id))return unknown;
+  const positions=s.league.roster_positions.filter(slot=>!SLEEPER_NON_STARTER_SLOTS.has(slot));
+  const slots=round.starters;
+  if(!positions.length||!Array.isArray(slots)||slots.length!==positions.length)return unknown;
+  const seen=new Set();
+  for(const [i,id] of slots.entries()){
+    if(id==='0')continue;
+    const player=rows.find(x=>String(x.p.id)===id),owner=s.ownership[id];
+    if(typeof id!=='string'||!id||seen.has(id)||player?.seasonStatus!=='ACTIVE'||owner?.roster_id!==s.roster_id||
+       owner.reserve||owner.taxi||!seasonSlotEligible(positions[i],player.p.pos))return unknown;
+    seen.add(id);
+  }
+  const count=seen.size?seen.size+' von '+slots.length+' Startplätzen belegt':'Keine Starter eingesetzt';
+  const bye=round.result==='BYE';
+  return {slots,positions,count,bye,message:bye?'W15 · Playoff-Freilos. '+count+'. W16 separat vorbereiten.':
+    round.result!=='ACTIVE'?'W15 · Playoff-Paarung nicht bestätigt. Kader aktualisieren.':
+    seen.size<slots.length?'W15 · '+count+'. Aufstellung in Sleeper prüfen.':''};
+}
 function seasonLineupHtml(rows,season){
-  const byId=new Map(rows.map(x=>[String(x.p.id),x])),starters=(season?.my_roster?.starters||season?.my_starters||[]).map(String).filter(x=>x&&x!=='0');
-  const slotMap=seasonStarterSlotMap(season),starterSet=new Set(starters),active=rows.filter(x=>x.seasonStatus!=='RESERVE'&&x.seasonStatus!=='TAXI'),bench=active.filter(x=>!starterSet.has(String(x.p.id))),reserve=rows.filter(x=>x.seasonStatus==='RESERVE');
+  const opening=season?.openingRound&&seasonOpeningLineup(season,rows);
+  const byId=new Map(rows.map(x=>[String(x.p.id),x])),starters=(opening?.slots||season?.my_roster?.starters||season?.my_starters||[]).map(String).filter(x=>x&&x!=='0');
+  const slotMap=opening?new Map(opening.slots.map((id,i)=>[id,{slot:opening.positions[i]}])):seasonStarterSlotMap(season),starterSet=new Set(starters),active=rows.filter(x=>x.seasonStatus!=='RESERVE'&&x.seasonStatus!=='TAXI'),bench=active.filter(x=>!starterSet.has(String(x.p.id))),reserve=rows.filter(x=>x.seasonStatus==='RESERVE');
   const slotClass=(slot,playerPos='')=>{const s=String(slot||'').toUpperCase(),p=String(playerPos||'').toUpperCase();if(s==='FLEX')return'flex-wrt';if(s==='WRRB_FLEX')return'flex-wr';if(s==='REC_FLEX')return'flex-wt';if(s==='SUPER_FLEX')return'flex-super';if(s==='BN'||s==='IR'||s==='TAXI')return s.toLowerCase();if(s==='DEF'||s==='DST')return'dst';if(['QB','RB','WR','TE','K'].includes(s))return s.toLowerCase();return ['QB','RB','WR','TE','K'].includes(p)?p.toLowerCase():'slot-neutral';};
   const display=seasonDisplayContext(season),models=new Map(rows.map(x=>[String(x.p.id),seasonRosterDisplayModel(x,display)]));
   const row=(x,label,alt='',slot='')=>seasonRosterCardHtml(models.get(String(x.p.id)),label||x.p.pos,slotClass(slot||label,x.p.pos));
   let html=seasonDirectCompareHtml(rows,season)+'<div class="lineup-section-title">STARTER</div>';
   for(const pid of starters){const x=byId.get(pid),slot=slotMap.get(pid)?.slot;if(x)html+=row(x,seasonSlotLabel(slot,x.p.pos),'',slot);}
-  if(!starters.length)html+='<div class="notice warn">Sleeper-Starter noch nicht verfügbar; Kader ist geladen.</div>';
-  html+='<div class="lineup-section-title">BENCH</div>'+bench.map(x=>row(x,'BN','','BN')).join('');
+  if(opening?.message)html+='<div class="notice">'+esc(opening.message)+'</div>';
+  else if(!starters.length)html+='<div class="notice warn">Sleeper-Starter noch nicht verfügbar; Kader ist geladen.</div>';
+  html+='<div class="lineup-section-title">'+(opening&&!opening.positions?'KADER':'BENCH')+'</div>'+bench.map(x=>row(x,'BN','','BN')).join('');
   const taxi=rows.filter(x=>x.seasonStatus==='TAXI');if(taxi.length)html+='<div class="lineup-section-title">TAXI</div>'+taxi.map(x=>row(x,'TAXI','','TAXI')).join('');
   if(reserve.length)html+='<div class="lineup-section-title">RESERVE / IR</div>'+reserve.map(x=>row(x,'IR','','IR')).join('');
   const detail=$('seasonRosterProvenance');if(detail)detail.textContent=JSON.stringify([...models.values()].map(m=>({player:m.name,projection:{sourceId:m.provenance.projection.sourceId,sourceUrl:m.provenance.projection.sourceUrl,verifiedAt:m.provenance.projection.verifiedAt,status:m.provenance.projection.status},rank:{sourceId:m.provenance.rank.sourceId,sourceUrl:m.provenance.rank.sourceUrl,verifiedAt:m.provenance.rank.verifiedAt,status:m.provenance.rank.status},game:seasonRosterGameProvenance(m.provenance.game),matchup:m.provenance.matchup,role:m.provenance.role,actual:m.actual})),null,2);
@@ -1128,7 +1161,9 @@ function weeklyEvidencePersistenceDiagnostic(){
 function startSitCompletionDiagnostic({season,week}={}){
   const context=typeof lastDraftContext==='undefined'?null:lastDraftContext,seasonState=context?.season,rows=Array.isArray(context?.seasonRows)?context.seasonRows:[],optimizer=globalThis.PittiLineupStartSitV2;
   if(!seasonState||!rows.length||!optimizer)return{status:'UNAVAILABLE',primaryIncompletionReason:!optimizer?'START_SIT_MODULE_MISSING':!seasonState?'SEASON_STATE_UNAVAILABLE':'ROSTER_ROWS_UNAVAILABLE'};
-  const starterGeometry=(seasonState.league?.roster_positions||[]).map((slot,index)=>({slot:String(slot).replace('WRRB_FLEX','W/R').replace('REC_FLEX','W/T').replace('DEF','DST'),playerId:String(seasonState.my_roster?.starters?.[index]||'')})).filter(row=>['QB','RB','WR','TE','FLEX','W/R','W/T','SUPER_FLEX'].includes(row.slot)),slots=starterGeometry.map(row=>row.slot),active=rows.filter(row=>!['RESERVE','IR','TAXI'].includes(row.seasonStatus)),weeklyValues=seasonWeeklyEvidenceValueMap(active,seasonState,week),values=weeklyValues.values,weekly=store.get(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),asOf=weekly?.lastSuccessAt?(Number.isFinite(weekly.lastSuccessAt)&&Number.isFinite(new Date(weekly.lastSuccessAt).getTime())?new Date(weekly.lastSuccessAt).toISOString():null):null,evidence=optimizer.adaptEvidence({week,scoring:'HALF_PPR',source:'FantasyPros weekly projection + selected PITTI weekly ranks',as_of:asOf,players:values},{week,now:Date.now()}),result=optimizer.evaluate({roster:active,evidence,week,slots,currentAssignments:starterGeometry.map((row,slotIndex)=>({...row,slotIndex})),now:Date.now()}),skill=active.filter(row=>WEEKLY_PROJECTION_POSITIONS.includes(String(row.p?.pos||'').toUpperCase())),missingProjection=skill.filter(row=>values[String(row.p?.id)]?.lineup_eligible!==false&&values[String(row.p?.id)]?.projection_status!=='VERIFIED'),missingRank=skill.filter(row=>values[String(row.p?.id)]?.lineup_eligible===true&&values[String(row.p?.id)]?.projection_available===true&&values[String(row.p?.id)]?.rank_available!==true),assignments=result?.lineup?.assignments||[],unfilledSlots=assignments.filter(row=>!row.player).map(row=>row.slot),optimizerComplete=result?.lineup?.complete===true,liveAuthority=seasonLiveAuthority(seasonState),consumerComplete=optimizerComplete&&liveAuthority;
+  const opening=seasonState.openingRound&&seasonOpeningLineup(seasonState,rows);
+  if(opening?.message)return{status:'UNAVAILABLE',primaryIncompletionReason:opening.bye?'PLAYOFF_BYE':'WEEKLY_LINEUP_UNCONFIRMED'};
+  const starterGeometry=(opening?.positions||seasonState.league?.roster_positions||[]).map((slot,index)=>({slot:String(slot).replace('WRRB_FLEX','W/R').replace('REC_FLEX','W/T').replace('DEF','DST'),playerId:String((opening?.slots||seasonState.my_roster?.starters)?.[index]||'')})).filter(row=>['QB','RB','WR','TE','FLEX','W/R','W/T','SUPER_FLEX'].includes(row.slot)),slots=starterGeometry.map(row=>row.slot),active=rows.filter(row=>!['RESERVE','IR','TAXI'].includes(row.seasonStatus)),weeklyValues=seasonWeeklyEvidenceValueMap(active,seasonState,week),values=weeklyValues.values,weekly=store.get(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),asOf=weekly?.lastSuccessAt?(Number.isFinite(weekly.lastSuccessAt)&&Number.isFinite(new Date(weekly.lastSuccessAt).getTime())?new Date(weekly.lastSuccessAt).toISOString():null):null,evidence=optimizer.adaptEvidence({week,scoring:'HALF_PPR',source:'FantasyPros weekly projection + selected PITTI weekly ranks',as_of:asOf,players:values},{week,now:Date.now()}),result=optimizer.evaluate({roster:active,evidence,week,slots,currentAssignments:starterGeometry.map((row,slotIndex)=>({...row,slotIndex})),now:Date.now()}),skill=active.filter(row=>WEEKLY_PROJECTION_POSITIONS.includes(String(row.p?.pos||'').toUpperCase())),missingProjection=skill.filter(row=>values[String(row.p?.id)]?.lineup_eligible!==false&&values[String(row.p?.id)]?.projection_status!=='VERIFIED'),missingRank=skill.filter(row=>values[String(row.p?.id)]?.lineup_eligible===true&&values[String(row.p?.id)]?.projection_available===true&&values[String(row.p?.id)]?.rank_available!==true),assignments=result?.lineup?.assignments||[],unfilledSlots=assignments.filter(row=>!row.player).map(row=>row.slot),optimizerComplete=result?.lineup?.complete===true,liveAuthority=seasonLiveAuthority(seasonState),consumerComplete=optimizerComplete&&liveAuthority;
   const primaryIncompletionReason=consumerComplete?null:result?.status==='UNAVAILABLE'?result.reason:!optimizerComplete?'UNFILLED_LEGAL_STARTER_SLOTS':!liveAuthority?'LIVE_SEASON_AUTHORITY_UNAVAILABLE':'UNKNOWN_INCOMPLETE_REASON';
   return{status:consumerComplete?'COMPLETE':'INCOMPLETE',optimizerStatus:result?.status||'UNAVAILABLE',optimizerReason:result?.reason||null,optimizerComplete,liveSeasonAuthority:liveAuthority,consumerComplete,primaryIncompletionReason,slots,filledSlotCount:assignments.filter(row=>row.player).length,unfilledSlots,activeSkillCount:skill.length,projectionUsableCount:skill.length-missingProjection.length,missingProjectionCount:missingProjection.length,missingProjectionPositions:Object.fromEntries(WEEKLY_PROJECTION_POSITIONS.map(position=>[position,missingProjection.filter(row=>row.p?.pos===position).length])),missingRankCount:missingRank.length};
 }
@@ -3818,7 +3853,16 @@ function renderRosterBenchAudit(rows,players,current,draftComplete){
   if(!els.rosterBenchStatus||!els.rosterBenchList)return;
   if(!draftComplete){els.rosterBenchStatus.className='notice';els.rosterBenchStatus.textContent='Aufstellungsanalyse wird nach Draftabschluss aktiv.';els.rosterBenchList.innerHTML='';return;}
   const season=lastDraftContext?.season,week=seasonEvidenceContext(season).week,optimizer=globalThis.PittiLineupStartSitV2,contextApi=globalThis.PittiGameContextV1;
-  const starterGeometry=(season?.league?.roster_positions||[]).map((slot,index)=>({slot:String(slot).replace('WRRB_FLEX','W/R').replace('REC_FLEX','W/T').replace('DEF','DST'),playerId:String(season?.my_roster?.starters?.[index]||'')})).filter(x=>['QB','RB','WR','TE','FLEX','W/R','W/T','SUPER_FLEX'].includes(x.slot)),slots=starterGeometry.map(x=>x.slot);
+  const opening=season?.openingRound&&seasonOpeningLineup(season,rows);
+  if(opening?.message){
+    els.rosterBenchStatus.className='notice';
+    els.rosterBenchStatus.textContent='Start/Sit · '+opening.message;
+    els.rosterBenchList.innerHTML='';
+    const details=typeof $==='function'?$('seasonOptimizerDetails'):null;
+    if(details)details.textContent='';
+    return;
+  }
+  const starterGeometry=(season?.league?.roster_positions||[]).filter(slot=>!opening||!SLEEPER_NON_STARTER_SLOTS.has(slot)).map((slot,index)=>({slot:String(slot).replace('WRRB_FLEX','W/R').replace('REC_FLEX','W/T').replace('DEF','DST'),playerId:String(opening?opening.slots[index]:season?.my_roster?.starters?.[index]||'')})).filter(x=>['QB','RB','WR','TE','FLEX','W/R','W/T','SUPER_FLEX'].includes(x.slot)),slots=starterGeometry.map(x=>x.slot);
   const active=rows.filter(x=>!['RESERVE','IR','TAXI'].includes(x.seasonStatus)),weeklyValues=seasonWeeklyEvidenceValueMap(active,season,week),values=weeklyValues.values,gameValid=weeklyValues.gameValid;
   const weekly=store.get(globalThis.PittiWeeklyEvidenceV2?.CACHE_KEY||'pitti.weekly-evidence.v2.current',null),asOf=weekly?.lastSuccessAt?(Number.isFinite(weekly.lastSuccessAt)&&Number.isFinite(new Date(weekly.lastSuccessAt).getTime())?new Date(weekly.lastSuccessAt).toISOString():null):null;
   const evidence=optimizer?.adaptEvidence?.({week,scoring:'HALF_PPR',source:'FantasyPros weekly projection + current-week Half-PPR ECR',as_of:asOf,players:values},{week,now:Date.now()}),currentAssignments=starterGeometry.map((x,slotIndex)=>({...x,slotIndex}));
