@@ -4335,7 +4335,20 @@ function renderWaiverWorkspace(draftComplete){
   const heading=q.some(x=>x.displayAction==='CLEAR ADD')?'JETZT ENTSCHEIDEN':q.length?'BEOBACHTEN':advisory?'RECHERCHE · HOLD':'HOLD';
   const completeHtml='<div class="coach-section-title">'+heading+' · SKILL-POSITIONEN</div>'+skill+renderQbOpportunityBoard()+renderSpecialTeamsBoard();
   if(c!==lastDraftContext||revision!==seasonRenderRevision||Date.now()>=deadline||research!==seasonWaiverResearchIdentity()){els.waiverStatus.textContent='HOLD · Bewertung überholt; keine Aktion freigegeben.';els.waiverList.innerHTML='';return;}
-  els.waiverList.innerHTML=completeHtml;
+  // A late transaction response can redraw the same board while a summary has focus.
+  const list=els.waiverList,selector='.waiver-loss-group';
+  const key=advisory.includes('waiver-loss-group')?JSON.stringify([
+    research,seasonEvidenceContext(c.season),c.season.transactions,
+    currentPairs.map(x=>[x.drop.p.id,x.fa.p.id,x.action,x.structural.action,x.structural.dropValue?.reason])
+  ]):null;
+  const previous=key&&list.querySelector?.(selector)?.waiverRender;
+  if(previous&&previous.key===key&&previous.html===completeHtml&&
+     previous.binding===lastPostDraftPairs.diagnosticBinding&&
+     list.querySelector('.waiver-loss-group[open], .waiver-loss-group:focus-within')&&
+     seasonWaiverDiagnostic().status==='CURRENT')return;
+  list.innerHTML=completeHtml;
+  const group=key&&list.querySelector?.(selector);
+  if(group)group.waiverRender={key,html:completeHtml,binding:lastPostDraftPairs.diagnosticBinding};
 }
 
 // Advisory presentation never changes the original action or admission result.
@@ -4365,7 +4378,7 @@ function seasonWaiverAdvisoryHtml(pairs,evaluated=false){
   if(!evaluated)pairs=seasonWaiverCurrentPairs(pairs);
   const c=lastDraftContext,rows=c?.seasonRows;
   if(pairs.advisoryContext!==c||!Array.isArray(rows))return '';
-  const cards=[],seenResearch=new Set(),researchSources=new Map();
+  const cards=[],seenResearch=new Set(),researchSources=new Map(),researchGroups=new Map();
   // Retention-blocked pairs may expose the FA's verified facts, never a positive swap.
   for(const x of pairs.slice(0,20)){
     if(seenResearch.size>=5||seenResearch.has(String(x.fa?.p?.id))||!seasonAdvisoryIdentity([x.fa,x.drop],c))continue;
@@ -4375,7 +4388,16 @@ function seasonWaiverAdvisoryHtml(pairs,evaluated=false){
     const sourceKey=JSON.stringify([points.sourceId,points.sourceUrl,points.expiresAt]);
     if(!researchSources.has(sourceKey))researchSources.set(sourceKey,points);
     const projected=points.value.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
-    cards.push(`<article class="coach research-card"><h3>RECHERCHE · ${esc(x.fa.p.name)}</h3><div>Wochenprojektion: ${projected} Pkt. · ${esc(x.fa.p.pos)} · ${esc(x.fa.p.team||'')}</div><div><b>Kein Wechsel empfohlen.</b> ${esc(x.drop.p.name)} ist in diesem Vergleich kein Abgabekandidat.</div><details class="tiny"><summary>Warum kein Wechsel?</summary>Langfristiger Kaderwert nicht als erhalten bestätigt (${esc(d.dropValue.reason)}). Kein ADD/DROP- oder WATCH-Vorschlag.</details></article>`);
+    // Only confirmed retention losses share a disclosure. Unknown values stay individual.
+    const loss=d.dropValue.status==='LOSS'&&d.dropValue.reason==='DROP_VALUE_LOSS';
+    const key=loss?String(x.drop.p.id):x;
+    if(!researchGroups.has(key))researchGroups.set(key,{name:x.drop.p.name,cards:[]});
+    const group=researchGroups.get(key);
+    group.cards.push(`<article class="coach research-card"><h3>RECHERCHE · ${esc(x.fa.p.name)}</h3><div>Wochenprojektion: ${projected} Pkt. · ${esc(x.fa.p.pos)} · ${esc(x.fa.p.team||'')}</div><div><b>Kein Wechsel empfohlen.</b> ${esc(x.drop.p.name)} ist in diesem Vergleich kein Abgabekandidat.</div><details class="tiny"><summary>Warum kein Wechsel?</summary>Langfristiger Kaderwert nicht als erhalten bestätigt (${esc(d.dropValue.reason)}). Kein ADD/DROP- oder WATCH-Vorschlag.</details></article>`);
+  }
+  for(const group of researchGroups.values()){
+    if(group.cards.length===1)cards.push(group.cards[0]);
+    else cards.push(`<details class="coach waiver-loss-group"><summary>${group.cards.length} Vergleiche ohne Wechselvorschlag · Die Abgabe von ${esc(group.name)} würde den Kaderwert senken.</summary>${group.cards.join('')}</details>`);
   }
   if(researchSources.size)cards.push(`<details class="tiny season-source-details"><summary>Projektionsquellen für diese Recherche (${researchSources.size})</summary>${seasonAdvisoryEvidenceHtml([...researchSources.values()])}</details>`);
   for(const x of pairs.filter(x=>x.action==='HOLD'&&x.suppressionReason==='NON_POSITIVE_COMPOSITE_SCORE'&&x.structural?.utility>0).slice(0,3)){
