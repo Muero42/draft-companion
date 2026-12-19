@@ -5059,13 +5059,17 @@ function seasonTradeDecision(mine,opponent,gives,gets,season){
   result.status=result.actionable?'REVIEW_ONLY':result.ourUtility<=.5?'NO_PITTI_UTILITY':'ACCEPTANCE_UNSUPPORTED';result.diagnostic.category=result.actionable?'ADMITTED':result.ourUtility<=.5?'STRATEGY_HOLD':'WATCH';return result;
 }
 function seasonNewsReactions(events,graphs,season,now=Date.now()){
+  // A fresh report can refer to last week's game. Never infer a week from its date.
+  const target=seasonEvidenceContext(season).week;
+  const conflicts=week=>Number.isInteger(target)&&target>=1&&target<=18&&
+    /^(?:[1-9]|1[0-8])$/.test(String(week))&&Number(week)!==target;
   const groups=new Map();
   for(const e of Array.isArray(events)?events:[]){
     if(!e?.playerId||!e.eventKey||!Number.isFinite(e.eventOccurredAt))continue;
     const key=[e.playerId,e.eventKey].join('|'),group=groups.get(key)||[];group.push(e);groups.set(key,group);
   }
   return [...groups].map(([key,group])=>{
-    const current=group.filter(e=>e.sourcePublishedAt>0&&e.sourcePublishedAt<=now&&now-e.sourcePublishedAt<=86400000&&e.eventOccurredAt<=e.sourcePublishedAt&&now-e.eventOccurredAt<=86400000&&/^https:\/\//.test(e.sourceUrl||''));
+    const current=group.filter(e=>!conflicts(e.week)&&!conflicts(e.payload?.week)&&e.sourcePublishedAt>0&&e.sourcePublishedAt<=now&&now-e.sourcePublishedAt<=86400000&&e.eventOccurredAt<=e.sourcePublishedAt&&now-e.eventOccurredAt<=86400000&&/^https:\/\//.test(e.sourceUrl||''));
     const confirmed=current.filter(e=>e.verified===true&&e.sourceTier===0&&e.sourceOriginality==='primary'&&e.verifiedAt>=e.sourcePublishedAt&&e.verifiedAt<=now);
     const e=confirmed[0]||current[0]||group[0],roles=(Array.isArray(graphs)?graphs:[]).filter(g=>g&&String(g.playerId)===String(e.playerId)&&Number.isFinite(g.verifiedAt)&&g.verifiedAt<=now&&now-g.verifiedAt<=86400000),validRoles=roles.filter(g=>g.status==='VERIFIED'&&/^https:\/\//.test(g.sourceUrl||''));
     const conflict=current.some(e=>e.conflict)||new Set(confirmed.map(e=>e.status)).size>1||roles.some(g=>g.conflict)||new Set(validRoles.map(g=>JSON.stringify(g.successors))).size>1;
@@ -5171,7 +5175,7 @@ function saveResearchEvents(events){
     return{ok:false,error:err,count:loadResearchEvents().length};
   }
 }
-function evidenceIdentity(e){return [e.sourceId||'',e.playerId||e.playerKey||'',e.evidenceType||'',e.sourcePublishedAt||e.observedAt||'',e.thesisPath||'',...(e.eventKey?[e.eventKey,e.status,e.verified,e.verifiedAt,e.conflict]:[])].join('|')}
+function evidenceIdentity(e){return [e.sourceId||'',e.playerId||e.playerKey||'',e.evidenceType||'',e.sourcePublishedAt||e.observedAt||'',e.thesisPath||'',...(e.eventKey?[e.eventKey,e.status,e.verified,e.verifiedAt,e.conflict,e.week,e.payload?.week]:[])].join('|')}
 function appendResearchEvidence(input){
   const now=Date.now(),published=Number(input.sourcePublishedAt||0),eventAt=Number(input.eventOccurredAt||input.payload?.eventOccurredAt||0),corroboratedAt=Number(input.currentStatusCorroboratedAt||input.payload?.currentStatusCorroboratedAt||0),critical=/injury|ir|pup|suspension|inactive/i.test(String(input.evidenceType||''));
   // Critical status is actionable only when chronology is explicit AND temporal relevance is current.
@@ -5183,6 +5187,7 @@ function appendResearchEvidence(input){
   const freshnessVerified=Boolean(chronologyValid&&(publicationRecent||currentCorroboration));
   const e={id:input.id||`ev_${now}_${Math.random().toString(36).slice(2,8)}`,observedAt:Number(input.observedAt||now),sourcePublishedAt:critical?(published||0):(published||Number(input.observedAt||now)),eventOccurredAt:eventAt||null,currentStatusCorroboratedAt:corroboratedAt||null,ingestedAt:Number(input.ingestedAt||now),playerId:String(input.playerId||''),playerKey:norm(input.playerName||input.playerKey||''),evidenceType:String(input.evidenceType||'unknown'),thesisPath:String(input.thesisPath||''),sourceId:String(input.sourceId||''),sourceOriginality:String(input.sourceOriginality||'unknown'),confidence:clamp(Number(input.confidence??.5),0,1),flags:Array.isArray(input.flags)?input.flags.slice(0,8):[],payload:input.payload||{},freshnessVerified:critical?freshnessVerified:true,critical};
   Object.assign(e,{eventKey:String(input.eventKey||''),status:String(input.status||'UNKNOWN'),sourceUrl:String(input.sourceUrl||''),sourceTier:Number.isInteger(input.sourceTier)?input.sourceTier:null,verified:input.verified===true,verifiedAt:Number(input.verifiedAt||0),conflict:input.conflict===true});
+  if(e.eventKey&&input.week!=null)e.week=input.week;
   const events=loadResearchEvents().slice();if(events.some(x=>evidenceIdentity(x)===evidenceIdentity(e)))return {added:false,event:e};events.push(e);const saved=saveResearchEvents(events);if(!saved.ok)return {added:false,event:e,storageFull:true,error:saved.error};updateResearchCacheStatus();return {added:true,event:e,compacted:saved.compacted,quotaRecovered:saved.quotaRecovered};
 }
 function researchEventsAt(cutoff=Infinity){return loadResearchEvents().filter(e=>Number(e.sourcePublishedAt||e.observedAt||0)<=cutoff&&(!e.payload?.watcherNews||(Number(e.observedAt)<=cutoff&&Number(e.payload.sourceUpdatedAt)<=cutoff)))}
