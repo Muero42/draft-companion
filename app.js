@@ -4335,7 +4335,20 @@ function renderWaiverWorkspace(draftComplete){
   const heading=q.some(x=>x.displayAction==='CLEAR ADD')?'JETZT ENTSCHEIDEN':q.length?'BEOBACHTEN':advisory?'RECHERCHE · HOLD':'HOLD';
   const completeHtml='<div class="coach-section-title">'+heading+' · SKILL-POSITIONEN</div>'+skill+renderQbOpportunityBoard()+renderSpecialTeamsBoard();
   if(c!==lastDraftContext||revision!==seasonRenderRevision||Date.now()>=deadline||research!==seasonWaiverResearchIdentity()){els.waiverStatus.textContent='HOLD · Bewertung überholt; keine Aktion freigegeben.';els.waiverList.innerHTML='';return;}
-  els.waiverList.innerHTML=completeHtml;
+  // A late transaction response can redraw the same board while a summary has focus.
+  const list=els.waiverList,selector='.waiver-loss-group';
+  const key=advisory.includes('waiver-loss-group')?JSON.stringify([
+    research,seasonEvidenceContext(c.season),c.season.transactions,
+    currentPairs.map(x=>[x.drop.p.id,x.fa.p.id,x.action,x.structural.action,x.structural.dropValue?.reason])
+  ]):null;
+  const previous=key&&list.querySelector?.(selector)?.waiverRender;
+  if(previous&&previous.key===key&&previous.html===completeHtml&&
+     previous.binding===lastPostDraftPairs.diagnosticBinding&&
+     list.querySelector('.waiver-loss-group[open], .waiver-loss-group:focus-within')&&
+     seasonWaiverDiagnostic().status==='CURRENT')return;
+  list.innerHTML=completeHtml;
+  const group=key&&list.querySelector?.(selector);
+  if(group)group.waiverRender={key,html:completeHtml,binding:lastPostDraftPairs.diagnosticBinding};
 }
 
 // Advisory presentation never changes the original action or admission result.
