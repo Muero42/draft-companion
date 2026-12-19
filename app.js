@@ -6046,6 +6046,25 @@ if(legacyDraftShell){
   document.body.prepend(note);
 }
 if(!legacyDraftShell){
+if(globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.serverTiming?.some(t=>t.name==='pitti-shell-fallback')){
+  const offerReload=()=>{
+    if(document.hidden||navigator.onLine===false)return;
+    document.removeEventListener('visibilitychange',offerReload);
+    window.removeEventListener('online',offerReload);
+    const note=document.createElement('aside');
+    note.className='notice';
+    note.setAttribute('role','status');
+    note.textContent='Gespeicherte App geladen. Bei stabiler Verbindung kannst du neu laden. Ungespeicherte Eingaben gehen dabei verloren. ';
+    const retry=document.createElement('button');
+    retry.type='button';
+    retry.textContent='App neu laden';
+    retry.onclick=()=>location.reload();
+    note.append(retry);
+    document.body.prepend(note);
+  };
+  document.addEventListener('visibilitychange',offerReload);
+  window.addEventListener('online',offerReload);
+}
 if(els.loadExpertsBtn)els.loadExpertsBtn.onclick=()=>loadExperts().catch(e=>{els.presetStatus.className='notice bad';els.presetStatus.textContent=e.message});
 if(els.expertDeltaBtn)els.expertDeltaBtn.onclick=()=>checkExpertDeltas().catch(e=>{els.panelStatus.className='notice bad';els.panelStatus.textContent=e.message});
 if(els.applyPresetBtn)els.applyPresetBtn.onclick=()=>{try{applyPreset()}catch(e){els.presetStatus.className='notice bad';els.presetStatus.textContent=e.message}};
