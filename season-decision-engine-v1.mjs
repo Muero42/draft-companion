@@ -58,6 +58,25 @@ export function captureSnapshot(prior,next,now=Date.now()){
   for(const row of next.ranks){const id=String(row.playerId),existing=old.get(id);if(existing&&existing.rankingLockAt<=now)continue;if(!id||!finite(row.rankingLockAt)||row.rankingLockAt<=now||!finite(row.sourceUpdatedAt)||row.sourceUpdatedAt>now||now-row.sourceUpdatedAt>72*3600000||!Number.isInteger(row.rank)||row.rank<1)continue;rows.set(id,{playerId:id,rank:row.rank,rankingLockAt:row.rankingLockAt,sourceUpdatedAt:row.sourceUpdatedAt,capturedAt:now});}
   return{schema:next.schema,season:next.season,week:next.week,position:next.position,expertId:String(next.expertId),expertName:next.expertName,channel:'WEEKLY',scoring:'HALF_PPR',sourceUrl:next.sourceUrl,priorAccuracy:next.priorAccuracy??null,effectiveWeight:next.effectiveWeight??null,ranks:[...rows.values()].slice(0,200),generatedAt:now};
 }
+// Rekey only the confirmed directory identity. A resolved ID alone never verifies a vote.
+function restorePanelIdentity(previous,directory,position,season,week){
+  const weights={...previous.targetWeights};
+  const name='Sean Koerner', id='120', missing='MISSING:'+name;
+  if(!Object.hasOwn(weights,missing)||Object.hasOwn(weights,id)||
+     previous.activeNames.filter(n=>n===name).length!==1)return weights;
+  const matches=e=>e?.name===name||String(e?.id)===id||e?.id===missing;
+  const current=directory.filter(matches), prior=previous.experts.filter(matches);
+  if(current.length!==1||prior.length!==1)return weights;
+  const row=current[0], old=prior[0];
+  if(row.name!==name||String(row.id)!==id||old.name!==name||old.membershipState!=='ACTIVE'||
+     ![missing,id].includes(old.id)||old.configuredWeight!==(old.id===missing?weights[missing]:0))return weights;
+  if((row.position!==undefined&&row.position!==position)||(row.season!==undefined&&row.season!==season)||
+     (row.week!==undefined&&row.week!==week))return weights;
+  weights[id]=weights[missing];
+  delete weights[missing];
+  return weights;
+}
+
 export function adaptivePanel({season,week,position,directory=[],ledger=[],completedWeeks=[],previous=null,now=Date.now()}={}){
   if(!POSITIONS.includes(position))return{status:'SPECIALIST_CHANNEL',experts:[]};
   if(previous&&(previous.schema!=='pitti.adaptive-weekly-panel.v1'||previous.season!==season||previous.position!==position||previous.week>week||!Array.isArray(previous.activeNames)||previous.activeNames.length>7||!Array.isArray(previous.experts)||!previous.targetWeights||Object.values(previous.targetWeights).some(w=>!finite(w)||w<0||w>POLICY.maxWeight+1e-9)))previous=null;
@@ -76,7 +95,7 @@ export function adaptivePanel({season,week,position,directory=[],ledger=[],compl
   const active=names.map(n=>byName.get(n)),targets=cappedWeights(Object.fromEntries(active.map(e=>[e.id,e.name===retiring?0:e.shrunkAccuracy])));for(const e of active)targets[e.id]??=0;
   const old=previous?.season===season&&previous?.position===position?previous.targetWeights:null;
   let weights=targets;
-  if(old){if(same)weights={...old};else{const keys=[...new Set([...Object.keys(targets),...Object.keys(old)])];let maxDelta=0;for(const id of keys)maxDelta=Math.max(maxDelta,Math.abs((targets[id]||0)-(old[id]||0)));const scale=maxDelta?Math.min(1,POLICY.movement/maxDelta):1;weights=Object.fromEntries(keys.map(id=>[id,(old[id]||0)+scale*((targets[id]||0)-(old[id]||0))]));}}
+  if(old){if(same)weights=restorePanelIdentity(previous,directory,position,season,week);else{const keys=[...new Set([...Object.keys(targets),...Object.keys(old)])];let maxDelta=0;for(const id of keys)maxDelta=Math.max(maxDelta,Math.abs((targets[id]||0)-(old[id]||0)));const scale=maxDelta?Math.min(1,POLICY.movement/maxDelta):1;weights=Object.fromEntries(keys.map(id=>[id,(old[id]||0)+scale*((targets[id]||0)-(old[id]||0))]));}}
   const freshIds=new Set(active.filter(e=>unique.get(e.id)?.currentRankVerified===true&&finite(e.sourceUpdatedAt)&&e.sourceUpdatedAt<=now&&now-e.sourceUpdatedAt<=72*3600000).map(e=>e.id)),voteWeights=freshIds.size>=POLICY.minExperts&&freshIds.size/names.length>=POLICY.minCoverage?cappedWeights(Object.fromEntries([...freshIds].map(id=>[id,weights[id]||0]))):{};
   return{schema:'pitti.adaptive-weekly-panel.v1',season,week,position,phase:phaseForWeek(week),draftAccuracyWeight:0,completedWeeks:completed,lastUpdate:update,nextEligibleUpdate:week,activeNames:names,targetWeights:weights,retiringName:retiring,coverage:freshIds.size/names.length,experts:all.filter(e=>names.includes(e.name)||challengers.some(c=>c.id===e.id)).map(e=>({...e,configuredWeight:names.includes(e.name)?weights[e.id]||0:0,effectiveWeight:names.includes(e.name)?voteWeights[e.id]||0:0,membershipState:names.includes(e.name)?'ACTIVE':'CHALLENGER',freshnessState:freshIds.has(e.id)?'VERIFIED_CURRENT_INDIVIDUAL':'STALE_OR_MISSING',panelState:names.includes(e.name)?freshIds.has(e.id)?'ACTIVE':'STALE':'CHALLENGER'})),changes:same?previous.changes||[]:changes,promotionStreaks:streaks,currentAccuracyStatus:all.some(e=>e.sampleWeeks>=3)?'AVAILABLE':'CURRENT_2026_ACCURACY_INSUFFICIENT'};
 }
