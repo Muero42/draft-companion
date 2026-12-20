@@ -1,0 +1,20 @@
+{
+  "candidate": "9632c17cdc1bf06e0ca90e87dab7657e8ae909be",
+  "parent": "97ee730387e3325db8a413b5a3f54cd3fe6cdf17",
+  "release": "3454090c11fdb6838997ed1c35b2a3852959c05e",
+  "purpose": "ci-only",
+  "files": {
+    "tools/companion-preview-runtime-receipt-regression.mjs": {
+      "previous": "69c6546ed8bf7711158342854e1629ab44f7d0fb",
+      "current": "a7172068a6bc3b7c2a674d95aa8afe84e0764866"
+    },
+    "tools/companion-preview-runtime-receipt.mjs": {
+      "previous": "732bac7aa2cc7e7e5bad4c7af72502392a344f1f",
+      "current": "ea57399962269babdecd946bdf5dd33863f7c226"
+    },
+    "tools/pitti_guardrail_check.mjs": {
+      "previous": "ab03131871d060c094b778d70aa47eca65b05035",
+      "current": "df8ba91c25449e0ae2aeb718a80142253832738d"
+    }
+  }
+}
