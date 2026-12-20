@@ -4,6 +4,7 @@ import {physicalShape} from './fixtures/rc4223/physical-shape.mjs';
 import {dstFixture} from './season-decision-quality-regression.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.PITTI_PLAYWRIGHT||'playwright');
 const root=process.cwd(),output=process.argv[2];if(!output)throw Error('Explicit output directory required');fs.mkdirSync(output,{recursive:true});
+await import('./season-context263-mobile.mjs');
 const gameFixture=JSON.parse(fs.readFileSync('tools/fixtures/rc4222/espn-week4.json'));
 const rows=[['q','QB'],['r','RB'],['w1','WR'],['w2','WR'],['t','TE'],['w3','WR'],['r2','RB'],['k','K'],['d','DEF'],['b','RB'],['ir','RB'],['fa','RB'],['fd','DEF']];
 const players=Object.fromEntries(rows.map(([id,position])=>[id,{full_name:'Fixture '+id,position,team:'BUF',active:true,status:'Active',search_rank:50,bye_week:7}]));
