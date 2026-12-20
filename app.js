@@ -218,6 +218,30 @@ function seasonLineupHtml(rows,season){
   for(const pid of starters){const x=byId.get(pid),slot=slotMap.get(pid)?.slot;if(x)html+=row(x,seasonSlotLabel(slot,x.p.pos),'',slot);}
   if(opening?.message)html+='<div class="notice">'+esc(opening.message)+'</div>';
   else if(!starters.length)html+='<div class="notice warn">Sleeper-Starter noch nicht verfügbar; Kader ist geladen.</div>';
+  // A bye matchup can be empty while the separate roster still lists starters.
+  if(opening?.bye&&opening.slots.every(id=>id==='0')&&seasonRosterAuthority(rows,season,season.roster_id)){
+    const general=season.my_roster.starters,own=season.league_rosters.filter(r=>r.roster_id===season.roster_id);
+    const ids=Array.isArray(general)?general.map(String):[];
+    const consistent=own.length===1&&ids.length===opening.positions.length&&Array.isArray(own[0].starters)&&
+      own[0].starters.length===ids.length&&ids.every((id,i)=>String(own[0].starters[i])===id&&
+        (id==='0'||(ids.indexOf(id)===i&&byId.get(id)?.seasonStatus==='ACTIVE'&&seasonSlotEligible(opening.positions[i],byId.get(id).p.pos))));
+    if(consistent&&ids.some(id=>id!=='0')){
+      const before=[],after=[],unknown=[];
+      for(const id of ids){
+        if(id==='0')continue;
+        const model=models.get(id),game=model.provenance.game,kickoff=Date.parse(game?.kickoffAt);
+        const verified=display.valid&&game?.status==='VERIFIED'&&Number.isFinite(kickoff);
+        const group=verified&&game.locked===false&&game.gameState==='PREGAME'&&kickoff>display.now?before:
+          verified&&game.locked===true&&kickoff<=display.now?after:unknown;
+        group.push(esc(model.name));
+      }
+      html+='<div class="notice warn"><b>Drop-Risiko trotz Freilos</b> · Matchup leer, aber im Sleeper-Kader als Starter geführt.'+
+        (before.length?'<br>Vor Kickoff: '+before.join(', ')+'. Geplante Abgaben vorher in Sleeper auf die Bank setzen.':'')+
+        (after.length?'<br>Seit Kickoff: '+after.join(', ')+'. Direkter Drop kann gesperrt sein.':'')+
+        (unknown.length?'<br>Kickoff unklar: '+unknown.join(', ')+'. Status in Sleeper prüfen.':'')+
+        '<br>Vor Kickoff eingereichte Waiver-Claims separat prüfen.</div>';
+    }
+  }
   html+='<div class="lineup-section-title">'+(opening&&!opening.positions?'KADER':'BENCH')+'</div>'+bench.map(x=>row(x,'BN','','BN')).join('');
   const taxi=rows.filter(x=>x.seasonStatus==='TAXI');if(taxi.length)html+='<div class="lineup-section-title">TAXI</div>'+taxi.map(x=>row(x,'TAXI','','TAXI')).join('');
   if(reserve.length)html+='<div class="lineup-section-title">RESERVE / IR</div>'+reserve.map(x=>row(x,'IR','','IR')).join('');
