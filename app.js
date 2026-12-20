@@ -3909,6 +3909,7 @@ function renderRosterBenchAudit(rows,players,current,draftComplete){
       projectionCard='<div class="notice"><b>W'+esc(String(week))+' · Aufstellung nach Projektion</b>'+
         '<div>Rein: '+esc(view.entered.join(', '))+'</div><div>Raus: '+esc(view.exited.join(', '))+'</div>'+
         '<div>Belegung: '+esc(view.slotMoves.map(x=>x.slot+' '+x.player).join(' · '))+'</div>'+
+        '<div>Offensive Starter ohne K/DST · Half-PPR-Projektion des Anbieters. Individuelle Ligawertung nicht geprüft.</div>'+
         '<div>Zusammen +'+view.delta.toFixed(2)+' projizierte Punkte gegenüber der aktuellen Aufstellung.</div>'+
         (differs?'Die Paarbewertung weicht ab. Ihre Konfidenz gilt nur für die Paarentscheidung.':'')+'</div>';
     }
@@ -4246,7 +4247,7 @@ function seasonDstPlan(c,now=Date.now()){
 function renderSeasonDstPlanner(c,now=Date.now()){
   const plan=seasonDstPlan(c,now),name=plan.current?.p?.name||'kein aktiver D/ST',kicker=plan.kicker?.p?.name||'nicht bestätigt';
   function kickerWeek(week){
-    const line=text=>'<div class="notice"><b>Kicker W'+week+'</b> · '+text+'</div>';
+    const line=text=>'<div class="notice"><b>Kicker W'+week+(week>plan.week?' (Vorschau)':'')+'</b> · '+text+'</div>';
     if(!plan.live)return line('Frischer Kader und freie Spieler nicht bestätigt.');
     const roster=c.seasonRows.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos==='K');
     if(roster.length!==1)return line('Kaderkicker nicht eindeutig bestätigt.');
@@ -4254,21 +4255,33 @@ function renderSeasonDstPlanner(c,now=Date.now()){
     for(const r of c.season.league_rosters)for(const id of [...(r.players||[]),...(r.reserve||[]),...(r.taxi||[])])owned.add(String(id));
     const context={...seasonEvidenceContext(c.season),week},records=seasonEvidenceCache();
     const projection=p=>seasonEvidenceValue(records,p.id,'projected_points',context,now);
-    const ready=p=>{
+    // Only the validated outdoor forecast carries a wind measurement bound to this venue.
+    const wind=game=>{
+      const w=game.weather,kickoff=Date.parse(game.kickoffAt);
+      if(game.roof!=='OUTDOOR'||w?.status!=='VERIFIED'||w.sourceId!=='open_meteo'||
+         !w.venueId||w.coordinateSource!=='https://en.wikipedia.org/wiki/'+encodeURIComponent(game.venue.replaceAll(' ','_'))||
+         w.eventId!==game.eventId||w.kickoffAt!==game.kickoffAt||
+         JSON.stringify(w.teams)!==JSON.stringify([game.homeTeam,game.awayTeam].sort())||
+         !(Math.abs(Date.parse(w.forecastAt)-kickoff)<=1800000)||
+         !Number.isFinite(w.verifiedAt)||w.verifiedAt>now||!(w.expiresAt>now&&w.expiresAt<=Math.min(kickoff,w.verifiedAt+3600000))||
+         !Number.isFinite(w.windKmh)||w.windKmh<0||w.windKmh>250)return 'Wetter noch nicht best\u00e4tigt';
+      return 'Windprognose '+String(w.windKmh).replace('.',',')+' km/h';
+    };
+    const readyGame=p=>{
       const raw=c.players?.[p.id];
       if(raw?.position!=='K'||raw.active!==true||raw.status!=='Active'||!raw.team||raw.team!==p.team||raw.injury_status)return false;
       const check=seasonCurrentWeekEligibility({...p,injury_status:raw.injury_status},{...c.season,current_nfl_week:week},now);
-      return check.eligible&&check.game?.status==='VERIFIED'&&check.game.locked===false;
+      return check.eligible&&check.game?.status==='VERIFIED'&&check.game.locked===false?check.game:null;
     };
-    const own=roster[0].p,base=projection(own),missing=[];
+    const own=roster[0].p,ownGame=readyGame(own),base=projection(own),missing=[];
     if(base.status!=='VERIFIED')missing.push('verifizierte Wochenprojektion fehlt');
-    if(!ready(own))missing.push('Einsatz oder Spieltermin nicht bestätigt');
+    if(!ownGame)missing.push('Einsatz oder Spieltermin nicht bestätigt');
     if(missing.length)return line(esc(own.name)+' · '+missing.join(' · '));
-    const free=(c.availableK||[]).filter(p=>p.pos==='K'&&p.id&&!owned.has(String(p.id))&&ready(p));
-    const matches=free.map(p=>({p,v:projection(p)})).filter(({v})=>v.status==='VERIFIED'&&v.sourceId===base.sourceId);
-    const detail=matches.length?matches.map(({p,v})=>'<div>Frei · '+esc(p.name)+' · '+v.value+' Pkt</div>').join(''):
+    const free=(c.availableK||[]).filter(p=>p.pos==='K'&&p.id&&!owned.has(String(p.id))).map(p=>({p,game:readyGame(p)})).filter(x=>x.game);
+    const matches=free.map(({p,game})=>({p,game,v:projection(p)})).filter(({v})=>v.status==='VERIFIED'&&v.sourceId===base.sourceId);
+    const detail=matches.length?matches.map(({p,v,game})=>'<div>Frei · '+esc(p.name)+' · '+v.value+' Pkt<br>'+wind(game)+'</div>').join(''):
       free.length?'Vergleichbare Wochenprojektion für freie Kicker fehlt.':'Kein freier, einsatzfähiger Kicker bestätigt.';
-    return line('Kader · '+esc(own.name)+' · '+base.value+' Pkt · Projektion<br>'+detail);
+    return line('Kader · '+esc(own.name)+' · '+base.value+' Pkt · Projektion<br>'+wind(ownGame)+'<br>'+detail);
   }
   const kickerPanel=[16,17].filter(w=>w>=plan.week&&plan.week>=1).map(kickerWeek).join('');
   const header='<div class="coach-section-title">D/ST · Saisonplanung</div><div class="notice"><b>Aktueller D/ST: '+esc(name)+'</b> · Aktueller Kicker: '+esc(kicker)+'</div>'+kickerPanel;
