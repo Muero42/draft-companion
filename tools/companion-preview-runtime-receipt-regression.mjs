@@ -2,12 +2,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {loadAuthority,validateAuthority} from './postmerge-authority-contract.mjs';
-import {verifyCurrentRuntime,TRADE_HEAD,verifyActivePreview,CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD,PANEL259_HEAD,RANK260_HEAD,DROP261_HEAD,verifyValidationRuntime,historicalAuthorityForPreview} from './companion-preview-runtime-receipt.mjs';
+import {verifyCurrentRuntime,TRADE_HEAD,verifyActivePreview,CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD,PANEL259_HEAD,RANK260_HEAD,DROP261_HEAD,SCHEDULE262_HEAD,verifyValidationRuntime,historicalAuthorityForPreview} from './companion-preview-runtime-receipt.mjs';
 
 const receipt=verifyValidationRuntime();
-if([CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD,PANEL259_HEAD,RANK260_HEAD,DROP261_HEAD].includes(receipt.candidateHead)){
+if([CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD,PANEL259_HEAD,RANK260_HEAD,DROP261_HEAD,SCHEDULE262_HEAD].includes(receipt.candidateHead)){
   assert.throws(()=>verifyActivePreview(),/runtime blob mismatch/);
   assert.equal(receipt.publicationAuthorized,false);
+  if(receipt.candidateHead===SCHEDULE262_HEAD){
+    assert.equal(receipt.predecessor,DROP261_HEAD);
+    assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,candidateHead:DROP261_HEAD}}),/immutable Git sources/);
+    assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,predecessor:RANK260_HEAD}}),/immutable Git sources/);
+    assert.throws(()=>verifyValidationRuntime({receipt,read:file=>file==='app.js'
+      ?execFileSync('git',['show',DROP261_HEAD+':app.js']):fs.readFileSync(file)}),/runtime blob mismatch: app.js/);
+  }
   if(receipt.candidateHead===DROP261_HEAD){
     assert.equal(receipt.predecessor,RANK260_HEAD);
     assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,candidateHead:RANK260_HEAD}}),/immutable Git sources/);
@@ -119,7 +126,7 @@ if([CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER
   for(const change of [{browserEvidence:'HTTPS_FIXTURE_SMOKE_ONLY'},{publicationAuthorized:true},{candidateTree:'0'.repeat(40)}])
     assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,...change}}),/immutable Git sources/);
 }
-if(receipt.previewHead===TRADE_HEAD||[CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD,PANEL259_HEAD,RANK260_HEAD,DROP261_HEAD].includes(receipt.candidateHead)){
+if(receipt.previewHead===TRADE_HEAD||[CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD,PANEL259_HEAD,RANK260_HEAD,DROP261_HEAD,SCHEDULE262_HEAD].includes(receipt.candidateHead)){
   assert.throws(()=>verifyCurrentRuntime(),/runtime blob mismatch/);
   assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,previewTree:'0'.repeat(40)}}),/immutable Git sources/);
 }
