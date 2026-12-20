@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {SOURCE257_HEAD,WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {PLAN258_HEAD,SOURCE257_HEAD,WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const source257Candidate=released.candidateHead===SOURCE257_HEAD&&released.predecessor===WINDSCOPE256_HEAD;
+  const plan258Candidate=released.candidateHead===PLAN258_HEAD&&released.predecessor===SOURCE257_HEAD;
+  const source257Candidate=plan258Candidate||released.candidateHead===SOURCE257_HEAD&&released.predecessor===WINDSCOPE256_HEAD;
   const windscope256Candidate=source257Candidate||released.candidateHead===WINDSCOPE256_HEAD&&released.predecessor===BYE255_HEAD;
   const bye255Candidate=windscope256Candidate||released.candidateHead===BYE255_HEAD&&released.predecessor===RESUME254_HEAD;
   const resume254Candidate=bye255Candidate||released.candidateHead===RESUME254_HEAD&&released.predecessor===WAIVER253_HEAD;
@@ -599,6 +600,23 @@ if(released){
           }
           must(gitBlobSha('tools/local-projection-source257/verify.mjs')==='4821894594e58f8754f95f59cb2059faee6b2cee','source257 verifier drift');
           must(gitBlobSha('tools/season-projection-label-regression.mjs')==='77003779cbf05812e0bb651c9e01768f41418920','source257 regression drift');
+        }
+        if(plan258Candidate){
+          must(gitBlobSha('tools/fixtures/source257-ci-control-seal.json')==='0e44468df729e69e4c07171dbb63a46d810d245c','plan258 control drift');
+          const next=JSON.parse(text('tools/fixtures/plan258-ci-control-seal.json'));
+          must(next.candidate===PLAN258_HEAD&&next.parent===SOURCE257_HEAD&&next.release==='f3f7f26b1d0d7ef3985648e11d125232ee1feaa5'&&next.purpose==='ci-only','plan258 anchor mismatch');
+          const controls=["tools/companion-preview-runtime-receipt-regression.mjs","tools/companion-preview-runtime-receipt.mjs","tools/pitti_guardrail_check.mjs"];
+          must(JSON.stringify(Object.keys(next.files).sort())===JSON.stringify(controls.slice().sort()),'plan258 scope mismatch');
+          for(const file of controls){
+            must(overlay[file].current===next.files[file].previous,'plan258 predecessor mismatch: '+file);
+            overlay[file]={...overlay[file],current:next.files[file].current};
+          }
+          must(gitBlobSha('tools/local-bracket258/verify.mjs')==='c982055813033dbe0cb8b8dc804dbab0b60ae78e','plan258 drift: tools/local-bracket258/verify.mjs');
+          must(gitBlobSha('tools/local-compare-week258/verify.mjs')==='e84c8e1dff074b84005661b9550a634dba6ea1f5','plan258 drift: tools/local-compare-week258/verify.mjs');
+          must(gitBlobSha('tools/local-planning258/verify.mjs')==='a8a7ad681340ec56121aeaf1cadbf1cc4cae32f3','plan258 drift: tools/local-planning258/verify.mjs');
+          must(gitBlobSha('tools/season-bracket258-regression.mjs')==='e231d6fac77e88b359b12c3d205019e52c506740','plan258 drift: tools/season-bracket258-regression.mjs');
+          must(gitBlobSha('tools/season-compare-week258-regression.mjs')==='17d5cc73bfded88f6a01996e64bc96388fd0f7c2','plan258 drift: tools/season-compare-week258-regression.mjs');
+          must(gitBlobSha('tools/season-planning258-regression.mjs')==='4db402a81fa2bf5ecabf288dd23be48f65ecc2d6','plan258 drift: tools/season-planning258-regression.mjs');
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }
