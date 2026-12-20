@@ -71,6 +71,8 @@ export function verifyActivePreview({root='.',read=file=>fs.readFileSync(root+'/
 // CI eligibility is independent of HTTPS smoke or publication authority.
 export const CI_HEAD='d7d94350b3a21781030f68489c0684d4328f2a67';
 const CI_APP='4b617f59526b414e0552d52e4f787a67a1c859d2';
+export const RANK260_HEAD='7462ef024a612b7fd39d6daaa756c7eb34376790';
+const RANK260_APP='881c92489bcec1816fa458411bfe0ded45f0c6b9';
 export const PANEL259_HEAD='277d797a4d1f40ffa7abd036d478f759d865783a';
 const PANEL259_ENGINE='2e7fd10629a4a85c22afe60ca0157abad155bd73';
 export const PLAN258_HEAD='a7120b8ca4f562e962dfd0e6a1d32eb2c2786729';
@@ -111,11 +113,11 @@ export const NEWS_HEAD='a687a0e614e8762e43affb8329b9e310d569c316';
 const NEWS_APP='b683cd3881d707b614f5dd944747ad8a5623efea';
 export const STATUS_HEAD='86985dcaa538a68a91399f88bfa4483e658fee94';
 const STATUS_APP='94e9453076943212ade2d974637ec3b3f84a2a8c';
-export const isValidationBlob=blob=>blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
+export const isValidationBlob=blob=>blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
 export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
   const blob=normalizedBlob(read('app.js'));
   if(receipt)assert.equal(blob,receipt.runtimeBlobs['app.js'],'runtime blob mismatch: app.js');
-  if(blob!==PLAN258_APP&&blob!==SOURCE257_APP&&blob!==WINDSCOPE256_APP&&blob!==BYE255_APP&&blob!==RESUME254_APP&&blob!==WAIVER253_APP&&blob!==NEWSWEEK252_APP&&blob!==NEWSNAME252_APP&&blob!==RECOVERY251_APP&&blob!==BYE250_APP&&blob!==PWA248_APP&&blob!==RB247_APP&&blob!==LINEUP_APP&&blob!==DST_KICKER_APP&&blob!==PAIR_APP&&blob!==STARTUP_APP&&blob!==PLAYOFF_APP&&blob!==NEWS_APP&&blob!==STATUS_APP&&blob!==CI_APP)return verifyActivePreview({root,read,receipt});
+  if(blob!==RANK260_APP&&blob!==PLAN258_APP&&blob!==SOURCE257_APP&&blob!==WINDSCOPE256_APP&&blob!==BYE255_APP&&blob!==RESUME254_APP&&blob!==WAIVER253_APP&&blob!==NEWSWEEK252_APP&&blob!==NEWSNAME252_APP&&blob!==RECOVERY251_APP&&blob!==BYE250_APP&&blob!==PWA248_APP&&blob!==RB247_APP&&blob!==LINEUP_APP&&blob!==DST_KICKER_APP&&blob!==PAIR_APP&&blob!==STARTUP_APP&&blob!==PLAYOFF_APP&&blob!==NEWS_APP&&blob!==STATUS_APP&&blob!==CI_APP)return verifyActivePreview({root,read,receipt});
   const prior=successorReceipt(root);
   const tree='593f9205e2a224d075e8dd9bc561a18839a9c37b';
   assert.equal(ref(root,CI_HEAD+'^{tree}'),tree);
@@ -128,7 +130,7 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
     predecessor:TRADE_HEAD,parentPreview:prior.parentPreview,historicalHead:prior.historicalHead,
     runtimeBlobs,changed:prior.changed,browserEvidence:'LOCAL_FIXTURES_ONLY',
     publicationAuthorized:false,productionVerified:false,androidAcceptance:'PENDING'};
-  if(blob===PLAN258_APP){
+  if(blob===RANK260_APP||blob===PLAN258_APP){
     const candidateTree='0bb57651a0b3426d0c54539bafa082a34c63fea1';
     assert.equal(ref(root,PLAN258_HEAD+'^{tree}'),candidateTree);
     assert.equal(ref(root,PLAN258_HEAD+'^'),'fe7222704b9c20d23e88ca1483f675f7e8119f7c');
@@ -142,6 +144,7 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
     for(const [file,pin] of Object.entries(plan258Candidate.runtimeBlobs))assert.equal(ref(root,PLAN258_HEAD+':'+file),pin,file);
     // The Companion imports the engine separately. The app.js blob is identical on both releases.
     const engine='season-decision-engine-v1.mjs';
+    if(blob===RANK260_APP)assert.equal(ref(root,'HEAD:'+engine),PANEL259_ENGINE);
     if(ref(root,'HEAD:'+engine)===PANEL259_ENGINE){
       const release='9c08b349377f3fb9cb00497962f9af092dcb1906';
       assert.equal(ref(root,release+'^{tree}'),'6dc21f2b5f501a9bfa405faf399374fcc57b9907');
@@ -154,6 +157,20 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
       for(const [file,pin] of Object.entries(panel.runtimeBlobs)){
         assert.equal(ref(root,release+':'+file),plan258Candidate.runtimeBlobs[file],file);
         assert.equal(ref(root,PANEL259_HEAD+':'+file),pin,file);
+      }
+      if(blob===RANK260_APP){
+        const main='edb19cdf56bc02a8e68895dbc05db786b0ca8588';
+        assert.equal(ref(root,main+'^{tree}'),'e00b76b3761292d734fb5ed6d43f291f152a2d71');
+        assert.equal(ref(root,RANK260_HEAD+'^'),main);
+        assert.equal(ref(root,RANK260_HEAD+'^{tree}'),'e753a2f26e1c077d3c274d507bef49b06c3c43b5');
+        git(root,'merge-base','--is-ancestor',RANK260_HEAD,'HEAD');
+        const rank={...panel,candidateHead:RANK260_HEAD,candidateTree:ref(root,RANK260_HEAD+'^{tree}'),
+          predecessor:PANEL259_HEAD,runtimeBlobs:{...panel.runtimeBlobs,'app.js':RANK260_APP}};
+        for(const [file,pin] of Object.entries(rank.runtimeBlobs)){
+          assert.equal(ref(root,main+':'+file),panel.runtimeBlobs[file],file);
+          assert.equal(ref(root,RANK260_HEAD+':'+file),pin,file);
+        }
+        return verifyBytes(receipt??rank,rank,read);
       }
       return verifyBytes(receipt??panel,panel,read);
     }
