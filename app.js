@@ -4282,8 +4282,9 @@ function seasonMarketPlan(c){
   if(!seasonLiveAuthority(c.season,now))missing.push('aktueller Kader');
   if(plan.week===plan.current)missing.push('bestätigte Ligapartie');
   if(!weekly?.validateSnapshot?.(snapshot,context,now)?.ok||!snapshot.records.some(r=>r.metric==='projected_points'&&r.week===plan.week&&r.status==='VERIFIED'))missing.push('Wochenprojektionen');
-  if(!game?.validateSnapshot?.(schedule,context,now)?.ok)missing.push('Spiel- und Sperrzeiten');
-  return {...plan,missing};
+  const needsSchedule=!game?.validateSnapshot?.(schedule,context,now)?.ok;
+  if(needsSchedule)missing.push('Spiel- und Sperrzeiten');
+  return {...plan,missing,needsSchedule};
 }
 // Scope the evidence week to one synchronous evaluation step. Neither the
 // roster nor the UI sees that override while the cooperative work yields.
@@ -4298,6 +4299,8 @@ function* seasonPlannedWork(work,season,week){
     }
   }finally{work.return?.();}
 }
+// Bootstrap and an immediate manual pass share only the public schedule, never the live cache.
+let seasonPreviewRequest;
 async function seasonMarketPreview(c,plan,trade){
   const status=trade?els.tradeStatus:els.waiverStatus,list=trade?els.tradeList:els.waiverList;
   const revision=seasonRenderRevision,inputs=seasonCurrentInputIdentity(),deadline=seasonDecisionDeadline(c,Date.now());
@@ -4305,8 +4308,25 @@ async function seasonMarketPreview(c,plan,trade){
   status.className='notice';
   status.textContent=seasonPlanLabel(plan)+' Vorschau ohne Freigabe.';
   if(trade){seasonTradeDiagnostic.state='PREVIEW';seasonTradeDiagnostic.binding=null;}
-  let text='';
-  if(plan.missing.length)text='Für W'+plan.week+' fehlen: '+plan.missing.join(', ')+'.';
+  // A future schedule is local to this Waiver render. Never replace live locks or enable a decision.
+  let text='',previewSchedule;
+  if(!trade&&plan.needsSchedule&&plan.week>plan.current&&globalThis.navigator?.onLine&&seasonLiveAuthority(c.season)){
+    const api=globalThis.PittiGameContextV1,{season}=seasonEvidenceContext(c.season),week=plan.week;
+    try{
+      const path='/api/nfl-week-context?season='+season+'&week='+week;
+      if(seasonPreviewRequest?.path!==path||Date.now()-seasonPreviewRequest.started>=60000){
+        seasonPreviewRequest={path,started:Date.now(),promise:jf(path,'Spielplan')
+          .then(data=>api.buildSnapshot({...data,verifiedAt:Date.now()}))};
+      }
+      const snapshot=await seasonPreviewRequest.promise;
+      if(api.validateSnapshot(snapshot,{season,week},Date.now()).ok)previewSchedule=snapshot;
+    }catch{/* Keep the missing schedule notice. */}
+    if(!seasonRenderPassCurrent(c,revision,deadline)||inputs!==seasonCurrentInputIdentity()||seasonMarketPlan(c)?.week!==week)return;
+  }
+  if(plan.missing.length){
+    const missing=previewSchedule?plan.missing.filter(x=>x!=='Spiel- und Sperrzeiten'):plan.missing;
+    text=missing.length?'Für W'+plan.week+' fehlen: '+missing.join(', ')+'.':'Spielplan W'+plan.week+' nur zur Vorschau. Kein freigegebener Vergleich.';
+  }
   else {
     // Reuse the legal package and lineup checks. A future comparison never
     // enters the live action board or grants a bid, add or trade.
@@ -4321,7 +4341,7 @@ async function seasonMarketPreview(c,plan,trade){
         ' · Startaufstellung W'+plan.week+' · Differenz '+(trade?pair.decision.ourGain:pair.structural.lineupGain).toFixed(1)+' Punkte.';
     }else text='Kein vollständig belegter, zulässiger Vergleich für W'+plan.week+'.';
   }
-  list.innerHTML='<div class="notice">'+esc(text)+'</div>'+(trade?'':renderSpecialTeamsBoard());
+  list.innerHTML='<div class="notice">'+esc(text)+'</div>'+(trade?'':renderSpecialTeamsBoard(Date.now(),previewSchedule));
 }
 
 function renderRosterFaAudit(rows,rankedAvailable,draftComplete,opts={render:true}){
@@ -4361,9 +4381,9 @@ function renderRosterFaAudit(rows,rankedAvailable,draftComplete,opts={render:tru
 
 function seasonDstTeam(value){const t=String(value||'').trim().toUpperCase();return({JAC:'JAX',WSH:'WAS',LA:'LAR'}[t]||t);}
 // Shipped D/ST planner: existing evidence contracts, no optional weather/total scoring.
-function seasonDstEvidence(p,season,week,now){
+function seasonDstEvidence(p,season,week,now,previewSchedule){
   const context={...seasonEvidenceContext(season),week},projection=seasonEvidenceValue(seasonEvidenceCache(context),p.id,'projected_points',context,now);
-  const api=globalThis.PittiGameContextV1,snapshot=store.get(api?.CACHE_KEY||'pitti.game-context.v1.current',null),team=seasonDstTeam(p.team);
+  const api=globalThis.PittiGameContextV1,snapshot=previewSchedule??store.get(api?.CACHE_KEY||'pitti.game-context.v1.current',null),team=seasonDstTeam(p.team);
   if(snapshot){
     const valid=api?.validateSnapshot?.(snapshot,context,now)?.ok===true&&now-snapshot.verifiedAt<=21600000;
     const matches=valid?snapshot.games.filter(g=>[g.homeTeam,g.awayTeam].some(t=>seasonDstTeam(t)===team)):[],g=matches.length===1?matches[0]:null;
@@ -4433,7 +4453,8 @@ function seasonDstPlan(c,now=Date.now()){
   }):[];
   return{live,week,current:live?(horizons[0]?.own.find(x=>x.evidence===horizons[0].baseline)?.row||current):null,kicker:live?kicker:null,horizons};
 }
-function renderSeasonDstPlanner(c,now=Date.now()){
+function renderSeasonDstPlanner(c,now=Date.now(),previewSchedule){
+  const forWeek=week=>previewSchedule?.week===week?previewSchedule:undefined;
   const plan=seasonDstPlan(c,now),name=plan.horizons[0]?.own.map(x=>x.row.p.name).join(' / ')||'kein aktiver D/ST',kicker=plan.kicker?.p?.name||'nicht bestätigt';
   function kickerWeek(week){
     const line=text=>'<div class="notice"><b>Kicker W'+week+(week>plan.week?' (Vorschau)':'')+'</b> · '+text+'</div>';
@@ -4459,7 +4480,7 @@ function renderSeasonDstPlanner(c,now=Date.now()){
     const readyGame=p=>{
       const raw=c.players?.[p.id];
       if(raw?.position!=='K'||raw.active!==true||raw.status!=='Active'||!raw.team||raw.team!==p.team||raw.injury_status)return false;
-      const check=seasonCurrentWeekEligibility({...p,injury_status:raw.injury_status},{...c.season,current_nfl_week:week},now);
+      const check=seasonCurrentWeekEligibility({...p,injury_status:raw.injury_status},{...c.season,current_nfl_week:week},now,forWeek(week));
       return check.eligible&&check.game?.status==='VERIFIED'&&check.game.locked===false?check.game:null;
     };
     const own=roster[0].p,ownGame=readyGame(own),base=projection(own),missing=[];
@@ -4491,11 +4512,13 @@ function renderSeasonDstPlanner(c,now=Date.now()){
   const opening=c.season?.openingRound&&seasonOpeningNotice(c.season);
   const third=plan.week+3;
   const kickoffNote=!opening&&third<=18?'<details class="notice" open><summary><b>WEEK '+third+' · VORAUSPLANUNG 3'+(third===playoffStart?' · Playoff-Auftakt':'')+'</b></summary>'+
-    '<div>Nur Spielplan · '+(plan.current?plan.horizons[0].own.map(({row})=>schedule(third,seasonDstEvidence(row.p,c.season,third,now),row.p.name)).join('<br>'):schedule(third,null))+'</div></details>':'';
+    '<div>Nur Spielplan · '+(plan.current?plan.horizons[0].own.map(({row})=>schedule(third,seasonDstEvidence(row.p,c.season,third,now,forWeek(third)),row.p.name)).join('<br>'):schedule(third,null))+'</div></details>':'';
   const preview=typeof seasonMarketPlan==='function'&&seasonMarketPlan(c);
   const ownedLine=h=>{
-    if(h.own.length<2)return preview&&h.baseline?'<div>'+schedule(h.week,h.baseline)+'</div>':'';
-    return h.own.map(({row,evidence:e})=>{
+    const display=({row,evidence})=>forWeek(h.week)?seasonDstEvidence(row.p,c.season,h.week,now,previewSchedule):evidence;
+    if(h.own.length<2)return preview&&h.baseline?'<div>'+schedule(h.week,display(h.own[0]))+'</div>':'';
+    return h.own.map(item=>{
+      const {row}=item,e=display(item);
       const opponent=preview&&e.opponent&&!e.missing.some(x=>/Spiel-ID|Kickoff|LOCKED/.test(x))?' gegen '+esc(e.opponent):'';
       return '<div>'+esc(row.p.name)+(!e.available?opponent:'')+' · '+(e.available?esc(e.opponent)+' · '+e.projection+' Pkt':'Es fehlt: '+esc(e.missing.join(', ')))+(preview&&!h.baseline?'<div class="tiny">'+esc(e.marketContext||'Marktlinie nicht verfügbar')+'</div>':'')+'</div>';
     }).join('');
@@ -4508,11 +4531,12 @@ const SPECIAL_TEAMS_W1_BASELINE_EXPIRES_AT=Date.parse('2026-09-08T12:00:00Z');
 function historicalSpecialTeamsBaselineAllowed({week,now}={}){
   return typeof week==='number'&&Number.isInteger(week)&&week===1&&typeof now==='number'&&Number.isFinite(now)&&now<=SPECIAL_TEAMS_W1_BASELINE_EXPIRES_AT;
 }
-function renderSpecialTeamsBoard(now=Date.now()){
+function renderSpecialTeamsBoard(now=Date.now(),previewSchedule){
   const c=lastDraftContext;if(!c?.draftComplete||!els.waiverList)return'';
   const dst=c.availableDST||[],ks=c.availableK||[];
   const week=seasonEvidenceContext(c.season).week,validWeek=Number.isInteger(week)&&week>=1;
   if(!historicalSpecialTeamsBaselineAllowed({week,now})){
+    if(previewSchedule)return renderSeasonDstPlanner(c,now,previewSchedule);
     return renderSeasonDstPlanner(c,now);
   }
   // Current pre-Week-1 waiver priority (RotoBaller, Sep 1 2026), intersected with
@@ -5170,10 +5194,10 @@ function seasonQbAvailability(p){
   if(['QUESTIONABLE','DOUBTFUL','PROBABLE'].includes(injury))return{eligible:true,status:'AVAILABILITY_UNCERTAIN'};
   return{eligible:false,status:'AVAILABILITY_UNKNOWN'};
 }
-function seasonCurrentWeekEligibility(row,season,now=Date.now()){
+function seasonCurrentWeekEligibility(row,season,now=Date.now(),previewSchedule){
   if(['RESERVE','IR','TAXI'].includes(row?.seasonStatus))return{eligible:false,locked:false,status:'RESERVE'};
   const p=row?.p||row,injury=String(p?.injury||p?.injury_status||'').toUpperCase();
-  const api=globalThis.PittiGameContextV1,context=seasonEvidenceContext(season),snapshot=store.get(api?.CACHE_KEY||'pitti.game-context.v1.current',null);
+  const api=globalThis.PittiGameContextV1,context=seasonEvidenceContext(season),snapshot=previewSchedule??store.get(api?.CACHE_KEY||'pitti.game-context.v1.current',null);
   const game=api?.validateSnapshot?.(snapshot,context,now)?.ok===true?api.contextForTeam(snapshot,seasonDstTeam(p?.team),now):null;
   if(game?.status==='VERIFIED'&&game.locked)return{eligible:false,locked:true,status:'LOCKED',game};
   if(!seasonLiveAuthority(season,now))return{eligible:false,locked:false,status:'LIVE_STATUS_UNAVAILABLE',game};
