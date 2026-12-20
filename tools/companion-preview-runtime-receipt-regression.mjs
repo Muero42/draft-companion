@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {loadAuthority,validateAuthority} from './postmerge-authority-contract.mjs';
-import {verifyCurrentRuntime,TRADE_HEAD,verifyActivePreview,CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD,verifyValidationRuntime,historicalAuthorityForPreview} from './companion-preview-runtime-receipt.mjs';
+import {verifyCurrentRuntime,TRADE_HEAD,verifyActivePreview,CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD,PANEL259_HEAD,verifyValidationRuntime,historicalAuthorityForPreview} from './companion-preview-runtime-receipt.mjs';
 
 const receipt=verifyValidationRuntime();
-if([CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD].includes(receipt.candidateHead)){
+if([CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD,PANEL259_HEAD].includes(receipt.candidateHead)){
   assert.throws(()=>verifyActivePreview(),/runtime blob mismatch/);
   assert.equal(receipt.publicationAuthorized,false);
+  if(receipt.candidateHead===PANEL259_HEAD){
+    assert.equal(receipt.predecessor,PLAN258_HEAD);
+    assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,candidateHead:PLAN258_HEAD}}),/immutable Git sources/);
+    assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,predecessor:SOURCE257_HEAD}}),/immutable Git sources/);
+    const engine='season-decision-engine-v1.mjs';
+    assert.throws(()=>verifyValidationRuntime({read:file=>file===engine
+      ?execFileSync('git',['show',PLAN258_HEAD+':'+engine]):fs.readFileSync(file)}),/runtime blob mismatch: season-decision-engine-v1/);
+  }
   if(receipt.candidateHead===PLAN258_HEAD){
     assert.equal(receipt.predecessor,SOURCE257_HEAD);
     assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,candidateHead:SOURCE257_HEAD}}),/immutable Git sources/);
@@ -96,7 +105,7 @@ if([CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER
   for(const change of [{browserEvidence:'HTTPS_FIXTURE_SMOKE_ONLY'},{publicationAuthorized:true},{candidateTree:'0'.repeat(40)}])
     assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,...change}}),/immutable Git sources/);
 }
-if(receipt.previewHead===TRADE_HEAD||[CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD].includes(receipt.candidateHead)){
+if(receipt.previewHead===TRADE_HEAD||[CI_HEAD,STATUS_HEAD,NEWS_HEAD,PLAYOFF_HEAD,STARTUP_HEAD,PAIR_HEAD,DST_KICKER_HEAD,LINEUP_HEAD,RB247_HEAD,PWA248_HEAD,BYE250_HEAD,RECOVERY251_HEAD,NEWSNAME252_HEAD,NEWSWEEK252_HEAD,WAIVER253_HEAD,RESUME254_HEAD,BYE255_HEAD,WINDSCOPE256_HEAD,SOURCE257_HEAD,PLAN258_HEAD,PANEL259_HEAD].includes(receipt.candidateHead)){
   assert.throws(()=>verifyCurrentRuntime(),/runtime blob mismatch/);
   assert.throws(()=>verifyValidationRuntime({receipt:{...receipt,previewTree:'0'.repeat(40)}}),/immutable Git sources/);
 }
