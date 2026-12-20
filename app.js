@@ -30,30 +30,63 @@ function sleeperPlayerRow(pid,players){const p=players?.[String(pid)]||{};return
 // Six teams, one week per round. Never infer a fantasy bye from NFL schedules.
 function seasonOpeningKey(s){
   const l=s?.league,a=l?.settings;
-  if(a?.playoff_teams!==6||a.playoff_round_type!==0||!Number.isInteger(a.playoff_week_start)||a.playoff_week_start<1||a.playoff_week_start>18||![a.playoff_week_start-1,a.playoff_week_start].includes(a.leg)||l.sport!=='nfl'||!/^\d{4}$/.test(l.season)||l.league_id!==s.league_id)return null;
-  return JSON.stringify([s.league_id,l.season,s.roster_id,s.user_id,s.generated_at]);
+  if(!Number.isInteger(a?.playoff_teams)||a.playoff_teams<2||a.playoff_teams>s.league_rosters?.length||a.playoff_round_type!==0||!Number.isInteger(a.playoff_week_start)||a.playoff_week_start<1||a.playoff_week_start>18||![a.playoff_week_start-1,a.playoff_week_start].includes(a.leg)||l.sport!=='nfl'||!/^\d{4}$/.test(l.season)||l.league_id!==s.league_id)return null;
+  return JSON.stringify([s.league_id,l.season,s.roster_id,s.user_id,s.generated_at,a.playoff_week_start,a.playoff_teams,a.playoff_round_type]);
 }
 function seasonOpeningResult(s,bracket,matchups){
-  if(!Array.isArray(bracket)||!Array.isArray(matchups)||!bracket.every(g=>Number.isInteger(g?.m)&&g.m>0&&[1,2,3].includes(g.r))||
-     new Set(bracket.map(g=>g.m)).size!==bracket.length)return 'UNKNOWN';
-  const first=bracket.filter(g=>g.r===1),finals=bracket.filter(g=>g.p===1);
-  if(bracket.filter(g=>g.r===2&&g.p==null).length!==2||first.length!==2||first.some(g=>g.p!=null)||finals.length!==1||finals[0].r!==3)return 'UNKNOWN';
-  const final=finals[0],semis=[final.t1_from?.w,final.t2_from?.w].map(id=>bracket.find(g=>g.m===id));
-  if(final.t1!=null||final.t2!=null||semis[0]===semis[1]||semis.some(g=>g?.r!==2||g.p!=null||g.t1_from!=null||g.t2!==null))return 'UNKNOWN';
-  const seeded=semis.map(g=>g.t1),ids=[...first.flatMap(g=>[g.t1,g.t2]),...seeded];
-  if(new Set(ids).size!==6||!ids.every(id=>Number.isInteger(id)&&id>0&&s.league_rosters.some(r=>r.roster_id===id)))return 'UNKNOWN';
+  const unknown={result:'UNKNOWN'},settings=s.league.settings,start=settings.playoff_week_start;
+  if(!Array.isArray(bracket)||!Array.isArray(matchups)||!bracket.every(g=>Number.isInteger(g?.m)&&g.m>0&&Number.isInteger(g.r)&&g.r>0)||
+     new Set(bracket.map(g=>g.m)).size!==bracket.length)return unknown;
   const own=matchups.filter(x=>x?.roster_id===s.roster_id);
-  if(own.length!==1)return 'UNKNOWN';
-  const match=own[0].matchup_id;
-  if(seeded.includes(s.roster_id)&&match===null)return 'BYE';
-  return Number.isInteger(match)&&match>0&&first.some(g=>[g.t1,g.t2].includes(s.roster_id))?'ACTIVE':'UNKNOWN';
+  if(own.length!==1)return unknown;
+  // Only championship games can prove advancement. Placement games never
+  // supply an opponent or a bye. Round type 0 is one week per round.
+  const games=bracket.filter(g=>g.p==null||g.p===1);
+  const finals=games.filter(g=>g.p===1);
+  if(finals.length!==1||games.length!==settings.playoff_teams-1)return unknown;
+  const rounds=[...new Set(games.map(g=>g.r))].sort((a,b)=>a-b);
+  if(rounds.at(-1)!==rounds.length||finals[0].r!==rounds.at(-1))return unknown;
+  const entries=new Map();
+  let prior=[];
+  for(const [offset,r] of rounds.entries()){
+    const group=games.filter(g=>g.r===r),week=start+offset;
+    if(r===finals[0].r&&group.length!==1)return unknown;
+    const unused=new Set(prior.map(g=>g.m));
+    let pending=0;
+    for(const game of group){
+      if((game.week!=null&&game.week!==week)||(game.league_id!=null&&game.league_id!==s.league_id)||
+         (game.season!=null&&String(game.season)!==String(s.league.season)))return unknown;
+      for(const side of ['t1','t2']){
+        const id=game[side],from=game[side+'_from'];
+        if(id===null){
+          if(from==null){
+            // Some brackets leave reseeded opponents unnamed. Require a
+            // complete pool of winners and an explicit path to the title.
+            if(game.p===1||game.t1===game.t2)return unknown;
+            pending++;
+          }else if(from.l!=null||!unused.delete(from.w))return unknown;
+        }else{
+          if(from!=null||!Number.isInteger(id)||id<=0||entries.has(id)||
+             !s.league_rosters.some(row=>row.roster_id===id))return unknown;
+          entries.set(id,{week,game});
+        }
+      }
+    }
+    if(unused.size!==pending)return unknown;
+    prior=group;
+  }
+  const entry=entries.get(s.roster_id),match=own[0].matchup_id;
+  if(!entry||entries.size!==settings.playoff_teams||entry.game.l===s.roster_id)return unknown;
+  if(entry.week===start)return Number.isInteger(match)&&match>0?{result:'ACTIVE'}:unknown;
+  if(match!==null||entry.week>18||entry.game.w!=null||entry.game.l!=null)return unknown;
+  return {result:'BYE',nextWeek:entry.week};
 }
 function seasonOpeningNotice(s){
   const key=seasonOpeningKey(s),week=s?.league?.settings?.playoff_week_start;
   if(!key||seasonEvidenceContext(s).week!==week)return '';
   const result=s.openingRound?.key===key&&s.my_roster?.roster_id===s.roster_id&&s.my_roster?.owner_id===s.user_id?s.openingRound.result:'UNKNOWN';
   if(result==='ACTIVE')return '';
-  return result==='BYE'?((s.openingRound.nextWeek===week+1?'W'+(week+1)+' zuerst · ':'Nächste Ligapartie nicht bestätigt · ')+'W'+week+' ist dein Playoff-Freilos. Kein Wechsel oder Gebot für W'+week+'.'):'W'+week+' · Playoff-Paarung nicht bestätigt. Kein Wechsel oder Gebot. Kader aktualisieren.';
+  return result==='BYE'?((Number.isInteger(s.openingRound.nextWeek)&&s.openingRound.nextWeek>week?'W'+s.openingRound.nextWeek+' zuerst · ':'Nächste Ligapartie nicht bestätigt · ')+'W'+week+' ist dein Playoff-Freilos. Kein Wechsel oder Gebot für W'+week+'.'):'W'+week+' · Playoff-Paarung nicht bestätigt. Kein Wechsel oder Gebot. Kader aktualisieren.';
 }
 async function fetchSeasonLeagueState(draft){
   let draftMeta=(draft&&draft.draft_id)?draft:null;
@@ -117,13 +150,7 @@ async function fetchSeasonLeagueState(draft){
       const bound=row&&[row.week,row.round].every(w=>w==null||Number(w)===start)&&
         (row.league_id==null||row.league_id===leagueId)&&(row.owner_id==null||row.owner_id===userId)&&
         (row.season==null||String(row.season)===String(league.season));
-      const result=bound?seasonOpeningResult(state,bracket,matchups):'UNKNOWN';
-      state.openingRound={key,result};
-      // OpeningResult verifies both seeded semifinal slots feed the championship.
-      if(result==='BYE'&&start<18&&bracket.some(g=>g.r===2&&g.p==null&&g.t1===state.roster_id&&
-          (g.t2_from==null||bracket.some(first=>first.r===1&&first.m===g.t2_from.w))&&
-          (g.week==null||g.week===start+1)&&(g.league_id==null||g.league_id===leagueId)&&
-          (g.season==null||String(g.season)===String(league.season))))state.openingRound.nextWeek=start+1;
+      state.openingRound={key,...(bound?seasonOpeningResult(state,bracket,matchups):{result:'UNKNOWN'})};
       if(bound&&Array.isArray(row.starters)){
         state.openingRound.starters=row.starters.slice();
       }
@@ -176,7 +203,7 @@ function seasonOpeningLineup(s,rows){
   }
   const count=seen.size?seen.size+' von '+slots.length+' Startplätzen belegt':'Keine Starter eingesetzt';
   const bye=round.result==='BYE';
-  return {slots,positions,count,bye,message:bye?'W'+week+' · Playoff-Freilos. '+count+'. '+(round.nextWeek===week+1?'W'+round.nextWeek+' separat vorbereiten.':'Nächste Partie nicht bestätigt.'):
+  return {slots,positions,count,bye,message:bye?'W'+week+' · Playoff-Freilos. '+count+'. '+(Number.isInteger(round.nextWeek)&&round.nextWeek>week?'W'+round.nextWeek+' separat vorbereiten.':'Nächste Partie nicht bestätigt.'):
     round.result!=='ACTIVE'?'W'+week+' · Playoff-Paarung nicht bestätigt. Kader aktualisieren.':
     seen.size<slots.length?'W'+week+' · '+count+'. Aufstellung in Sleeper prüfen.':''};
 }
@@ -203,7 +230,7 @@ const seasonCompareFutureCache=new Map();
 let seasonCompareFutureBusy=false,seasonCompareFuturePauseUntil=0;
 function seasonCompareFutureWeeks(week,season){
   const playoff=season?.league?.settings?.playoff_week_start;
-  return [...new Set([week,week+1,week+2,...(Number.isInteger(playoff)&&playoff>=1&&playoff<=18?[playoff,playoff+1,playoff+2]:[])])].filter(w=>w>=week&&w<=18).sort((a,b)=>a-b);
+  return [...new Set([week,week+1,week+2,...(season?.openingRound?.result==='BYE'&&Number.isInteger(season.openingRound.nextWeek)?[season.openingRound.nextWeek]:[]),...(Number.isInteger(playoff)&&playoff>=1&&playoff<=18?[playoff,playoff+1,playoff+2]:[])])].filter(w=>w>=week&&w<=18).sort((a,b)=>a-b);
 }
 function seasonCompareFutureKey(season,context,week,pos){
   return [String(season?.league_id||''),Number(season?.my_roster?.roster_id),context.season,week,pos].join('|');
@@ -312,7 +339,7 @@ function seasonPlanning(s){
   const round=s.openingRound;
   const bye=opening&&round?.result==='BYE'&&round.key&&round.key===seasonOpeningKey(s)&&
     s.my_roster?.roster_id===s.roster_id&&s.my_roster.owner_id===s.user_id&&seasonLiveAuthority(s);
-  const next=bye&&round.nextWeek===current+1&&round.nextWeek<=18?round.nextWeek:null;
+  const next=bye&&Number.isInteger(round.nextWeek)&&round.nextWeek>current&&round.nextWeek<=18?round.nextWeek:null;
   const recommended=next||current,manual=seasonDirectCompareSelection?.identity===identity?seasonDirectCompareSelection.manual:null;
   const week=seasonCompareFutureWeeks(current,s).includes(manual)?manual:recommended;
   const unknown=opening&&(!s.openingRound||notice&&!next||!seasonOpeningKey(s));
