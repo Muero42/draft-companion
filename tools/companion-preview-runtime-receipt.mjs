@@ -71,6 +71,8 @@ export function verifyActivePreview({root='.',read=file=>fs.readFileSync(root+'/
 // CI eligibility is independent of HTTPS smoke or publication authority.
 export const CI_HEAD='d7d94350b3a21781030f68489c0684d4328f2a67';
 const CI_APP='4b617f59526b414e0552d52e4f787a67a1c859d2';
+export const PANEL259_HEAD='277d797a4d1f40ffa7abd036d478f759d865783a';
+const PANEL259_ENGINE='2e7fd10629a4a85c22afe60ca0157abad155bd73';
 export const PLAN258_HEAD='a7120b8ca4f562e962dfd0e6a1d32eb2c2786729';
 const PLAN258_APP='40063ff4fb81d414da2d8e41ccb1ee541e327325';
 export const SOURCE257_HEAD='630c988f1dd4491509df9997b30f8c6b8db82d1e';
@@ -138,6 +140,23 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
     const plan258Candidate={...expected,changed:[...expected.changed,'sw.js'].sort(),candidateHead:PLAN258_HEAD,candidateTree,predecessor:SOURCE257_HEAD,
       runtimeBlobs:{...runtimeBlobs,'app.js':PLAN258_APP,'sw.js':'a76e6dcdefb7754712e3afeb51cdd4883ea7fd02','styles.css':'ff52ba84400cbdfcc2639f7b1fc1ad58f03b1452'}};
     for(const [file,pin] of Object.entries(plan258Candidate.runtimeBlobs))assert.equal(ref(root,PLAN258_HEAD+':'+file),pin,file);
+    // The Companion imports the engine separately. The app.js blob is identical on both releases.
+    const engine='season-decision-engine-v1.mjs';
+    if(ref(root,'HEAD:'+engine)===PANEL259_ENGINE){
+      const release='9c08b349377f3fb9cb00497962f9af092dcb1906';
+      assert.equal(ref(root,release+'^{tree}'),'6dc21f2b5f501a9bfa405faf399374fcc57b9907');
+      assert.equal(ref(root,PANEL259_HEAD+'^'),release);
+      assert.equal(ref(root,PANEL259_HEAD+'^{tree}'),'dd241bd0af13ebdef88c1bb9215ab8805c0f211a');
+      git(root,'merge-base','--is-ancestor',PANEL259_HEAD,'HEAD');
+      const panel={...plan258Candidate,candidateHead:PANEL259_HEAD,candidateTree:ref(root,PANEL259_HEAD+'^{tree}'),
+        predecessor:PLAN258_HEAD,changed:[...plan258Candidate.changed,engine].sort(),
+        runtimeBlobs:{...plan258Candidate.runtimeBlobs,[engine]:PANEL259_ENGINE}};
+      for(const [file,pin] of Object.entries(panel.runtimeBlobs)){
+        assert.equal(ref(root,release+':'+file),plan258Candidate.runtimeBlobs[file],file);
+        assert.equal(ref(root,PANEL259_HEAD+':'+file),pin,file);
+      }
+      return verifyBytes(receipt??panel,panel,read);
+    }
     return verifyBytes(receipt??plan258Candidate,plan258Candidate,read);
   }
   if(blob===SOURCE257_APP){
