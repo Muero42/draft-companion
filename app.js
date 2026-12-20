@@ -206,7 +206,18 @@ function seasonCompareFutureModel(display,a,b,week){
   const out=(title,...reasons)=>({title,reasons,watch:null});
   const load=()=>({...out('Woche '+week+': noch keine belastbare Tendenz.',entry?.message||'Keine verifizierten Half-PPR-Projektionen für beide Spieler in dieser Woche.'),canLoad:true});
   if(!seasonCompareFutureWeeks(context.week,season).includes(week))return out('Diese Woche ist im Vergleich nicht verfügbar.');
-  if(!entry||!entry.records?.length||entry.expiresAt<=now)return load();
+  if(entry?.nextTry>now){
+    const reasons=[entry.message,'Kader und Aufstellung bleiben bei W'+context.week+'.'];
+    if(entry.provisional){
+      const pair=[a,b].map(x=>entry.provisional.find(r=>r.playerId===String(x.p.id)&&r.position===x.p.pos&&seasonDstTeam(r.team)===seasonDstTeam(x.p.team)&&
+        r.sourceId==='sleeper_rotowire'&&PittiWeeklyEvidenceV2.weeklyRecordChronology(r,{...context,week},now)));
+      if(pair.every(Boolean))reasons.push('W'+week+' · Sleeper/Rotowire (vorläufig, Half-PPR)',...pair.map((r,i)=>[a,b][i].p.name+': '+r.value.toLocaleString('de-DE',{maximumFractionDigits:2})+' Punkte'),'Keine Expertenwertung oder Start-/Sit-Empfehlung.');
+      else reasons.push('Keine zwei vergleichbaren Sleeper-Prognosen für W'+week+'.');
+    }
+    const canPreview=entry.allowPreview===true;
+    return {...load(),reasons,canPreview,retryAt:entry.nextTry};
+  }
+  if(!entry||!entry.records?.length||entry.expiresAt<=now)return {...load(),reasons:['FantasyPros für W'+week+' prüfen. Kader und Aufstellung bleiben bei W'+context.week+'.']};
   const version={...context,week}, metric=x=>seasonEvidenceValue(entry.records.filter(r=>r.position===x.p.pos&&seasonDstTeam(r.team)===seasonDstTeam(x.p.team)&&PittiWeeklyEvidenceV2.weeklyRecordChronology(r,version,now)),x.p.id,'projected_points',version,now);
   const pa=metric(a),pb=metric(b);
   if((pa.status==='VERIFIED')!==(pb.status==='VERIFIED')){
@@ -219,25 +230,47 @@ function seasonCompareFutureModel(display,a,b,week){
   const diff=Math.abs(pa.value-pb.value), lead=(pa.value>=pb.value?a:b).p.name;
   return {title:'Woche '+week+': '+(diff<1?'Projektionen nah beieinander':lead+' nach Projektion vorn'),reasons:[a.p.name+' '+pa.value.toLocaleString('de-DE')+' · '+b.p.name+' '+pb.value.toLocaleString('de-DE')+' Half-PPR-Punkte (FantasyPros).','Frühe Prognose. Kein Start-/Sit-Urteil für diese Woche.'],watch:'Vor Kickoff Einsatzstatus, Rolle und Matchup prüfen.',canLoad:true};
 }
-async function seasonCompareFutureLoad(c,a,b,week){
+async function seasonCompareFutureLoad(c,a,b,week,preview=false){
   const now=Date.now(),season=c?.season,context=seasonEvidenceContext(season),pos=a?.p?.pos;
   if(seasonCompareFutureBusy||now<seasonCompareFuturePauseUntil||!a||!b||a.p.id===b.p.id||a.seasonStatus!=='ACTIVE'||b.seasonStatus!=='ACTIVE'||pos!==b.p.pos||!['QB','RB','WR','TE'].includes(pos)||!seasonLiveAuthority(season,now)||!Number.isInteger(context.season)||!Number.isInteger(context.week)||week<=context.week||!seasonCompareFutureWeeks(context.week,season).includes(week))return;
   const key=seasonCompareFutureKey(season,context,week,pos),old=seasonCompareFutureCache.get(key);
-  if(old?.expiresAt>now&&old.records?.length||old?.nextTry>now)return;
+  if(preview&&!(old?.allowPreview&&old.nextTry>now))return;
+  if(!preview&&(old?.expiresAt>now&&old.records?.length||old?.nextTry>now))return;
   const remember=value=>{seasonCompareFutureCache.delete(key);seasonCompareFutureCache.set(key,value);while(seasonCompareFutureCache.size>8)seasonCompareFutureCache.delete(seasonCompareFutureCache.keys().next().value);};
   seasonCompareFutureBusy=true;
   const current=()=>lastDraftContext===c&&seasonEvidenceContext(c.season).week===context.week;
   try{
+    if(preview){
+      const prior={...old,allowPreview:false};
+      try{
+        const data=await jf('/api/weekly-public-evidence?season='+context.season+'&week='+week,'Weekly Public Evidence',10000);
+        if(!current())return;
+        const payload=data?.sleeperProjectionPayload;
+        if(data?.season!==context.season||data.week!==week||!payload)throw Error('NO_WEEKLY_RESPONSE');
+        const lane=PittiWeeklyEvidenceV2.sleeperProjectionLane(payload,{season:context.season,week,sleeperPlayers:c.players,verifiedAt:Date.now()});
+        const rejected=new Set(lane.rejects.map(r=>r.playerId));
+        remember({...prior,provisional:lane.records.filter(r=>r.position===pos&&!rejected.has(r.playerId))});
+      }catch{if(current())remember({...prior,message:old.message+' Sleeper-Abruf für W'+week+' nicht bestätigt.'});}
+      return;
+    }
     const reply=await fpProxyRequest('/nfl/'+context.season+'/projections?week='+week+'&position='+pos,{preserveMalformed:true});
     const stamp=Date.now();
     if(reply.status===429)seasonCompareFuturePauseUntil=stamp+Math.max(600000,reply.retryAfterMs||0);
     if(!current())return;
-    if(!reply.ok){remember({nextTry:stamp+600000,message:reply.status===429?'Der Anbieter begrenzt Anfragen. Es wird nicht automatisch erneut versucht.':'Der Anbieter hat für diese Woche keine nutzbare Antwort geliefert.'});return;}
+    if(!reply.ok){remember({nextTry:Math.max(stamp+600000,seasonCompareFuturePauseUntil),message:reply.status===429?'FantasyPros begrenzt Anfragen.':'FantasyPros-Abruf fehlgeschlagen (HTTP '+reply.status+').'});return;}
     const req={season:context.season,week,position:pos,scope:'WEEKLY',queryShape:'EXPLICIT_WEEK_POSITION_ROS_OMITTED'};
     const lane=PittiWeeklyEvidenceV2.projectionLane({[pos]:{providerPayload:reply.data,requestProvenance:req}},{season:context.season,week,scoring:'HALF_PPR',sleeperPlayers:c.players,verifiedAt:stamp,positions:[pos]});
     const records=lane.records.filter(r=>r.status==='VERIFIED'&&r.expiresAt>stamp);
-    remember(lane.lane.status==='AVAILABLE'&&records.length?{records,expiresAt:Math.min(stamp+3600000,...records.map(r=>r.expiresAt))}:{nextTry:stamp+600000,message:'Der Anbieter liefert noch keine prüfbaren Projektionen für diese Woche und Position.'});
-  }catch(error){if(current())remember({nextTry:Date.now()+600000,message:error?.code==='NO_CREDENTIAL'?'Dafür fehlt der bereits unterstützte FantasyPros-Zugang.':'Die Projektionen konnten nicht abgerufen werden.'});}
+    if(lane.lane.status==='AVAILABLE'&&records.length){
+      remember({records,expiresAt:Math.min(stamp+3600000,...records.map(r=>r.expiresAt))});
+      return;
+    }
+    const coverage=lane.lane.coverage.positions[pos];
+    const reason=coverage.reason==='WRONG_WEEK'?'Die Antwort betrifft eine andere Woche.':
+      coverage.reason==='INSUFFICIENT_SOURCE_COVERAGE'&&coverage.sourceRows===0?'Die Antwort enthielt keine Spieler.':
+      'Die Antwort war nicht ausreichend prüfbar.';
+    remember({nextTry:stamp+600000,allowPreview:true,message:'FantasyPros W'+week+' ('+pos+'): '+reason});
+  }catch(error){if(current())remember({nextTry:Date.now()+600000,message:error?.code==='NO_CREDENTIAL'?'Dafür fehlt der bereits unterstützte FantasyPros-Zugang.':'FantasyPros-Abruf fehlgeschlagen. Datenlage offen.'});}
   finally{seasonCompareFutureBusy=false;}
 }
 
@@ -278,7 +311,9 @@ function seasonDirectCompareHtml(rows,season){
   return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><label>Woche<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+'</select></label></div><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div></details>';
 }
 function seasonDirectCompareResultHtml(model){
-  return '<p><b>'+esc(model.title)+'</b></p>'+model.reasons.map(x=>'<div>'+esc(x)+'</div>').join('')+(model.watch?'<div><b>Vor Kickoff:</b> '+esc(model.watch)+'</div>':'')+(model.canLoad?'<button type="button" class="secondary" data-compare-load>Projektionen für diese Woche prüfen</button>':'');
+  const retry=model.retryAt?'<div>FantasyPros erneut ab '+new Date(model.retryAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' Uhr.</div>':'';
+  const provisional=model.canPreview?'<button type="button" class="secondary" data-compare-load data-compare-preview>Vorläufige Sleeper-Prognosen prüfen</button>':'';
+  return '<p><b>'+esc(model.title)+'</b></p>'+model.reasons.map(x=>'<div>'+esc(x)+'</div>').join('')+(model.watch?'<div><b>Vor Kickoff:</b> '+esc(model.watch)+'</div>':'')+retry+provisional+(model.canLoad&&!model.canPreview?'<button type="button" class="secondary" data-compare-load>Projektionen für diese Woche prüfen</button>':'');
 }
 async function seasonDirectCompareHandle(event){
   const root=event.target.closest?.('[data-season-direct-compare]'),c=lastDraftContext;
@@ -289,7 +324,8 @@ async function seasonDirectCompareHandle(event){
   const draw=()=>{output.innerHTML=seasonDirectCompareResultHtml(seasonDirectCompare(seasonDisplayContext(c.season),left,right,week));};
   if(event.type==='change')draw();
   const button=event.type==='click'&&event.target.closest?.('[data-compare-load]');
-  if(button){button.disabled=true;const label=button.textContent;button.textContent='Projektionen werden geprüft …';await seasonCompareFutureLoad(c,left,right,week);if(button.isConnected&&root.querySelector('[data-compare-a]').value===a&&root.querySelector('[data-compare-b]').value===b&&Number(root.querySelector('[data-compare-week]').value)===week){button.textContent=label;draw();}}
+  const preview=button?.hasAttribute?.('data-compare-preview');
+  if(button){button.disabled=true;const label=button.textContent;button.textContent='Projektionen werden geprüft …';await seasonCompareFutureLoad(c,left,right,week,!!preview);if(button.isConnected&&root.querySelector('[data-compare-a]').value===a&&root.querySelector('[data-compare-b]').value===b&&Number(root.querySelector('[data-compare-week]').value)===week){button.textContent=label;draw();}}
 }
 
 function seasonRosterGameProvenance(game){
