@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const bye255Candidate=released.candidateHead===BYE255_HEAD&&released.predecessor===RESUME254_HEAD;
+  const windscope256Candidate=released.candidateHead===WINDSCOPE256_HEAD&&released.predecessor===BYE255_HEAD;
+  const bye255Candidate=windscope256Candidate||released.candidateHead===BYE255_HEAD&&released.predecessor===RESUME254_HEAD;
   const resume254Candidate=bye255Candidate||released.candidateHead===RESUME254_HEAD&&released.predecessor===WAIVER253_HEAD;
   const waiver253Candidate=resume254Candidate||released.candidateHead===WAIVER253_HEAD&&released.predecessor===NEWSWEEK252_HEAD;
   const newsWeek252Candidate=waiver253Candidate||released.candidateHead===NEWSWEEK252_HEAD&&released.predecessor===NEWSNAME252_HEAD;
@@ -571,6 +572,19 @@ if(released){
           }
           must(gitBlobSha('tools/local-bye255/verify.mjs')==='84a177bfda1a6d819458aacd48b5e5370a4b54a4','bye255 verifier drift');
           must(gitBlobSha('tools/bye-lineup-browser.mjs')==='673aba74abf3fca4ca97553dcc944449be750745','bye255 browser drift');
+        }
+        if(windscope256Candidate){
+          must(gitBlobSha('tools/fixtures/bye255-ci-control-seal.json')==='1ee72eb9444c4f160097e8e28ad589282cdc3568','windscope256 control drift');
+          const next=JSON.parse(text('tools/fixtures/windscope256-ci-control-seal.json'));
+          must(next.candidate===WINDSCOPE256_HEAD&&next.parent===BYE255_HEAD&&next.release==='3454090c11fdb6838997ed1c35b2a3852959c05e'&&next.purpose==='ci-only','windscope256 anchor mismatch');
+          const controls=["tools/companion-preview-runtime-receipt-regression.mjs","tools/companion-preview-runtime-receipt.mjs","tools/pitti_guardrail_check.mjs"];
+          must(JSON.stringify(Object.keys(next.files).sort())===JSON.stringify(controls.slice().sort()),'windscope256 scope mismatch');
+          for(const file of controls){
+            must(overlay[file].current===next.files[file].previous,'windscope256 predecessor mismatch: '+file);
+            overlay[file]={...overlay[file],current:next.files[file].current};
+          }
+          must(gitBlobSha('tools/local-windscope256/verify.mjs')==='815a4907405b6b27bc5755c1134ea2b9acd8240c','windscope256 verifier drift');
+          must(gitBlobSha('tools/season-kicker-wind-regression.mjs')==='c868f06d914d55821ad74d326b6787cd4af18272','windscope256 regression drift');
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }
