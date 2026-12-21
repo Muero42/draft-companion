@@ -687,7 +687,14 @@ if(released){
             overlay[file]={...overlay[file],current:next.files[file].current};
           }
           must(gitBlobSha('tools/local-context263/verify.mjs')==='26db056e82e32df73e448159dadd7c0dc12a9265','context263 verifier drift');
-          must(gitBlobSha('tools/season-context263-mobile.mjs')==='44353c17fc528e6b1b977a57998deedd26969406','context263 regression drift');
+          must(gitBlobSha('tools/fixtures/context263-ci-control-seal.json')==='6b121fa846d706ef8e2744f05d8494356d070067','context263 control drift');
+          const isolated=JSON.parse(text('tools/fixtures/context263-isolated-browser-control-seal.json'));
+          const guard='tools/pitti_guardrail_check.mjs',mobile='tools/season-context263-mobile.mjs';
+          must(isolated.candidate===CONTEXT263_HEAD&&isolated.parent==='d2e446a7bde2dbb767d62e37e9835e93e7c23008'&&isolated.purpose==='ci-only','context263 isolated test anchor mismatch');
+          must(JSON.stringify(Object.keys(isolated.files).sort())===JSON.stringify([guard,mobile]),'context263 isolated test scope mismatch');
+          must(isolated.files[mobile].previous==='44353c17fc528e6b1b977a57998deedd26969406'&&isolated.files[mobile].current==='7fb150e107e8687974aec4bcd40306612a111aeb'&&gitBlobSha(mobile)===isolated.files[mobile].current,'context263 regression drift');
+          must(overlay[guard].current===isolated.files[guard].previous,'context263 isolated guard predecessor mismatch');
+          overlay[guard]={...overlay[guard],current:isolated.files[guard].current};
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }

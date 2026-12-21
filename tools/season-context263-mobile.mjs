@@ -27,6 +27,8 @@ for(const mode of ['bye','absent','wrong','normal']){
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     const origin='http://127.0.0.1:39125';
     await page.addInitScript(()=>{
+      // Model the intercepted online responses even in a network-isolated browser.
+      Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});
       localStorage.setItem('v118_seasonLeagueId','fixture');localStorage.setItem('v118_seasonUserId','u0');
     });
     await page.route('**/*',r=>{
