@@ -4517,7 +4517,13 @@ function renderSeasonDstPlanner(c,now=Date.now(),previewSchedule){
     if(missing.length)return line(ownLabel+' · '+missing.join(' · '));
     const free=(c.availableK||[]).filter(p=>p.pos==='K'&&p.id&&!owned.has(String(p.id))).map(p=>({p,game:readyGame(p)})).filter(x=>x.game);
     const matches=free.map(({p,game})=>({p,game,v:projection(p)})).filter(({v})=>v.status==='VERIFIED'&&v.sourceId===base.sourceId);
-    const detail=matches.length?matches.map(({p,v,game})=>'<div>Frei · '+esc(p.name)+' · '+v.value+' Pkt<br>'+wind(game)+'</div>').join(''):
+    // Display only: preserve the input order for equal verified projections.
+    matches.sort((a,b)=>b.v.value-a.v.value);
+    const rows=matches.map(({p,v,game})=>'<div>Frei · '+esc(p.name)+' · '+v.value+' Pkt<br>'+wind(game)+'</div>');
+    const limit=3;
+    const more=rows.length>limit?'<details><summary>'+(rows.length-limit)+' weitere Kicker'+
+      (matches[limit].v.value===matches[limit-1].v.value?' · auch punktgleiche':'')+'</summary>'+rows.slice(limit).join('')+'</details>':'';
+    const detail=rows.length?rows.slice(0,limit).join('')+more:
       free.length?'Vergleichbare Wochenprojektion für freie Kicker fehlt.':'Kein freier, einsatzfähiger Kicker bestätigt.';
     return line('Kader · '+ownLabel+' · '+base.value+' Pkt · Projektion<br>'+wind(ownGame)+'<br>'+detail);
   }
