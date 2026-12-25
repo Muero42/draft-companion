@@ -1,0 +1,24 @@
+{
+  "candidate": "94090b6379e3eb96cdd83e31b47579b57112b15b",
+  "parent": "917853fddb1fc2cfc9f54a2672637ea5aa0fe7f0",
+  "release": "5e781c6b185213e369daadf73db38c5b5dacaaff",
+  "purpose": "ci-only",
+  "files": {
+    "tools/companion-preview-runtime-receipt-regression.mjs": {
+      "previous": "e5d050674478ae3fd902b2a6f2930fc5d01bbaa8",
+      "current": "a1a818825b469b7b6338f91c0b0521009178ed21"
+    },
+    "tools/companion-preview-runtime-receipt.mjs": {
+      "previous": "63a91735d570fd71a9b3f9a37ac6941828d4ab8f",
+      "current": "fd6599bd4279c052fabee0a90c03f9a8e0a23083"
+    },
+    "tools/pitti_guardrail_check.mjs": {
+      "previous": "487e066f3b7c1ffeb24def5e3491c0fb034bc607",
+      "current": "85d83a96e6e374af2bd10b85e942af44bd3fbff4"
+    },
+    "tools/season-browser-review.mjs": {
+      "previous": "83330092b1c9b40235d3362d95e1893b5534ff53",
+      "current": "586e6f0f238f276c7e95ac4f36e30dcd94f6d190"
+    }
+  }
+}
