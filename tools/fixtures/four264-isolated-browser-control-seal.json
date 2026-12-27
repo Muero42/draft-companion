@@ -1,0 +1,15 @@
+{
+  "candidate": "46aee87f0792515ff55e226756b8d6eb6a95f6ce",
+  "parent": "e9ba4fbd4f3ae34dfad2134e21a3f2ce977bf6e2",
+  "purpose": "ci-only",
+  "files": {
+    "tools/pitti_guardrail_check.mjs": {
+      "previous": "c18aa1b9be9ac10754dbe93898e5b8f214888630",
+      "current": "cd5acd59433e1a016ed0e33bb07523cb6b2dd9dc"
+    },
+    "tools/availability264-mobile.mjs": {
+      "previous": "c4a0ee27d2b6aafe788f3cfb00cfa9368ab4fae9",
+      "current": "1b1c00f2560f88b915483c9aab80288627bce04f"
+    }
+  }
+}
