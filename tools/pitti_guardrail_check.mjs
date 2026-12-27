@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {DST264_HEAD,CONTEXT263_HEAD,SCHEDULE262_HEAD,DROP261_HEAD,RANK260_HEAD,PANEL259_HEAD,PLAN258_HEAD,SOURCE257_HEAD,WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {FOUR264_HEAD,DST264_HEAD,CONTEXT263_HEAD,SCHEDULE262_HEAD,DROP261_HEAD,RANK260_HEAD,PANEL259_HEAD,PLAN258_HEAD,SOURCE257_HEAD,WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const dst264Candidate=released.candidateHead===DST264_HEAD&&released.predecessor===CONTEXT263_HEAD;
+  const four264Candidate=released.candidateHead===FOUR264_HEAD&&released.predecessor===DST264_HEAD;
+  const dst264Candidate=four264Candidate||released.candidateHead===DST264_HEAD&&released.predecessor===CONTEXT263_HEAD;
   const context263Candidate=dst264Candidate||released.candidateHead===CONTEXT263_HEAD&&released.predecessor===SCHEDULE262_HEAD;
   const schedule262Candidate=context263Candidate||released.candidateHead===SCHEDULE262_HEAD&&released.predecessor===DROP261_HEAD;
   const drop261Candidate=schedule262Candidate||released.candidateHead===DROP261_HEAD&&released.predecessor===RANK260_HEAD;
@@ -711,6 +712,22 @@ if(released){
           must(gitBlobSha('tools/local-dst264/verify.mjs')==='a41c0f78f52bee504220dc374b4f3f89a5af6d1b','dst264 verifier drift');
           must(gitBlobSha('tools/season-dst264-regression.mjs')==='5b31881dd9be2d523c804dbc739c7a4f9d9c00d1','dst264 regression drift');
           must(gitBlobSha('tools/season-dst264-mobile.mjs')==='68dbe7a7847d88b6ef195276342ce4e92842417e','dst264 mobile drift');
+        }
+        if(four264Candidate){
+          must(gitBlobSha('tools/fixtures/dst264-ci-control-seal.json')==='81062ee5b681e12fe6df53f1d6bd1d87a5014d39','four264 predecessor drift');
+          const next=JSON.parse(text('tools/fixtures/four264-ci-control-seal.json'));
+          must(next.candidate===FOUR264_HEAD&&next.parent===DST264_HEAD&&next.release==='5e781c6b185213e369daadf73db38c5b5dacaaff'&&next.purpose==='ci-only','four264 anchor mismatch');
+          const controls=["tools/companion-preview-runtime-receipt-regression.mjs","tools/companion-preview-runtime-receipt.mjs","tools/pitti_guardrail_check.mjs","tools/season-browser-review.mjs"];
+          must(JSON.stringify(Object.keys(next.files).sort())===JSON.stringify(controls.slice().sort()),'four264 scope mismatch');
+          must(next.files['tools/season-browser-review.mjs'].previous==='586e6f0f238f276c7e95ac4f36e30dcd94f6d190'&&next.files['tools/season-browser-review.mjs'].current==='c25adf47de02d96072f8f54be6cc1f5a4cbeddaf','four264 browser mismatch');
+          for(const file of controls){
+            must(overlay[file].current===next.files[file].previous,'four264 predecessor mismatch: '+file);
+            overlay[file]={...overlay[file],current:next.files[file].current};
+          }
+          must(gitBlobSha('tools/local-kcompact264/verify.mjs')==='117462a7ced013532288c11f7a16016880a15814','four264 drift: tools/local-kcompact264/verify.mjs');
+          must(gitBlobSha('tools/season-kcompact264-mobile.mjs')==='9490c26eae25812069c5bf6474d1e0094e708117','four264 drift: tools/season-kcompact264-mobile.mjs');
+          must(gitBlobSha('tools/season-autosub264-regression.mjs')==='f858bf1a17c02116d0da36599b89acefe73408bc','four264 drift: tools/season-autosub264-regression.mjs');
+          must(gitBlobSha('tools/availability264-mobile.mjs')==='c4a0ee27d2b6aafe788f3cfb00cfa9368ab4fae9','four264 drift: tools/availability264-mobile.mjs');
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }
