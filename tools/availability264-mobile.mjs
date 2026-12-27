@@ -27,6 +27,7 @@ try{
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(({mode,week})=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});
       localStorage.setItem('v118_seasonLeagueId','fixture');
       localStorage.setItem('v118_seasonUserId','u0');
       const now=Date.now();

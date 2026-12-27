@@ -727,7 +727,14 @@ if(released){
           must(gitBlobSha('tools/local-kcompact264/verify.mjs')==='117462a7ced013532288c11f7a16016880a15814','four264 drift: tools/local-kcompact264/verify.mjs');
           must(gitBlobSha('tools/season-kcompact264-mobile.mjs')==='9490c26eae25812069c5bf6474d1e0094e708117','four264 drift: tools/season-kcompact264-mobile.mjs');
           must(gitBlobSha('tools/season-autosub264-regression.mjs')==='f858bf1a17c02116d0da36599b89acefe73408bc','four264 drift: tools/season-autosub264-regression.mjs');
-          must(gitBlobSha('tools/availability264-mobile.mjs')==='c4a0ee27d2b6aafe788f3cfb00cfa9368ab4fae9','four264 drift: tools/availability264-mobile.mjs');
+          must(gitBlobSha('tools/fixtures/four264-ci-control-seal.json')==='1e89e05279d41ec15607148ec9b96a4e2cb1871a','four264 control drift');
+          const transport=JSON.parse(text('tools/fixtures/four264-isolated-browser-control-seal.json'));
+          const guard='tools/pitti_guardrail_check.mjs',mobile='tools/availability264-mobile.mjs';
+          must(transport.candidate===FOUR264_HEAD&&transport.parent==='e9ba4fbd4f3ae34dfad2134e21a3f2ce977bf6e2'&&transport.purpose==='ci-only','four264 isolated test anchor mismatch');
+          must(JSON.stringify(Object.keys(transport.files).sort())===JSON.stringify([mobile,guard]),'four264 isolated test scope mismatch');
+          must(transport.files[mobile].previous==='c4a0ee27d2b6aafe788f3cfb00cfa9368ab4fae9'&&transport.files[mobile].current==='1b1c00f2560f88b915483c9aab80288627bce04f'&&gitBlobSha(mobile)===transport.files[mobile].current,'four264 drift: '+mobile);
+          must(overlay[guard].current===transport.files[guard].previous,'four264 isolated guard predecessor mismatch');
+          overlay[guard]={...overlay[guard],current:transport.files[guard].current};
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }
