@@ -214,7 +214,11 @@ function seasonLineupHtml(rows,season){
   const slotClass=(slot,playerPos='')=>{const s=String(slot||'').toUpperCase(),p=String(playerPos||'').toUpperCase();if(s==='FLEX')return'flex-wrt';if(s==='WRRB_FLEX')return'flex-wr';if(s==='REC_FLEX')return'flex-wt';if(s==='SUPER_FLEX')return'flex-super';if(s==='BN'||s==='IR'||s==='TAXI')return s.toLowerCase();if(s==='DEF'||s==='DST')return'dst';if(['QB','RB','WR','TE','K'].includes(s))return s.toLowerCase();return ['QB','RB','WR','TE','K'].includes(p)?p.toLowerCase():'slot-neutral';};
   const display=seasonDisplayContext(season),models=new Map(rows.map(x=>[String(x.p.id),seasonRosterDisplayModel(x,display)]));
   const row=(x,label,alt='',slot='')=>seasonRosterCardHtml(models.get(String(x.p.id)),label||x.p.pos,slotClass(slot||label,x.p.pos));
-  let html=seasonDirectCompareHtml(rows,season)+'<div class="lineup-section-title">STARTER</div>';
+  const maxSubs=season?.league?.settings?.max_subs;
+  const autoSub=Number.isInteger(maxSubs)&&maxSubs>0&&typeof season.league_id==='string'&&season.league_id.trim()&&
+    season.league.league_id===season.league_id&&seasonLiveAuthority(season)
+    ?'<div class="notice" data-roster-autosub><b>AutoSub</b> · Zuordnungen sind hier nicht prüfbar. Bitte vor Kickoff in Sleeper prüfen.</div>':'';
+  let html=seasonDirectCompareHtml(rows,season)+autoSub+'<div class="lineup-section-title">STARTER</div>';
   for(const pid of starters){const x=byId.get(pid),slot=slotMap.get(pid)?.slot;if(x)html+=row(x,seasonSlotLabel(slot,x.p.pos),'',slot);}
   if(opening?.message)html+='<div class="notice">'+esc(opening.message)+'</div>';
   else if(!starters.length)html+='<div class="notice warn">Sleeper-Starter noch nicht verfügbar; Kader ist geladen.</div>';
@@ -2676,7 +2680,9 @@ function seasonClearDecisionSurfaces(message='HOLD · Berechnung ausstehend oder
     if(list)list.innerHTML='';
     if(status){status.className='notice warn';status.textContent=status===els.tradeStatus
       ? 'Trades · '+(tradeReason||'Daten geändert. Nach der Aktualisierung „Entscheidungen berechnen“ wählen.')+' Keine Aktion freigegeben.'
-      : message;}
+      : status===els.rosterBenchStatus
+        ? 'HOLD · '+(tradeReason||'Nach der Aktualisierung „Entscheidungen berechnen“ wählen.')+' Keine Aktion freigegeben.'
+        : message;}
   }
 }
 function seasonRenderPassCurrent(c,revision,deadline){
