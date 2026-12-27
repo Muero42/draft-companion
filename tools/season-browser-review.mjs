@@ -8,6 +8,7 @@ await import('./season-context263-mobile.mjs');
 await import('./season-dst264-mobile.mjs');
 await import('./season-kcompact264-mobile.mjs');
 await import('./availability264-mobile.mjs');
+await import('./roster265-mobile.mjs');
 const gameFixture=JSON.parse(fs.readFileSync('tools/fixtures/rc4222/espn-week4.json'));
 const rows=[['q','QB'],['r','RB'],['w1','WR'],['w2','WR'],['t','TE'],['w3','WR'],['r2','RB'],['k','K'],['d','DEF'],['b','RB'],['ir','RB'],['fa','RB'],['fd','DEF']];
 const players=Object.fromEntries(rows.map(([id,position])=>[id,{full_name:'Fixture '+id,position,team:'BUF',active:true,status:'Active',search_rank:50,bye_week:7}]));

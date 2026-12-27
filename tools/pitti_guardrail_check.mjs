@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {FOUR264_HEAD,DST264_HEAD,CONTEXT263_HEAD,SCHEDULE262_HEAD,DROP261_HEAD,RANK260_HEAD,PANEL259_HEAD,PLAN258_HEAD,SOURCE257_HEAD,WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {ROSTER265_HEAD,FOUR264_HEAD,DST264_HEAD,CONTEXT263_HEAD,SCHEDULE262_HEAD,DROP261_HEAD,RANK260_HEAD,PANEL259_HEAD,PLAN258_HEAD,SOURCE257_HEAD,WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const four264Candidate=released.candidateHead===FOUR264_HEAD&&released.predecessor===DST264_HEAD;
+  const roster265Candidate=released.candidateHead===ROSTER265_HEAD&&released.predecessor===FOUR264_HEAD;
+  const four264Candidate=roster265Candidate||released.candidateHead===FOUR264_HEAD&&released.predecessor===DST264_HEAD;
   const dst264Candidate=four264Candidate||released.candidateHead===DST264_HEAD&&released.predecessor===CONTEXT263_HEAD;
   const context263Candidate=dst264Candidate||released.candidateHead===CONTEXT263_HEAD&&released.predecessor===SCHEDULE262_HEAD;
   const schedule262Candidate=context263Candidate||released.candidateHead===SCHEDULE262_HEAD&&released.predecessor===DROP261_HEAD;
@@ -735,6 +736,18 @@ if(released){
           must(transport.files[mobile].previous==='c4a0ee27d2b6aafe788f3cfb00cfa9368ab4fae9'&&transport.files[mobile].current==='1b1c00f2560f88b915483c9aab80288627bce04f'&&gitBlobSha(mobile)===transport.files[mobile].current,'four264 drift: '+mobile);
           must(overlay[guard].current===transport.files[guard].previous,'four264 isolated guard predecessor mismatch');
           overlay[guard]={...overlay[guard],current:transport.files[guard].current};
+          if(roster265Candidate){
+            must(gitBlobSha('tools/fixtures/four264-isolated-browser-control-seal.json')==='6a1810c42062cd4992b01269686bbdff85079540','roster265 predecessor drift');
+            must(gitBlobSha('tools/roster265-mobile.mjs')==='ab4a3254542c7e7b356bd8fa5a7070a564d30bb3','roster265 mobile drift');
+            const roster=JSON.parse(text('tools/fixtures/roster265-ci-control-seal.json'));
+            must(roster.candidate===ROSTER265_HEAD&&roster.parent===FOUR264_HEAD&&roster.release==='8228ff971f3eae3a159238068a97858cfb95ba12'&&roster.purpose==='ci-only','roster265 anchor mismatch');
+            must(JSON.stringify(Object.keys(roster.files).sort())===JSON.stringify(controls.slice().sort()),'roster265 scope mismatch');
+            must(roster.files['tools/season-browser-review.mjs'].current==='59aaf56da326c890c7725eaaf14e89d0ffa96733','roster265 browser mismatch');
+            for(const file of controls){
+              must(overlay[file].current===roster.files[file].previous,'roster265 predecessor mismatch: '+file);
+              overlay[file]={...overlay[file],current:roster.files[file].current};
+            }
+          }
         }
         must(gitBlobSha('tools/local-status/verify.mjs')==='be503a52074a5189b2bc172881ebab9a3559fb61','STATUS verifier drift');
       }
