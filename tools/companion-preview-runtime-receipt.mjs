@@ -256,6 +256,17 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                     if([ROSTER265_HEAD,'8f999d9af2b7efffefa9e54ac2bd4018a8126f39',PUBLIC266_BASE].includes(ref(root,'HEAD')))
                       return verifyBytes(receipt??roster,roster,read);
                     const route=public266Receipt(root,roster);
+                    // One identity-only correction on the sealed route. Check the index during
+                    // pre-commit validation and the committed blob on descendant checkouts.
+                    const base='2ad770602dff048c0be9cac19c99524b43cab371',file='weekly-evidence-v2.js',pin='5bcda9c438af8d38be370936118dc9f95cb4a821';
+                    assert.equal(ref(root,base+'^'),PUBLIC266_HEAD);
+                    assert.equal(ref(root,base+'^{tree}'),'ca064b426db64c61df454eca8a78aa23c877e1af');
+                    git(root,'merge-base','--is-ancestor',base,'HEAD');
+                    assert.equal(ref(root,base+':'+file),route.runtimeBlobs[file]);
+                    const staged=ref(root,'HEAD')===base;
+                    assert.equal(ref(root,(staged?'':'HEAD')+':'+file),pin);
+                    route.identityCorrection={base,file,previous:route.runtimeBlobs[file],current:pin};
+                    route.runtimeBlobs[file]=pin;
                     return verifyBytes(receipt??route,route,read);
                   }
                   return verifyBytes(receipt??four,four,read);

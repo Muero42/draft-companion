@@ -13,7 +13,7 @@ const configured={QB:['Justin Boone','Dalton Del Don','Sean Koerner','Pat Fitzma
 const counts={QB:20,RB:48,WR:60,TE:20};
 const sleeperPlayers={};let nextPlayer=1000;
 const rankingRows={};
-for(const [position,count] of Object.entries(counts))rankingRows[position]=Array.from({length:count},(_,index)=>{const fpid=nextPlayer++;sleeperPlayers[`sleeper-${fpid}`]={full_name:`${position} Player ${index+1}`,position,team:'AAA',fantasy_data_id:fpid};return{fpid,name:`${position} Player ${index+1}`,position_id:position,rank_ecr:index+1,last_updated:'09/23'}});
+for(const [position,count] of Object.entries(counts))rankingRows[position]=Array.from({length:count},(_,index)=>{const fpid=nextPlayer++;sleeperPlayers[`sleeper-${fpid}`]={full_name:`${position} Player ${index+1}`,position,team:'AAA',fantasy_data_id:fpid};return{fpid,name:`${position} Player ${index+1}`,position_id:position,team_id:'AAA',rank_ecr:index+1,last_updated:'09/23'}});
 
 function officialDirectoryRows(){
   const byName=new Map();let id=500;

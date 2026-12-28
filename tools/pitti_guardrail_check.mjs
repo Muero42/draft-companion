@@ -764,6 +764,23 @@ if(released){
                 must(overlay[file].current===route.files[file].previous,'public266 predecessor mismatch: '+file);
                 overlay[file]={...overlay[file],current:route.files[file].current};
               }
+              must(gitBlobSha('tools/fixtures/public266-ci-control-seal.json')==='d71ad248daaeac9d1671e1e6acba67abbacf7b29','public266 original CI seal drift');
+              const identity=JSON.parse(text('tools/fixtures/public266-identity-seal.json'));
+              must(identity.base===released.identityCorrection.base&&identity.runtime===released.identityCorrection.current,'identity anchor mismatch');
+              for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                const pin=identity.controls[file];
+                must(overlay[file].current===pin.previous,'identity predecessor drift: '+file);
+                overlay[file]={...overlay[file],current:pin.current};
+              }
+              // Only the synthetic inputs change. Preserve the original test pins.
+              must(seal.integrity['tools/season-rc4223-persistence-lock-regression.mjs']==='52227a1e35ad3c88e50433fb11d7d4683f7a5533'&&!Object.hasOwn(overlay,'tools/season-rc4223-persistence-lock-regression.mjs'),'identity fixture predecessor drift');
+              overlay['tools/season-rc4223-persistence-lock-regression.mjs']={previous:seal.integrity['tools/season-rc4223-persistence-lock-regression.mjs'],current:'89bed0d8a6b854e1969a603ea6e5d589d8126c08'};
+              must(seal.integrity['tools/fixtures/rc4223/physical-shape.mjs']==='067345776a039dadbf81f8c8ff34dfa0f3fedf86'&&!Object.hasOwn(overlay,'tools/fixtures/rc4223/physical-shape.mjs'),'identity fixture predecessor drift');
+              overlay['tools/fixtures/rc4223/physical-shape.mjs']={previous:seal.integrity['tools/fixtures/rc4223/physical-shape.mjs'],current:'3ed572232222bd64198b2e98902db91b536ceb6f'};
+              must(gitBlobSha('tools/season-selected-weekly-acquisition-regression.mjs')==='36920520b2e93b3ad93901736909b83524e04b77','identity synthetic team fixture drift');
+              must(seal.integrity['tools/season-weekly-projection-diagnostic-regression.mjs']==='7c49977d22be61bfb05fb86be93e62effa00c1a3'&&!Object.hasOwn(overlay,'tools/season-weekly-projection-diagnostic-regression.mjs'),'identity fixture predecessor drift');
+              overlay['tools/season-weekly-projection-diagnostic-regression.mjs']={previous:seal.integrity['tools/season-weekly-projection-diagnostic-regression.mjs'],current:'eb30a7533ff7de1d305d9079bc6669b0e5019aa8'};
+              must(gitBlobSha('tools/season-public-identity-regression.mjs')==='6bba093ad03d49789e9f35139bce3aa042adf396','identity regression drift');
             }
           }
         }
