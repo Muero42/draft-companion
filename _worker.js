@@ -53,6 +53,7 @@ const WEATHER_VENUES={
  '11938':['Highmark Stadium',42.773056,-78.792222],
  '3933':['Soldier Field',41.8623,-87.6167],
  '3874':['Paycor Stadium',39.095,-84.516],
+ '3948':['Hard Rock Stadium',25.958056,-80.238889],
  '3839':['MetLife Stadium',40.813611,-74.074444],
  '3806':['Lincoln Financial Field',39.900833,-75.1675],
  '3886':['Raymond James Stadium',27.975833,-82.503333],

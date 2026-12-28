@@ -931,10 +931,21 @@ if(released){
                 must(gitBlobSha('tools/fixtures/owned-defense-ci-seal.json')==='8e2380c39642e7448fec6d5e644ef3085e627003','defense preview seal drift');
                 const kicker=JSON.parse(text('tools/fixtures/kicker-direct-ci-seal.json'));
                 must(kicker.parent===released.kickerDirect.parent&&JSON.stringify(kicker.delta)===JSON.stringify(released.kickerDirect.delta),'kicker comparison anchor mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='fda1ca175137b060178233f0ced08ad93c8623fd','kicker comparison replay drift');
+                if(!released.hardRock)must(gitBlobSha('tools/usage-display-mobile.mjs')==='fda1ca175137b060178233f0ced08ad93c8623fd','kicker comparison replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=kicker.controls[file];
                   must(overlay[file].current===pin.previous,'kicker comparison predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.hardRock){
+                must(gitBlobSha('tools/fixtures/kicker-direct-ci-seal.json')==='e01e7b6ade58f5057a6f3276ee906a3f47b06b43','kicker comparison seal drift');
+                const weather=JSON.parse(text('tools/fixtures/hard-rock-ci-seal.json'));
+                must(weather.parent===released.hardRock.parent&&JSON.stringify(weather.delta)===JSON.stringify(released.hardRock.delta),'weather anchor mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='5a985f1c5775f1b6ca48c99d83efd4e56fa9dc8f','weather replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=weather.controls[file];
+                  must(overlay[file].current===pin.previous,'weather predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }

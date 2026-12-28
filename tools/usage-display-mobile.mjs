@@ -88,6 +88,42 @@ page.setDefaultTimeout(7500)
 page.on('pageerror',e=>errors.push(e.message))
 await page.clock.setFixedTime(new Date(now))
 await page.addInitScript(({leagueId,userId})=>{Object.defineProperty(navigator,'onLine',{get:()=>true});localStorage.setItem('v118_seasonLeagueId',leagueId);localStorage.setItem('v118_seasonUserId',userId)},{leagueId:a.leagueId,userId:a.userId})
+// Offline transport replay. Preserve provider values, forecast times and the captured NYJ response.
+const wxDir='../PITTI-W17-KickerWeather-20261228T1724Z/'
+const receipt=read(wxDir+'capture.json','F2D4CB3833E40F4508738A59BAC2E8D7651418110FBB4AE4599129A64CF334B3')
+const wxSchedule=read(wxDir+'schedule17.json',receipt.scheduleSha256)
+const forecast=read(wxDir+'hard-rock-forecast.json',receipt.forecastSha256)
+const replayTime=Date.parse(receipt.capturedAt)
+const stadium=id=>wxSchedule.events.find(e=>e.competitions[0].venue.id===id)
+const miami=stadium('3948'),jets=stadium('3839')
+assert.equal(miami.competitions[0].pittiWeather.sourceId,'espn_event_summary_weather')
+assert.equal(jets.competitions[0].pittiWeather.gustKmh,23.4)
+const workerSource=fs.readFileSync('_worker.js','utf8')
+async function replayWeather(modify){
+  const event=structuredClone(miami),competition=event.competitions[0],calls=[]
+  delete competition.pittiWeather
+  modify?.(competition)
+  const transport=async url=>{
+    calls.push(url)
+    if(url===receipt.forecastUrl)return Response.json(forecast)
+    if(url==='https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event='+event.id)return new Response(null,{status:503})
+    throw Error('Unexpected offline request')
+  }
+  const enrich=new Function('fetch','Date',workerSource.slice(workerSource.indexOf('const WEATHER_VENUES='),workerSource.indexOf('// Standalone display only. Never merge STD'))+';return enrichWeekEvents')(transport,class extends Date{static now(){return replayTime}})
+  await enrich([event],wxSchedule.sourceUrl)
+  return {event,weather:competition.pittiWeather,meteo:calls.filter(u=>u.includes('open-meteo.com'))}
+}
+const replay=await replayWeather()
+assert.deepEqual(replay.meteo,[receipt.forecastUrl])
+assert.deepEqual([replay.weather.status,replay.weather.forecastAt,replay.weather.windKmh,replay.weather.gustKmh],['VERIFIED','2027-01-03T18:00Z',15.9,15.8])
+for(const modify of [c=>c.venue.id='0000',c=>c.venue.fullName='Wrong Stadium',c=>c.venue.indoor=true]){
+  const bad=await replayWeather(modify)
+  assert.equal(bad.meteo.length,0)
+  assert.equal(bad.weather?.windKmh,undefined)
+}
+wxSchedule.events[wxSchedule.events.indexOf(miami)]=replay.event
+const wxDirectory=read('../PITTI-KickerDirect-Package-20261228T1717Z/production-directory.json','ABAF34D43D17EE427F827D811A369D8ECB7AE922CA329AC6E3B30504F5A138BA')
+let weatherMode=false
 let liveWeek=16
 await page.route('**/*',async r=>{
  const u=new URL(r.request().url()),p=u.pathname,f=p==='/'?'index.html':p.slice(1)
@@ -106,7 +142,11 @@ await page.route('**/*',async r=>{
  if(u.origin===origin&&RUNTIME_FILES.includes(f))return r.fulfill({path:base+f,contentType:f.endsWith('js')?'text/javascript':f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.css')?'text/css':'application/octet-stream'})
  if(u.origin===origin){
  calls.push(decodeURIComponent(p+u.search))
- if(p==='/api/season-players')return r.fulfill({json:directory})
+ if(p==='/api/season-players')return r.fulfill({json:weatherMode?wxDirectory:directory})
+ if(weatherMode&&u.search==='?season=2026&week=17'){
+   if(p==='/api/nfl-week-context')return r.fulfill({json:wxSchedule})
+   if(p==='/api/weekly-public-evidence')return r.fulfill({json:{season:2026,week:17,sleeperProjectionPayload:{...sleeperProjectionPayload,verifiedAt:replayTime}}})
+ }
  if(p==='/api/nfl-week-context'&&u.searchParams.get('week')==='17')return r.fulfill({json:{events:schedule.events,season:2026,week:17,sourceUrl:'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&week=17'}})
  if(p==='/api/weekly-public-evidence'&&u.search==='?season=2026&week=17')return r.fulfill({json:read('../PITTI-W17-UsageCandidate-Package-20261228T070205Z/production-public-evidence17.json','2d5627e43cf879abb12e565ce03672dff6794247c8dfe4a1267065c6b5b0fab2')})
  if(p==='/api/fantasypros')return r.fulfill({json:{players:[]}})
@@ -548,6 +588,27 @@ await second.dispatchEvent('change')
 assert.equal(await raw.count(),1)
 await findOutside('Rattler','11562')
 assert.equal(await raw.count(),0)
+}
+assert.deepEqual(errors,[])
+// Only the local delivery of the earlier projection rows is simulated, never their provider revision.
+weatherMode=true
+await page.clock.setFixedTime(new Date(replayTime))
+await page.evaluate(async()=>{localStorage.clear();await caches.delete('pitti-player-directory-v1')})
+await page.reload()
+await tab('roster')
+await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pitti.game-context.v1.current'))?.games?.length===16)
+if(!(await c.evaluate(e=>e.open)))await c.locator('summary').click()
+await first.selectOption('5119')
+await findOutside('Bass','7042')
+await kickerButton.click({timeout:3000})
+await out.getByText(/Tyler Bass .BUF. gegen MIA/).waitFor({timeout:3000})
+const renderedWind=await out.innerText()
+console.log('Offline weather, simulated projection transport',renderedWind)
+assert.match(renderedWind,/Jason Sanders .NYJ. gegen MIN: [^\n]+\nWindprognose 13,7 km\/h .*B\u00f6en 23,4 km\/h/)
+assert.match(renderedWind,/Tyler Bass .BUF. gegen MIA: [^\n]+\nWindprognose 15,9 km\/h .*B\u00f6en 15,8 km\/h/)
+assert.ok(await out.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+for(const change of [{kickoffAt:'2027-01-03T19:00Z'},{forecastAt:'2027-01-03T20:00Z'}]){
+  assert.doesNotMatch(wind({roof:'OUTDOOR',venue:'Hard Rock Stadium',...replay.weather,homeTeam:'MIA',awayTeam:'BUF',weather:{...replay.weather,...change}},replayTime),/km\/h/)
 }
 assert.deepEqual(errors,[])
 console.log('PASS 390px')
