@@ -9,6 +9,8 @@ const els=Object.fromEntries(ids.map(id=>[id,$(id)]));
 els.seasonRefreshEvidenceBtn=$('seasonRefreshEvidenceBtn');
 if($('seasonBriefingBtn'))$('seasonBriefingBtn').onclick=toggleSeasonBriefing;
 els.rosterList?.addEventListener('change',seasonDirectCompareHandle);
+els.rosterList?.addEventListener('click',publicPositionClick);
+els.waiverList?.addEventListener('click',publicPositionClick);
 els.rosterList?.addEventListener('click',seasonDirectCompareHandle);
 els.rosterList?.addEventListener('toggle',seasonDirectCompareHandle,true);
 if($('seasonComputeBtn'))$('seasonComputeBtn').onclick=()=>void manualSeasonUpdate(async()=>{});
@@ -441,6 +443,74 @@ function seasonPlanLabel(plan){
 }
 // Informational only. No writes to season evidence or learning records.
 let recentUsageCache=null;
+// Read-only public ordinal display. No weekly snapshot, decision or persistence path.
+const publicPositionCache=new WeakMap();
+function publicPositionRanks(data,season,week,pos,players,now){
+  const api=globalThis.PittiWeeklyEvidenceV2,p=data?.payload,ids=p?.experts_available?.included;
+  if(!api||data?.lane!=='PUBLIC_POSITION_STD'||!['QB','K','DST'].includes(pos)||
+    data.sourceUrl!=='https://www.fantasypros.com/nfl/rankings/'+pos.toLowerCase()+'.php?week='+week||
+    !Number.isSafeInteger(data.verifiedAt)||data.verifiedAt>now||now-data.verifiedAt>=900000||
+    p?.sport!=='NFL'||p.year!==String(season)||p.week!==String(week)||p.position_id!==pos||
+    p.ranking_type_name!=='weekly'||p.scoring!=='STD'||!Number.isSafeInteger(p.last_updated_ts)||
+    p.last_updated_ts*1000>data.verifiedAt||now-p.last_updated_ts*1000>=api.EVIDENCE_TTL_MS||
+    !Array.isArray(ids)||!ids.length||ids.length!==p.total_experts||new Set(ids).size!==ids.length||
+    !ids.every(id=>Number.isSafeInteger(id)&&id>0)||p.filters!==ids.join(',')||
+    !Array.isArray(p.players)||p.count!==p.players.length||!p.count||p.count>64)return [];
+  const indexes=api.sleeperIndexes(players),seen=new Set(),mapped=new Set(),result=[];
+  for(const [i,x] of p.players.entries()){
+    if(x?.player_position_id!==pos||!Number.isSafeInteger(x.player_id)||x.player_id<1||seen.has(x.player_id)||
+      x.rank_ecr!==i+1||!x.player_name||!x.player_team_id||
+      (ids.length===1&&(Number(x.rank_min)!==i+1||Number(x.rank_max)!==i+1)))return [];
+    seen.add(x.player_id);
+    const match=api.mapFantasyProsPlayer(x,indexes);
+    if(!match.ok)continue;
+    const {id,name,team}=match.player;
+    if(mapped.has(id))return [];
+    mapped.add(id);
+    if(players[id]?.player_id!==id||match.player.position!==pos||
+      (pos==='DST'&&(id!==team||name!==x.player_name||indexes.byDefenseTeam.get(team)?.length!==1))||
+      x.player_game_status!=='scheduled'||!Number.isSafeInteger(x.player_game_kickoff_ts)||x.player_game_kickoff_ts*1000<=now)continue;
+    result.push({id,name,team,pos,rank:x.rank_ecr,contributors:ids.length,sourceId:x.player_id,
+      expires:Math.min(data.verifiedAt+900000,p.last_updated_ts*1000+api.EVIDENCE_TTL_MS,x.player_game_kickoff_ts*1000)});
+  }
+  return result;
+}
+async function publicPositionClick(event){
+  const button=event.target.closest?.('[data-std-load]'),c=lastDraftContext;
+  if(!button||!c?.seasonRows||button.disabled)return;
+  const compare=button.closest('[data-season-direct-compare]'),box=button.nextElementSibling;
+  const season=Number(c.season.league.season),positions=compare?['QB']:['K','DST'];
+  const week=Number(compare?compare.querySelector('[data-compare-week]').value:button.dataset.stdLoad);
+  const selected=()=>compare?['a','b'].map(k=>compare.querySelector('[data-compare-'+k+']').value):null;
+  const picks=selected();
+  const current=()=>lastDraftContext===c&&button.isConnected&&seasonLiveAuthority(c.season,Date.now())&&
+    seasonRosterAuthority(c.seasonRows,c.season,c.season.roster_id)&&
+    (!compare||(Number(compare.querySelector('[data-compare-week]').value)===week&&JSON.stringify(selected())===JSON.stringify(picks)));
+  box.textContent='';
+  if(!current()||!navigator.onLine)return;
+  button.disabled=true;
+  try{
+    if(!publicPositionCache.has(c))publicPositionCache.set(c,new Map());
+    const cache=publicPositionCache.get(c);
+    const results=await Promise.all(positions.map(async pos=>{
+      const path='/api/public-position?season='+season+'&week='+week+'&position='+pos;
+      if(!(cache.get(path)?.until>Date.now()))cache.set(path,{until:Date.now()+60000,
+        promise:jf(path,'Positionsränge',10000).catch(()=>null)});
+      try{return publicPositionRanks(await cache.get(path).promise,season,week,pos,c.players,Date.now());}
+      catch{return [];}
+    }));
+    if(!current())return;
+    const rows=results.flat().filter(r=>c.seasonRows.some(x=>x.seasonStatus==='ACTIVE'&&String(x.p.id)===r.id&&
+      seasonDstTeam(x.p.team)===r.team&&(x.p.pos==='DEF'?'DST':x.p.pos)===r.pos)&&(!picks||picks.includes(r.id)));
+    if(!rows.length)return;
+    box.style.whiteSpace='pre-line';
+    box.textContent='FantasyPros W'+week+' · öffentliche Positionsränge (STD)\n'+rows.map(r=>
+      r.name+' · '+r.pos+' '+r.rank+' · '+(r.contributors===1?'vorläufig · 1 Experte':r.contributors+' Experten')).join('\n');
+    const token=box.textContent;
+    setTimeout(()=>{if(box.textContent===token)box.textContent='';},Math.max(0,Math.min(...rows.map(r=>r.expires))-Date.now()));
+  }finally{button.disabled=false;}
+}
+
 function recentUsageWeek(season,week,players,schedule,stats,now){
   const unavailable='Quelle fehlt', conflict='Zuordnung unklar';
   const games=new Map(),rows=new Map(),events=new Set();
@@ -547,7 +617,7 @@ function seasonDirectCompareHtml(rows,season){
   const weeks=seasonCompareFutureWeeks(week,season);
   const selectedWeek=plan.week;
   const model=seasonDirectCompare(seasonDisplayContext(season),usable.find(x=>String(x.p.id)===picks[0]),usable.find(x=>String(x.p.id)===picks[1]),selectedWeek);
-  return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><p data-plan-label>'+esc(seasonPlanLabel(plan))+'</p><label>Planungswoche für Vergleich, Waiver und Trade<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><small>Nach Wechsel „Entscheidungen berechnen“ wählen.</small><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+'</select></label></div><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div><button type="button" class="secondary" data-usage-load>Einsätze der Vorwochen laden</button><div role="status" data-usage-result></div></details>';
+  return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><p data-plan-label>'+esc(seasonPlanLabel(plan))+'</p><label>Planungswoche für Vergleich, Waiver und Trade<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><small>Nach Wechsel „Entscheidungen berechnen“ wählen.</small><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+'</select></label></div><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div><button type="button" class="secondary" data-usage-load>Einsätze der Vorwochen laden</button><div role="status" data-usage-result></div><button type="button" class="secondary" data-std-load hidden>QB-Positionsränge (STD) laden</button><div role="status" data-std-result></div></details>';
 }
 function seasonDirectCompareResultHtml(model){
   const retry=model.retryAt?'<div>FantasyPros erneut ab '+new Date(model.retryAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' Uhr.</div>':'';
@@ -558,6 +628,13 @@ async function seasonDirectCompareHandle(event){
   const root=event.target.closest?.('[data-season-direct-compare]'),c=lastDraftContext;
   if(!root||!c?.seasonRows)return;
   const a=root.querySelector('[data-compare-a]').value,b=root.querySelector('[data-compare-b]').value,week=Number(root.querySelector('[data-compare-week]').value);
+  if(event.type==='change'||event.type==='toggle'){
+    const std=root.querySelector('[data-std-load]');
+    if(std){
+      std.hidden=!(a&&b&&a!==b&&[a,b].every(id=>c.players?.[id]?.position==='QB'));
+      if(event.type==='change')std.nextElementSibling.textContent='';
+    }
+  }
   const usageClick=event.type==='click'&&event.target.matches?.('[data-usage-load]');
   if(usageClick||event.type==='change'||event.type==='toggle')recentUsageShow(root,c,a,b,week,!!usageClick);
   if(usageClick)return;
@@ -4757,7 +4834,9 @@ function renderSeasonDstPlanner(c,now=Date.now(),previewSchedule){
   };
   const windows=preview?plan.horizons.filter(h=>h.week===preview.week):plan.horizons.filter(h=>!opening||h.week!==plan.week);
   const extra=preview&&!windows.length&&preview.week===third?kickoffNote:preview&&!windows.length?'<div>W'+preview.week+' · außerhalb des D/ST-Bewertungshorizonts.</div>':'';
-  return header+load+windows.map(h=>'<details class="notice" open><summary><b>WEEK '+h.week+' · '+(h.week===plan.week?'JETZT':'VORAUSPLANUNG')+(h.week===playoffStart?' · Playoff-Auftakt':'')+'</b></summary>'+ownedLine(h)+(h.baseline?'<div class="tiny">Roster-D/ST · '+esc(h.baseline.marketContext||'Marktlinie nicht verfügbar')+'</div>':'')+(preview?'<div>Vorschau · kein Wechsel oder Gebot.</div>':h.decisions.some(d=>Number.isFinite(d.net))?h.decisions.filter(d=>Number.isFinite(d.net)).slice(0,8).map(d=>'<article class="coach trade-offer-card"><b>'+esc(d.status)+' · '+esc(d.p.name)+'</b><div>W'+h.week+' · '+(d.evidence.available?esc(d.evidence.opponent)+' · '+d.evidence.projection+' Pkt · '+esc(d.evidence.source)+' · '+esc(new Date(d.evidence.verifiedAt).toISOString()):'Evidence fehlt: '+esc(d.evidence.missing.join(', ')))+'</div><div>'+(d.followUp?esc('W'+h.week+' · Differenz '+d.edge.toFixed(2)+' Pkt')+'<br>'+esc(d.followUp)+'<br>':'')+esc(d.missing.length?d.missing.join(' · '):d.nextLoss===null?'Nur Wochenvergleich':'Netto-Vorteil '+d.net.toFixed(2)+' Pkt; Schwelle '+d.threshold)+'</div><div>'+esc(d.capacity.legal?(d.capacity.drop?(d.followUp&&d.status==='HOLD'?'Behalten: ':'Erforderlicher DROP: ')+d.capacity.drop.p.name:'Kein DROP; freier aktiver Platz')+' · Kapazitätskosten '+d.capacity.cost.toFixed(2)+' Pkt':d.capacity.reason)+'</div><div class="tiny">'+esc(d.evidence.marketContext||'Marktlinie nicht verfügbar')+' · '+esc(d.evidence.optional)+'</div></article>').join(''):'<div>MONITOR · '+schedule(h.week,h.baseline,h.own.find(x=>x.evidence===h.baseline)?.row.p.name)+' · Kein vollständiger legaler D/ST-Vergleich.</div>')+'</details>').join('')+(preview?extra:kickoffNote)+'<div class="tiny">Nur Entscheidungshilfe. Vor Erwerb erneut prüfen; keine automatische Transaktion. STASH hält den aktuellen D/ST und kostet einen zusätzlichen aktiven Platz (0,5 Pkt pro Vorlaufwoche plus verifizierter Lineup-Verlust).</div>';
+  const rankWeek=target||plan.week;
+  const publicRanks='<button class="secondary" type="button" data-std-load="'+rankWeek+'">K/DST-Positionsränge (STD) für W'+rankWeek+' laden</button><div role="status" data-std-result></div>';
+  return header+load+publicRanks+windows.map(h=>'<details class="notice" open><summary><b>WEEK '+h.week+' · '+(h.week===plan.week?'JETZT':'VORAUSPLANUNG')+(h.week===playoffStart?' · Playoff-Auftakt':'')+'</b></summary>'+ownedLine(h)+(h.baseline?'<div class="tiny">Roster-D/ST · '+esc(h.baseline.marketContext||'Marktlinie nicht verfügbar')+'</div>':'')+(preview?'<div>Vorschau · kein Wechsel oder Gebot.</div>':h.decisions.some(d=>Number.isFinite(d.net))?h.decisions.filter(d=>Number.isFinite(d.net)).slice(0,8).map(d=>'<article class="coach trade-offer-card"><b>'+esc(d.status)+' · '+esc(d.p.name)+'</b><div>W'+h.week+' · '+(d.evidence.available?esc(d.evidence.opponent)+' · '+d.evidence.projection+' Pkt · '+esc(d.evidence.source)+' · '+esc(new Date(d.evidence.verifiedAt).toISOString()):'Evidence fehlt: '+esc(d.evidence.missing.join(', ')))+'</div><div>'+(d.followUp?esc('W'+h.week+' · Differenz '+d.edge.toFixed(2)+' Pkt')+'<br>'+esc(d.followUp)+'<br>':'')+esc(d.missing.length?d.missing.join(' · '):d.nextLoss===null?'Nur Wochenvergleich':'Netto-Vorteil '+d.net.toFixed(2)+' Pkt; Schwelle '+d.threshold)+'</div><div>'+esc(d.capacity.legal?(d.capacity.drop?(d.followUp&&d.status==='HOLD'?'Behalten: ':'Erforderlicher DROP: ')+d.capacity.drop.p.name:'Kein DROP; freier aktiver Platz')+' · Kapazitätskosten '+d.capacity.cost.toFixed(2)+' Pkt':d.capacity.reason)+'</div><div class="tiny">'+esc(d.evidence.marketContext||'Marktlinie nicht verfügbar')+' · '+esc(d.evidence.optional)+'</div></article>').join(''):'<div>MONITOR · '+schedule(h.week,h.baseline,h.own.find(x=>x.evidence===h.baseline)?.row.p.name)+' · Kein vollständiger legaler D/ST-Vergleich.</div>')+'</details>').join('')+(preview?extra:kickoffNote)+'<div class="tiny">Nur Entscheidungshilfe. Vor Erwerb erneut prüfen; keine automatische Transaktion. STASH hält den aktuellen D/ST und kostet einen zusätzlichen aktiven Platz (0,5 Pkt pro Vorlaufwoche plus verifizierter Lineup-Verlust).</div>';
 }
 const SPECIAL_TEAMS_W1_BASELINE_EXPIRES_AT=Date.parse('2026-09-08T12:00:00Z');
 function historicalSpecialTeamsBaselineAllowed({week,now}={}){
