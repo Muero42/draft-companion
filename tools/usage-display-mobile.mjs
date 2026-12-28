@@ -88,6 +88,7 @@ page.setDefaultTimeout(7500)
 page.on('pageerror',e=>errors.push(e.message))
 await page.clock.setFixedTime(new Date(now))
 await page.addInitScript(({leagueId,userId})=>{Object.defineProperty(navigator,'onLine',{get:()=>true});localStorage.setItem('v118_seasonLeagueId',leagueId);localStorage.setItem('v118_seasonUserId',userId)},{leagueId:a.leagueId,userId:a.userId})
+let liveWeek=16
 await page.route('**/*',async r=>{
  const u=new URL(r.request().url()),p=u.pathname,f=p==='/'?'index.html':p.slice(1)
  if(r.request().method()!=='GET'){errors.push('unexpected write');return r.abort()}
@@ -111,7 +112,7 @@ await page.route('**/*',async r=>{
  if(p==='/api/fantasypros')return r.fulfill({json:{players:[]}})
  }
  if(u.hostname==='api.sleeper.app'){
- const json=p.endsWith('/state/nfl')?{season:'2026',season_type:'regular',week:16}:p.endsWith('/rosters')?rosters:p.endsWith('/users')?rosters.map(x=>({user_id:x.owner_id,display_name:x.owner_id===a.userId?a.displayName:'Fixture '+x.roster_id})):p.endsWith('/'+a.leagueId)?league:[]
+ const json=p.endsWith('/state/nfl')?{season:'2026',season_type:'regular',week:liveWeek}:p.endsWith('/rosters')?rosters:p.endsWith('/users')?rosters.map(x=>({user_id:x.owner_id,display_name:x.owner_id===a.userId?a.displayName:'Fixture '+x.roster_id})):p.endsWith('/'+a.leagueId)?{...league,settings:{...league.settings,leg:liveWeek}}:[]
  return r.fulfill({json,headers:{'access-control-allow-origin':'*'}})}
  return r.abort()
 })
@@ -350,6 +351,50 @@ await search.fill('Rattler')
 assert.equal(await second.locator('optgroup').count(),0)
 assert.doesNotMatch(await out.innerText(),/Jeremiyah Love|8,92 Punkte/)
 assert.equal(requests.length,54)
+assert.deepEqual(errors,[])
+{
+// Simulate rollover only. Same captured schedule, roster and provider response.
+liveWeek=17
+await page.clock.setFixedTime(new Date(now))
+await page.evaluate(()=>localStorage.clear())
+await page.reload()
+await tab('roster')
+await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pitti.game-context.v1.current'))?.games?.length===16)
+if(!(await c.evaluate(e=>e.open)))await c.locator('summary').click()
+assert.equal(await w.inputValue(),'17')
+const before=publicCalls()
+await first.selectOption('12492')
+await second.selectOption('12527')
+assert.equal(publicCalls(),before)
+await flex.click({timeout:3000})
+await out.getByText(/Pat Bryant \(WR\): 10,93 Punkte/).waitFor({timeout:3000})
+assert.match(await out.innerText(),/Ashton Jeanty \(RB\): 13,18 Punkte/)
+await flex.click()
+assert.equal(publicCalls(),before+1)
+const cacheKey='pitti.game-context.v1.current'
+const snap=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),cacheKey)
+await import(pathToFileURL(resolve('game-context-v1.js')))
+const equivalent=new Function(source.slice(source.indexOf('function seasonGameContextEquivalent('),source.indexOf('async function refreshSeasonGameContext('))+';return seasonGameContextEquivalent')()
+const later=structuredClone(snap)
+for(const item of [later,...later.games]){item.verifiedAt+=1000;item.expiresAt+=1000}
+const same=(a,b)=>equivalent(a,b,{season:2026,week:17},now+1000)
+assert.equal(same(snap,later),true)
+const unknown=structuredClone(snap)
+assert.equal(later.games[0].flexScheduled,true)
+delete later.games[0].flexScheduled
+assert.equal(same(snap,later),false)
+delete unknown.games[0].flexScheduled
+assert.equal(same(unknown,later),true)
+for(const team of ['DEN','LV'])for(const change of [{gameState:'LIVE'},{gameState:'FINAL'},{flexScheduled:false},{flexScheduled:undefined},{gameState:null},{kickoffAt:new Date(now).toISOString()}]){
+  const copy=structuredClone(snap)
+  Object.assign(copy.games.find(g=>[g.homeTeam,g.awayTeam].includes(team)),change)
+  await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[cacheKey,copy])
+  await second.dispatchEvent('change')
+  assert.equal(await flex.count(),0)
+  assert.doesNotMatch(await out.innerText(),/10,93 Punkte|13,18 Punkte/)
+}
+assert.equal(publicCalls(),before+1)
+}
 assert.deepEqual(errors,[])
 console.log('PASS 390px')
 }finally{await browser.close()}

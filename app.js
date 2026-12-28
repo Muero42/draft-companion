@@ -275,6 +275,9 @@ function seasonFutureRead(c,week){
   const context=seasonEvidenceContext(c.season);
   if(!Number.isInteger(context.season)||!Number.isInteger(week)||week<=context.week||
      !seasonCompareFutureWeeks(context.week,c.season).includes(week)||!seasonLiveAuthority(c.season,now))return Promise.resolve([]);
+  return readPublicFlexWeek(c,week,context,now,seasonFuturePublic);
+}
+function readPublicFlexWeek(c,week,context,now,cache){
   const entry={key:seasonFutureKey(c,week),started:now,until:now+60000};
   entry.promise=(async()=>{
     const data=await jf('/api/weekly-public-evidence?season='+context.season+'&week='+week,'Weekly Public Evidence',10000);
@@ -287,7 +290,7 @@ function seasonFutureRead(c,week){
     entry.special=records.filter(r=>['K','DST'].includes(r.position)).map(r=>({...r,opponent:opponents.get(r.playerId)}));
     return records;
   })();
-  seasonFuturePublic.set(c,entry);
+  cache.set(c,entry);
   return entry.promise;
 }
 function seasonSpecialPreview(c,week,p,game,now){
@@ -397,10 +400,16 @@ function syncAvailabilityNotes(){
     el.hidden=!el.textContent;
   }
 }
+const currentFlexPublic=new WeakMap();
+function currentFlexRead(c,week){
+  const now=Date.now(),entry=currentFlexPublic.get(c);
+  if(entry?.key===seasonFutureKey(c,week)&&entry.started<=now&&now<entry.until)return entry.promise;
+  return readPublicFlexWeek(c,week,seasonEvidenceContext(c.season),now,currentFlexPublic);
+}
 function futureFlexEligible(display,a,b,week,c){
   const {season:s,context,now}=display;
   if(!display.live||c?.season!==s||!Number.isInteger(context.season)||!Number.isInteger(context.week)||
-    week<=context.week||!seasonCompareFutureWeeks(context.week,s).includes(week)||
+    (week===context.week?!currentFlexUntil(display,[a,b]):week<context.week||!seasonCompareFutureWeeks(context.week,s).includes(week))||
     !['RB','WR'].includes(a.p.pos)||!['RB','WR'].includes(b.p.pos)||a.p.pos===b.p.pos||
     !s.league.roster_positions.some(slot=>['FLEX','WRRB_FLEX'].includes(slot)&&
       seasonSlotEligible(slot,a.p.pos)&&seasonSlotEligible(slot,b.p.pos))||
@@ -413,6 +422,18 @@ function futureFlexEligible(display,a,b,week,c){
     if(i===1&&seasonStatus==='OUTSIDE')return compareOutsidePool(c,week).some(x=>x.p.id===p.id);
     return seasonStatus==='ACTIVE'&&c.seasonRows.some(x=>x.seasonStatus==='ACTIVE'&&x.p.id===p.id);
   });
+}
+function currentFlexUntil(display,pair){
+  const {valid,season,context,snapshot,now}=display;
+  if(!valid||season.current_nfl_week!==context.week)return 0;
+  let until=Math.min(snapshot.expiresAt,season.player_directory.fetchedAt+6*3600000);
+  for(const row of pair){
+    const {eligible,game}=seasonCurrentWeekEligibility(row,season,now,snapshot);
+    if(!eligible||game?.gameState!=='PREGAME'||game.flexScheduled!==true||game.locked!==false||
+      !(Date.parse(game.kickoffAt)>now)||!(game.expiresAt>now))return 0;
+    until=Math.min(until,game.expiresAt,Date.parse(game.kickoffAt));
+  }
+  return until;
 }
 function futureFlexPoints(records,pair,season,week,now){
   const rows=pair.map(({p})=>{
@@ -431,7 +452,7 @@ function seasonDirectCompare(display,a,b,week){
   const {season,context,records,now}=display;
   const blocked=(title,...reasons)=>({title,reasons,watch:null});
   if(!a||!b||a.p.id===b.p.id)return blocked('Wähle zwei verschiedene Spieler aus deinem Kader.');
-  if(a.p.pos!==b.p.pos&&week>context.week&&typeof lastDraftContext!=='undefined'&&
+  if(a.p.pos!==b.p.pos&&week>=context.week&&typeof lastDraftContext!=='undefined'&&
     futureFlexEligible(display,a,b,week,lastDraftContext)){
     const reasons=['Kein positionsübergreifender Expertenrang. Keine Startempfehlung.'];
     if(b.seasonStatus==='OUTSIDE')reasons.unshift(b.p.name+' ist nicht im Ligakader. Erwerbbarkeit in Sleeper prüfen.');
@@ -788,20 +809,22 @@ async function seasonDirectCompareHandle(event){
   if(event.type==='change')draw();
   const flex=event.type==='click'&&event.target.matches?.('[data-flex-load]')&&event.target;
   if(flex){
-    const eligible=()=>left&&right&&lastDraftContext===c&&futureFlexEligible(seasonDisplayContext(c.season),left,right,week,c);
+    const liveWeek=seasonEvidenceContext(c.season).week;
+    const eligible=()=>left&&right&&lastDraftContext===c&&liveWeek===seasonEvidenceContext(c.season).week&&futureFlexEligible(seasonDisplayContext(c.season),left,right,week,c);
     const box=flex.nextElementSibling;
     box.textContent='Keine zwei passenden Wochenprognosen.';
     if(!eligible()||flex.disabled)return;
     flex.disabled=true;
     let records=[];
-    try{records=await seasonFutureRead(c,week);}catch{}finally{flex.disabled=false;}
+    try{records=await (week===liveWeek?currentFlexRead(c,week):seasonFutureRead(c,week));}catch{}finally{flex.disabled=false;}
     if(!flex.isConnected||!eligible())return;
     const now=Date.now(),pair=[left,right],rows=futureFlexPoints(records,pair,seasonEvidenceContext(c.season).season,week,now);
     if(!rows)return;
     box.style.whiteSpace='pre-line';
     box.textContent='Sleeper/RotoWire W'+week+' \u00b7 Half-PPR, vorl\u00e4ufig\n'+
       rows.map((r,i)=>pair[i].p.name+' ('+r.position+'): '+r.value.toLocaleString('de-DE')+' Punkte').join('\n');
-    const until=Math.min(c.season.generated_at+300000,...rows.map(r=>r.expiresAt));
+    const until=Math.min(c.season.generated_at+300000,...rows.map(r=>r.expiresAt),
+      week===liveWeek?currentFlexUntil(seasonDisplayContext(c.season,now),pair):Infinity);
     setTimeout(()=>{if(box.isConnected)box.textContent='Datenstand abgelaufen.';},Math.max(0,until-now));
     return;
   }
@@ -7251,6 +7274,14 @@ async function refreshSeasonGameContext({season,week}){
  const flight={key,context,promise:null};flight.promise=(async()=>{
  try{const r=await fetch('/api/nfl-week-context?season='+season+'&week='+week,{cache:'no-store'}),p=await r.json();if(!current())return;
   const snapshot=r.ok?api.buildSnapshot({...p,verifiedAt:Date.now()}):api.failureSnapshot({season,week,reason:p.failureType||'UPSTREAM_UNAVAILABLE'}),retained=store.get(api.CACHE_KEY,null);
+  // The general snapshot defaults unknown states to PREGAME. FLEX needs explicit evidence.
+  if(snapshot.status==='AVAILABLE'){
+    const scheduled=t=>t?.state==='pre'&&t.completed===false&&t.name==='STATUS_SCHEDULED';
+    for(const game of snapshot.games){
+      const event=p.events.find(e=>String(e.id)===game.eventId);
+      if(scheduled(event?.status?.type)&&scheduled(event?.competitions?.[0]?.status?.type))game.flexScheduled=true;
+    }
+  }
   if(seasonGameContextEquivalent(retained,snapshot,{season,week})){seasonRenderPassCurrent.diagnostic?.record('GAME_UNCHANGED',{trigger:'game'});return retained;}
   persistSeasonWeeklyMetadata(api.CACHE_KEY,snapshot);queueSeasonRerender(false,'game');return snapshot;
  }catch{if(current()){persistSeasonWeeklyMetadata(api.CACHE_KEY,api.failureSnapshot({season,week,reason:'CONTEXT_FETCH_FAILED'}));queueSeasonRerender(false,'game');}}

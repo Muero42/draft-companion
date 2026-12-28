@@ -887,10 +887,21 @@ if(released){
                 must(gitBlobSha('tools/fixtures/dst-form-ci-seal.json')==='d96090d5e6c4a8be51479a669fb2ccc5a10d3f24','DST form seal drift');
                 const flex=JSON.parse(text('tools/fixtures/flex-compare-ci-seal.json'));
                 must(flex.parent===released.flexCompare.parent&&JSON.stringify(flex.delta)===JSON.stringify(released.flexCompare.delta),'FLEX compare anchor mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='21fd8365915b354dafccbf07d77ee3302c8786ec','FLEX compare replay drift');
+                if(!released.currentFlex)must(gitBlobSha('tools/usage-display-mobile.mjs')==='21fd8365915b354dafccbf07d77ee3302c8786ec','FLEX compare replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=flex.controls[file];
                   must(overlay[file].current===pin.previous,'FLEX compare predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.currentFlex){
+                must(gitBlobSha('tools/fixtures/flex-compare-ci-seal.json')==='391dc20c87a9ea957b3dabbd94add8dae19c24c5','FLEX compare seal drift');
+                const flex=JSON.parse(text('tools/fixtures/current-flex-ci-seal.json'));
+                must(flex.parent===released.currentFlex.parent&&JSON.stringify(flex.delta)===JSON.stringify(released.currentFlex.delta),'current FLEX anchor mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='e4d3690e50b1d0fffd0ed087e98953f307717965','current FLEX replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=flex.controls[file];
+                  must(overlay[file].current===pin.previous,'current FLEX predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }
