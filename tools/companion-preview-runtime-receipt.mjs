@@ -71,7 +71,16 @@ export function verifyActivePreview({root='.',read=file=>fs.readFileSync(root+'/
 // CI eligibility is independent of HTTPS smoke or publication authority.
 export const CI_HEAD='d7d94350b3a21781030f68489c0684d4328f2a67';
 const CI_APP='4b617f59526b414e0552d52e4f787a67a1c859d2';
+export const PUBLIC266_HEAD='68da88eb2a618e105b4c745585b1b87d2afab26e';
+export const PUBLIC266_BASE='b0a8c0aaf037271a35cf8d2261124605deb93f2c';
+const public266Delta={
+  '_worker.js':'7c8b2521967e66fd19f537af9d3be7ed5f110991',
+  'weekly-evidence-v2.js':'c7ade172628d76f8db8d48961f30fa1e1aa93257'
+};
 export const ROSTER265_HEAD='c64d8abcde448fa1db6693b1c6c47056d71cb24e';
+const SCOREBOARD_APP='34a1fd6d69079371b038df882007d60409101a0f';
+const USAGE_APP='97e4323a428a6861736dea0d8846d3d943a10101';
+const SPECIAL_APP='521beaa234a2bf6843491b18dd58fb9d925c70c2';
 const ROSTER265_APP='d5b355e49d82ea25fca70946cb92d5d4e66a55a5';
 export const FOUR264_HEAD='46aee87f0792515ff55e226756b8d6eb6a95f6ce';
 const FOUR264_APP='3f86a318ba552362032f76259817b6a646044607';
@@ -125,11 +134,11 @@ export const NEWS_HEAD='a687a0e614e8762e43affb8329b9e310d569c316';
 const NEWS_APP='b683cd3881d707b614f5dd944747ad8a5623efea';
 export const STATUS_HEAD='86985dcaa538a68a91399f88bfa4483e658fee94';
 const STATUS_APP='94e9453076943212ade2d974637ec3b3f84a2a8c';
-export const isValidationBlob=blob=>blob===ROSTER265_APP||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
+export const isValidationBlob=blob=>(blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
 export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
   const blob=normalizedBlob(read('app.js'));
   if(receipt)assert.equal(blob,receipt.runtimeBlobs['app.js'],'runtime blob mismatch: app.js');
-  if(blob!==ROSTER265_APP&&blob!==FOUR264_APP&&blob!==DST264_APP&&blob!==CONTEXT263_APP&&blob!==SCHEDULE262_APP&&blob!==DROP261_APP&&blob!==RANK260_APP&&blob!==PLAN258_APP&&blob!==SOURCE257_APP&&blob!==WINDSCOPE256_APP&&blob!==BYE255_APP&&blob!==RESUME254_APP&&blob!==WAIVER253_APP&&blob!==NEWSWEEK252_APP&&blob!==NEWSNAME252_APP&&blob!==RECOVERY251_APP&&blob!==BYE250_APP&&blob!==PWA248_APP&&blob!==RB247_APP&&blob!==LINEUP_APP&&blob!==DST_KICKER_APP&&blob!==PAIR_APP&&blob!==STARTUP_APP&&blob!==PLAYOFF_APP&&blob!==NEWS_APP&&blob!==STATUS_APP&&blob!==CI_APP)return verifyActivePreview({root,read,receipt});
+  if(blob!==SCOREBOARD_APP&&blob!==USAGE_APP&&blob!==SPECIAL_APP&&blob!==ROSTER265_APP&&blob!==FOUR264_APP&&blob!==DST264_APP&&blob!==CONTEXT263_APP&&blob!==SCHEDULE262_APP&&blob!==DROP261_APP&&blob!==RANK260_APP&&blob!==PLAN258_APP&&blob!==SOURCE257_APP&&blob!==WINDSCOPE256_APP&&blob!==BYE255_APP&&blob!==RESUME254_APP&&blob!==WAIVER253_APP&&blob!==NEWSWEEK252_APP&&blob!==NEWSNAME252_APP&&blob!==RECOVERY251_APP&&blob!==BYE250_APP&&blob!==PWA248_APP&&blob!==RB247_APP&&blob!==LINEUP_APP&&blob!==DST_KICKER_APP&&blob!==PAIR_APP&&blob!==STARTUP_APP&&blob!==PLAYOFF_APP&&blob!==NEWS_APP&&blob!==STATUS_APP&&blob!==CI_APP)return verifyActivePreview({root,read,receipt});
   const prior=successorReceipt(root);
   const tree='593f9205e2a224d075e8dd9bc561a18839a9c37b';
   assert.equal(ref(root,CI_HEAD+'^{tree}'),tree);
@@ -142,7 +151,7 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
     predecessor:TRADE_HEAD,parentPreview:prior.parentPreview,historicalHead:prior.historicalHead,
     runtimeBlobs,changed:prior.changed,browserEvidence:'LOCAL_FIXTURES_ONLY',
     publicationAuthorized:false,productionVerified:false,androidAcceptance:'PENDING'};
-  if(blob===ROSTER265_APP||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP){
+  if((blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP){
     const candidateTree='0bb57651a0b3426d0c54539bafa082a34c63fea1';
     assert.equal(ref(root,PLAN258_HEAD+'^{tree}'),candidateTree);
     assert.equal(ref(root,PLAN258_HEAD+'^'),'fe7222704b9c20d23e88ca1483f675f7e8119f7c');
@@ -156,7 +165,7 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
     for(const [file,pin] of Object.entries(plan258Candidate.runtimeBlobs))assert.equal(ref(root,PLAN258_HEAD+':'+file),pin,file);
     // The Companion imports the engine separately. The app.js blob is identical on both releases.
     const engine='season-decision-engine-v1.mjs';
-    if(blob===ROSTER265_APP||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP)assert.equal(ref(root,'HEAD:'+engine),PANEL259_ENGINE);
+    if((blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP)assert.equal(ref(root,'HEAD:'+engine),PANEL259_ENGINE);
     if(ref(root,'HEAD:'+engine)===PANEL259_ENGINE){
       const release='9c08b349377f3fb9cb00497962f9af092dcb1906';
       assert.equal(ref(root,release+'^{tree}'),'6dc21f2b5f501a9bfa405faf399374fcc57b9907');
@@ -170,7 +179,7 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
         assert.equal(ref(root,release+':'+file),plan258Candidate.runtimeBlobs[file],file);
         assert.equal(ref(root,PANEL259_HEAD+':'+file),pin,file);
       }
-      if(blob===ROSTER265_APP||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP){
+      if((blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP){
         const main='edb19cdf56bc02a8e68895dbc05db786b0ca8588';
         assert.equal(ref(root,main+'^{tree}'),'e00b76b3761292d734fb5ed6d43f291f152a2d71');
         assert.equal(ref(root,RANK260_HEAD+'^'),main);
@@ -182,7 +191,7 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
           assert.equal(ref(root,main+':'+file),panel.runtimeBlobs[file],file);
           assert.equal(ref(root,RANK260_HEAD+':'+file),pin,file);
         }
-        if(blob===ROSTER265_APP||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP){
+        if((blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP){
           const base='76131b05df6de9bfbad32e9095afa9470385bf5c';
           assert.equal(ref(root,base+'^{tree}'),'835009e6801425eee1f48b4478ff255bee18dda2');
           assert.equal(ref(root,DROP261_HEAD+'^'),base);
@@ -194,7 +203,7 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
             assert.equal(ref(root,base+':'+file),rank.runtimeBlobs[file],file);
             assert.equal(ref(root,DROP261_HEAD+':'+file),pin,file);
           }
-          if(blob===ROSTER265_APP||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP){
+          if((blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP){
             const base='913c2b42824991e9b2c56158fb6576c99434bc8c';
             assert.equal(ref(root,base+'^{tree}'),'9cf9f6ac13cc56e4cc1f213a8a1e5737fa470943');
             assert.equal(ref(root,SCHEDULE262_HEAD+'^'),base);
@@ -206,7 +215,7 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
               assert.equal(ref(root,base+':'+file),drop.runtimeBlobs[file],file);
               assert.equal(ref(root,SCHEDULE262_HEAD+':'+file),pin,file);
             }
-            if(blob===ROSTER265_APP||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP){
+            if((blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP){
               const base='c94c2e407b7c22e8fe442f0c45629be5ab2dfa0c';
               assert.equal(ref(root,base+'^{tree}'),'075c97c7b1545653265f1c3709576b047539d596');
               assert.equal(ref(root,CONTEXT263_HEAD+'^'),base);
@@ -218,7 +227,7 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                 assert.equal(ref(root,base+':'+file),schedule.runtimeBlobs[file],file);
                 assert.equal(ref(root,CONTEXT263_HEAD+':'+file),pin,file);
               }
-              if(blob===ROSTER265_APP||blob===FOUR264_APP||blob===DST264_APP){
+              if((blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP){
                 const base='5e781c6b185213e369daadf73db38c5b5dacaaff';
                 assert.equal(ref(root,base+'^{tree}'),'d84fdcadbbf74d5bac80c407c9ead3b621f1a83e');
                 assert.equal(ref(root,DST264_HEAD+'^'),base);
@@ -230,7 +239,7 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                   assert.equal(ref(root,base+':'+file),context263.runtimeBlobs[file],file);
                   assert.equal(ref(root,DST264_HEAD+':'+file),pin,file);
                 }
-                if(blob===ROSTER265_APP||blob===FOUR264_APP){
+                if((blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP){
                   assert.equal(ref(root,FOUR264_HEAD+'^'),'b11bc3b21b276d8ac0d079049f75383748bed6df');
                   assert.equal(ref(root,FOUR264_HEAD+'^^^'),'d72a5923df6a36cd0a0fb28010bcf7024f604dbd');
                   assert.equal(ref(root,FOUR264_HEAD+'^^^^'),DST264_HEAD);
@@ -239,14 +248,89 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                   const four={...dst264,candidateHead:FOUR264_HEAD,candidateTree:ref(root,FOUR264_HEAD+'^{tree}'),
                     predecessor:DST264_HEAD,runtimeBlobs:{...dst264.runtimeBlobs,'app.js':FOUR264_APP}};
                   for(const [file,pin] of Object.entries(four.runtimeBlobs))assert.equal(ref(root,FOUR264_HEAD+':'+file),pin,file);
-                  if(blob===ROSTER265_APP){
+                  if((blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)){
                     assert.equal(ref(root,ROSTER265_HEAD+'^'),'8228ff971f3eae3a159238068a97858cfb95ba12');
                     assert.equal(ref(root,ROSTER265_HEAD+'^{tree}'),'74f93b487b2f22100e597cec1e12eb0ace6a0735');
                     git(root,'merge-base','--is-ancestor',ROSTER265_HEAD,'HEAD');
                     const roster={...four,candidateHead:ROSTER265_HEAD,candidateTree:ref(root,ROSTER265_HEAD+'^{tree}'),
                       predecessor:FOUR264_HEAD,runtimeBlobs:{...four.runtimeBlobs,'app.js':ROSTER265_APP}};
                     for(const [file,pin] of Object.entries(roster.runtimeBlobs))assert.equal(ref(root,ROSTER265_HEAD+':'+file),pin,file);
-                    return verifyBytes(receipt??roster,roster,read);
+                    // app.js is identical on #266 and its successor. Bind by Git history.
+                    if([ROSTER265_HEAD,'8f999d9af2b7efffefa9e54ac2bd4018a8126f39',PUBLIC266_BASE].includes(ref(root,'HEAD')))
+                      return verifyBytes(receipt??roster,roster,read);
+                    const route=public266Receipt(root,roster);
+                    // One identity-only correction on the sealed route. Check the index during
+                    // pre-commit validation and the committed blob on descendant checkouts.
+                    const base='2ad770602dff048c0be9cac19c99524b43cab371',file='weekly-evidence-v2.js',pin='5bcda9c438af8d38be370936118dc9f95cb4a821';
+                    assert.equal(ref(root,base+'^'),PUBLIC266_HEAD);
+                    assert.equal(ref(root,base+'^{tree}'),'ca064b426db64c61df454eca8a78aa23c877e1af');
+                    git(root,'merge-base','--is-ancestor',base,'HEAD');
+                    assert.equal(ref(root,base+':'+file),route.runtimeBlobs[file]);
+                    const staged=ref(root,'HEAD')===base;
+                    assert.equal(ref(root,(staged?'':'HEAD')+':'+file),pin);
+                    route.identityCorrection={base,file,previous:route.runtimeBlobs[file],current:pin};
+                    route.runtimeBlobs[file]=pin;
+                    if(blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP){
+                      const parent='edf6a5194896c410817627e859321a488ad813d4';
+                      assert.equal(ref(root,parent+'^'),base);
+                      assert.equal(ref(root,parent+'^{tree}'),'95bc6d043e7711fd23c92bd03c1a087b7c5f14ec');
+                      git(root,'merge-base','--is-ancestor',parent,'HEAD');
+                      const revision=blob===SCOREBOARD_APP||blob===USAGE_APP?'3ef92ca4484e416a4060f8d3cddd03a11b1bf321':ref(root,'HEAD')===parent?'':'HEAD';
+                      const delta={'app.js':SPECIAL_APP,'_worker.js':'aaaf3b783d7639ac92a08a5663c2c11316cc64a1'};
+                      for(const [path,expected] of Object.entries(delta)){
+                        assert.equal(ref(root,parent+':'+path),route.runtimeBlobs[path]);
+                        assert.equal(ref(root,revision+':'+path),expected);
+                      }
+                      route.specialPreview={parent,delta};
+                      Object.assign(route.runtimeBlobs,delta);
+                      if(blob===SCOREBOARD_APP||blob===USAGE_APP){
+                        assert.equal(ref(root,revision+'^'),parent);
+                        assert.equal(ref(root,revision+'^{tree}'),'6aaa29e8084573d73dad7422cefb5d354d455ae6');
+                        git(root,'merge-base','--is-ancestor',revision,'HEAD');
+                        const usageRevision=blob===SCOREBOARD_APP?'4df46cc89d88b0ce1f26f1c235218a405fee373b':(ref(root,'HEAD')===revision?'':'HEAD');
+                        assert.equal(ref(root,usageRevision+':app.js'),USAGE_APP);
+                        route.usageDisplay={parent:revision,app:USAGE_APP};
+                        route.runtimeBlobs['app.js']=USAGE_APP;
+                        if(blob===SCOREBOARD_APP){
+                          assert.equal(ref(root,usageRevision+'^'),revision);
+                          assert.equal(ref(root,usageRevision+'^{tree}'),'7aa5ec45946a11f60f3521fb95bf01b69b307f68');
+                          assert.equal(ref(root,usageRevision+':tools/usage-display-mobile.mjs'),'985c1d3b6a4f54c42ba2e3f3d7b1d28b8582bff3');
+                          git(root,'merge-base','--is-ancestor',usageRevision,'HEAD');
+                          const delta={'app.js':SCOREBOARD_APP,'_worker.js':'8d6225c8eacd923e0378042a90d0b1e45f45dad6'};
+                          const aligned=normalizedBlob(read('_worker.js'))==='846d8be1eba7ae37b8f44e0415fd809f9e140683';
+                          const correction=aligned||normalizedBlob(read('_worker.js'))==='6c7ef23cf5c2915436bbc365af8dd6d6cc72eaa1';
+                          const candidate=correction?'8c787942867ed77edbdc2ad93dcd971b7f9dd0a5':(ref(root,'HEAD')===usageRevision?'':'HEAD');
+                          for(const [file,pin] of Object.entries(delta)){
+                            assert.equal(ref(root,usageRevision+':'+file),route.runtimeBlobs[file]);
+                            assert.equal(ref(root,candidate+':'+file),pin);
+                          }
+                          route.usageScoreboard={parent:usageRevision,delta};
+                          Object.assign(route.runtimeBlobs,delta);
+                          if(correction){
+                            assert.equal(ref(root,candidate+'^'),usageRevision);
+                            assert.equal(ref(root,candidate+'^{tree}'),'6e9e562952e218264fd9011ba13a1c978cd84add');
+                            assert.equal(ref(root,candidate+':tools/usage-display-mobile.mjs'),'78b5338e928aa90e36ed7246ef437f5056b54764');
+                            git(root,'merge-base','--is-ancestor',candidate,'HEAD');
+                            const worker='6c7ef23cf5c2915436bbc365af8dd6d6cc72eaa1';
+                            const cdnRevision=aligned?'e8a84d547c590b8c2fdf2290091d2c7a813c803c':(ref(root,'HEAD')===candidate?'':'HEAD');
+                            assert.equal(ref(root,cdnRevision+':_worker.js'),worker);
+                            route.cdnScoreboard={parent:candidate,worker};
+                            route.runtimeBlobs['_worker.js']=worker;
+                            if(aligned){
+                              assert.equal(ref(root,cdnRevision+'^'),candidate);
+                              assert.equal(ref(root,cdnRevision+'^{tree}'),'8a43c8b96097a6e88ab42334b4c78b1ab69b9664');
+                              assert.equal(ref(root,cdnRevision+':tools/usage-display-mobile.mjs'),'67fd0ac61b430eab8c2397dd0c75f6963f4cca8b');
+                              git(root,'merge-base','--is-ancestor',cdnRevision,'HEAD');
+                              const pin='846d8be1eba7ae37b8f44e0415fd809f9e140683';
+                              assert.equal(ref(root,(ref(root,'HEAD')===cdnRevision?'':'HEAD')+':_worker.js'),pin);
+                              route.usageTransport={parent:cdnRevision,worker:pin};
+                              route.runtimeBlobs['_worker.js']=pin;
+                            }
+                          }
+                        }
+                      }
+                    }
+                    return verifyBytes(receipt??route,route,read);
                   }
                   return verifyBytes(receipt??four,four,read);
                 }
@@ -472,6 +556,23 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
 
 export function verifyCurrentRuntime({root='.',receipt=buildPreviewReceipt(root),read=file=>fs.readFileSync(root+'/'+file)}={}){
   return verifyBytes(receipt,buildPreviewReceipt(root),read);
+}
+
+function public266Receipt(root,roster){
+  assert.equal(ref(root,PUBLIC266_BASE+'^2^'),ROSTER265_HEAD);
+  assert.equal(ref(root,PUBLIC266_BASE+'^{tree}'),'7815cd74d7794610d2fb77be8f2a7df5f292028b');
+  assert.equal(ref(root,PUBLIC266_HEAD+'^'),PUBLIC266_BASE);
+  const candidateTree=ref(root,PUBLIC266_HEAD+'^{tree}');
+  assert.equal(candidateTree,'a8a5df3c494462e5b729bf98e6b3b70c424b3f70');
+  git(root,'merge-base','--is-ancestor',PUBLIC266_HEAD,'HEAD');
+  const runtimeBlobs={...roster.runtimeBlobs,...public266Delta};
+  for(const [commit,blobs] of [[PUBLIC266_BASE,roster.runtimeBlobs],[PUBLIC266_HEAD,runtimeBlobs]]){
+    const entries=git(root,'ls-tree','-z',commit,'--',...RUNTIME_FILES).toString().split('\0').filter(Boolean);
+    assert.deepEqual(entries.sort(),RUNTIME_FILES.map(file=>'100644 blob '+blobs[file]+'\t'+file).sort());
+  }
+  assert.deepEqual(RUNTIME_FILES.filter(f=>runtimeBlobs[f]!==roster.runtimeBlobs[f]).sort(),Object.keys(public266Delta));
+  return {...roster,candidateHead:PUBLIC266_HEAD,candidateTree,predecessor:ROSTER265_HEAD,release:PUBLIC266_BASE,
+    runtimeBlobs,changed:[...new Set([...roster.changed,...Object.keys(public266Delta)])].sort()};
 }
 
 function verifyBytes(receipt,expectedReceipt,read){

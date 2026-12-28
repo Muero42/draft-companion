@@ -46,7 +46,7 @@ const response=(status,data,raw=null,headers={})=>({ok:status>=200&&status<300,s
   assert(starts.every(row=>row.options.headers['x-fp-key']===secretSentinel&&!row.url.includes(secretSentinel)),'paced requests must preserve secret-safe credential transport');
 }
 const projectedRows=(position,count,{missingPoints=0,missingIds=0}={})=>Array.from({length:count},(_,i)=>({
-  ...(i<missingIds?{}:{fpid:1000+i}),name:`${position} Player ${i+1}`,position_id:position,
+  ...(i<missingIds?{}:{fpid:1000+i}),name:`${position} Player ${i+1}`,position_id:position,team_id:'AAA',
   stats:i<missingPoints?{points:99}:{points:99,points_half:20-i/10}
 }));
 function runtime({fetchImpl,jfImpl,season='2026',lastDraftContext=null,storageSnapshot=null,lineupStartSitV2=null,weeklyValueMap=()=>({values:{},gameValid:false}),liveAuthority=()=>false}={}){

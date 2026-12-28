@@ -70,12 +70,20 @@
     const verified=Number(record?.verifiedAt),expires=Number(record?.expiresAt);
     return record?.schema===SCHEMA&&record?.metric==='projected_points'&&record?.sourceTimePrecision==='RETRIEVAL'&&record?.sourcePublishedAt==null&&record?.sourcePublishedDate==null&&record?.sourceId==='fantasypros'&&record?.provenance?.provider==='FantasyPros'&&record?.provenance?.field==='stats.points_half'&&record?.provenance?.providerScope==='WEEKLY'&&record?.provenance?.request?.scope==='WEEKLY'&&record?.provenance?.request?.queryShape===WEEKLY_PROJECTION_QUERY_SHAPE&&!Object.prototype.hasOwnProperty.call(record?.provenance?.request||{},'ros')&&record?.provenance?.request?.week===Number(context.week)&&record?.provenance?.request?.position===record?.position&&Number(record?.season)===Number(context.season)&&Number(record?.week)===Number(context.week)&&record?.scoring==='HALF_PPR'&&record?.unit==='HALF_PPR_POINTS'&&/^https:\/\/api\.fantasypros\.com\/public\/v2\/json\/nfl\/\d{4}\/projections\?/.test(record?.sourceUrl||'')&&new URL(record.sourceUrl).searchParams.get('week')===String(context.week)&&new URL(record.sourceUrl).searchParams.get('position')===record.position&&!new URL(record.sourceUrl).searchParams.has('ros')&&!new URL(record.sourceUrl).searchParams.has('scoring')&&Number.isFinite(record?.value)&&record.value>=0&&record.value<=WEEKLY_HALF_PPR_MAX[record.position]&&Number.isFinite(record?.confidence)&&record.confidence>=.7&&record.confidence<=1&&Number.isFinite(verified)&&verified<=now&&now-verified<=MAX_AGE_MS&&Number.isFinite(expires)&&expires>now&&expires-verified<=EVIDENCE_TTL_MS;
   }
+  function publicRankUrl(url,position,week,allowLegacy=false){
+    if(!['RB','WR','TE'].includes(position)||!Number.isInteger(week)||week<1||week>18)return false;
+    const page='https://www.fantasypros.com/nfl/rankings/half-point-ppr-'+position.toLowerCase()+'.php';
+    return url===page+'?week='+week||(allowLegacy&&url===page);
+  }
   function weeklyRecordChronology(record,context={},now=Date.now()){
+    if(record?.mappingMethod==='FANTASY_DATA_ID')return false; // Discard legacy cross-namespace matches.
     const verified=Number(record?.verifiedAt);
     if(record?.schema!==SCHEMA||!Number.isFinite(verified)||verified>now||Number(record?.season)!==Number(context.season)||Number(record?.week)!==Number(context.week)||record?.scoring!=='HALF_PPR')return false;
     if(record?.metric==='projected_points'&&(!Number.isFinite(record?.value)||record.value<0||record.value>WEEKLY_HALF_PPR_MAX[record.position]||record?.provenance?.providerScope!=='WEEKLY'))return false;
     if(record?.sourceTimePrecision==='RETRIEVAL')return retrievalProjectionChronology(record,context,now);
-    if(!['projected_points','weekly_rank','broad_weekly_ecr_rank'].includes(record?.metric)||!['fantasypros','fantasypros_weekly_ecr','fantasypros_pitti_selected_weekly_panel'].includes(record?.sourceId)||!(String(record?.sourceUrl||'').startsWith('https://api.fantasypros.com/')||(record?.metric==='broad_weekly_ecr_rank'&&/^https:\/\/www\.fantasypros\.com\/nfl\/rankings\/half-point-ppr-(rb|wr|te)\.php$/.test(record?.sourceUrl||'')&&record?.provenance?.publicWeeklySource===true)))return false;
+    if(!['projected_points','weekly_rank','broad_weekly_ecr_rank'].includes(record?.metric)||!['fantasypros','fantasypros_weekly_ecr','fantasypros_pitti_selected_weekly_panel'].includes(record?.sourceId)||!(record?.provenance?.publicWeeklySource===true
+      ?record.metric==='broad_weekly_ecr_rank'&&publicRankUrl(record.sourceUrl,record.position,record.week,true)
+      :String(record?.sourceUrl||'').startsWith('https://api.fantasypros.com/')))return false;
     if(record?.metric==='weekly_rank'&&record?.sourceId!=='fantasypros_pitti_selected_weekly_panel')return false;
     if(record?.metric==='broad_weekly_ecr_rank'&&record?.sourceId!=='fantasypros_weekly_ecr')return false;
     if(record?.sourceTimePrecision==='TIMESTAMP'){
@@ -85,21 +93,27 @@
   }
 
   function sleeperIndexes(players){
-    const byFp=new Map(),byNamePosition=new Map(),byDefenseTeam=new Map();
+    const byNamePosition=new Map(),byDefenseTeam=new Map();
     for(const [id,player] of Object.entries(players||{})){
       if(!player||![...PROJECTION_POSITIONS,'DEF'].includes(String(player.position||'').toUpperCase()))continue;
       const row={id:String(id),name:player.full_name||[player.first_name,player.last_name].filter(Boolean).join(' '),position:String(player.position).toUpperCase()==='DEF'?'DST':String(player.position).toUpperCase(),team:team(player.team||'FA')};
       if(row.position==='DST'){const rows=byDefenseTeam.get(row.team)||[];rows.push(row);byDefenseTeam.set(row.team,rows);}
-      const fp=String(player.fantasy_data_id??'').trim();
-      if(fp){const rows=byFp.get(fp)||[];rows.push(row);byFp.set(fp,rows);}
       const key=`${norm(row.name)}|${row.position}`,rows=byNamePosition.get(key)||[];rows.push(row);byNamePosition.set(key,rows);
     }
-    return{byFp,byNamePosition,byDefenseTeam};
+    return{byNamePosition,byDefenseTeam};
   }
 
   function mapFantasyProsPlayer(row,indexes){
     const fpid=String(row?.fpid??row?.player_id??'').trim(),position=String(row?.position_id??row?.player_position_id??row?.position??'').toUpperCase();
-    if(fpid){const found=indexes.byFp.get(fpid)||[];if(found.length===1&&found[0].position===position)return{ok:true,player:found[0],method:'FANTASY_DATA_ID',sourcePlayerId:fpid};if(found.length>1)return{ok:false,reason:'FP_ID_COLLISION',sourcePlayerId:fpid};}
+    // FantasyPros player IDs and Sleeper fantasy_data_id belong to different namespaces.
+    // Keep the former for provenance only, including when the numbers happen to match.
+    if(row?.fpid!=null&&row.player_id!=null&&String(row.player_id).trim()!==fpid)
+      return{ok:false,reason:'CONFLICTING_SOURCE_IDS',sourcePlayerId:fpid};
+    const conflicting=(values,normalize)=>new Set(values.filter(v=>v!=null&&v!=='').map(normalize)).size>1;
+    if(conflicting([row?.name,row?.player_name],norm)||
+       conflicting([row?.team_id,row?.player_team_id,row?.team],team)||
+       conflicting([row?.position_id,row?.player_position_id,row?.position],v=>String(v).toUpperCase()))
+      return{ok:false,reason:'CONFLICTING_IDENTITY',sourcePlayerId:fpid||null};
     if(position==='DST'){
       const sourceTeam=team(row?.team_id??row?.player_team_id??row?.team??''),found=indexes.byDefenseTeam.get(sourceTeam)||[],canonical=found.filter(p=>p.id===sourceTeam),selected=canonical.length===1?canonical:found;
       if(!/^(ARI|ATL|BAL|BUF|CAR|CHI|CIN|CLE|DAL|DEN|DET|GB|HOU|IND|JAX|KC|LAC|LAR|LV|MIA|MIN|NE|NO|NYG|NYJ|PHI|PIT|SEA|SF|TB|TEN|WAS)$/.test(sourceTeam)||selected.length!==1)return{ok:false,reason:'DST_TEAM_AMBIGUOUS_OR_UNMAPPED',sourcePlayerId:fpid||null};
@@ -108,8 +122,25 @@
     const name=String(row?.name||row?.player_name||'').trim(),found=indexes.byNamePosition.get(`${norm(name)}|${position}`)||[];
     if(found.length!==1)return{ok:false,reason:found.length?'NAME_POSITION_COLLISION':'NO_MATCH',sourcePlayerId:fpid||null};
     const sourceTeam=team(row?.team_id??row?.player_team_id??row?.team??''),sleeperTeam=found[0].team;
-    if(sourceTeam&&sleeperTeam&&sourceTeam!=='FA'&&sleeperTeam!=='FA'&&sourceTeam!==sleeperTeam)return{ok:false,reason:'TEAM_MISMATCH',sourcePlayerId:fpid||null};
+    if(!norm(name)||!sourceTeam||sourceTeam==='FA'||sourceTeam!==sleeperTeam)return{ok:false,reason:'TEAM_MISMATCH',sourcePlayerId:fpid||null};
     return{ok:true,player:found[0],method:'EXACT_NAME_POSITION_TEAM',sourcePlayerId:fpid||null};
+  }
+
+  // Reject both sides of an ambiguous join within a provider list.
+  function listMappings(players,indexes){
+    const mappings=new Map(),sources=new Set(),targets=new Set(),duplicates=new Set();
+    for(const row of players||[]){
+      const m=mapFantasyProsPlayer(row,indexes);
+      mappings.set(row,m);
+      if(m.sourcePlayerId&&sources.has(m.sourcePlayerId))duplicates.add('fp:'+m.sourcePlayerId);
+      sources.add(m.sourcePlayerId);
+      if(!m.ok)continue;
+      if(targets.has(m.player.id))duplicates.add('sleeper:'+m.player.id);
+      targets.add(m.player.id);
+    }
+    for(const [row,m] of mappings)if(m.ok&&(duplicates.has('fp:'+m.sourcePlayerId)||duplicates.has('sleeper:'+m.player.id)))
+      mappings.set(row,{ok:false,reason:'AMBIGUOUS_LIST_IDENTITY',sourcePlayerId:m.sourcePlayerId});
+    return mappings;
   }
 
   function projectionLane(payloads,{season,week,scoring:scoringInput,sleeperPlayers,verifiedAt=Date.now(),positions:requestedPositions=POSITIONS}={}){
@@ -133,12 +164,13 @@
       const numericValues=players.map(row=>finite(row?.stats?.points_half)).filter(value=>value!=null),numeric=numericValues.length,scopeMismatch=numericValues.some(value=>value<0||value>WEEKLY_HALF_PPR_MAX[position]),allZero=numeric>0&&numericValues.every(value=>value===0),minimum=MIN_COUNTS[position],sourceSufficient=!reason&&!scopeMismatch&&!allZero&&players.length>=minimum&&numeric/Math.max(players.length,1)>=.9;
       if(!reason&&scopeMismatch)reason='WEEKLY_PROJECTION_SEMANTIC_SCOPE_MISMATCH';
       if(!reason&&allZero)reason='ALL_ZERO_WEEKLY_PROJECTION_DISTRIBUTION';
+      const mappings=listMappings(players,indexes);
       let mapped=0;
       if(sourceSufficient){for(const row of players){
         const value=finite(row?.stats?.points_half);if(value==null){rejects.push({position,name:String(row?.name||''),sourcePlayerId:String(row?.fpid||''),reason:'NO_NUMERIC_PROVIDER_PROJECTION'});continue;}
-        const mapping=mapFantasyProsPlayer(row,indexes);if(!mapping.ok){rejects.push({position,name:String(row?.name||''),sourcePlayerId:mapping.sourcePlayerId,reason:mapping.reason});continue;}
+        const mapping=mappings.get(row);if(!mapping.ok){rejects.push({position,name:String(row?.name||''),sourcePlayerId:mapping.sourcePlayerId,reason:mapping.reason});continue;}
         mapped++;
-        const record={schema:SCHEMA,playerId:mapping.player.id,sleeperId:mapping.player.id,sourcePlayerId:mapping.sourcePlayerId,mappingMethod:mapping.method,mappingVersion:MAPPING_VERSION,team:mapping.player.team,metric:'projected_points',value,unit:'HALF_PPR_POINTS',position,season:Number(season),week:Number(week),scoring:normalizedScoring,status:'VERIFIED',sourceId:'fantasypros',sourceUrl:`https://api.fantasypros.com/public/v2/json/nfl/${Number(season)}/projections?week=${Number(week)}&position=${position}`,expert:null,...time,verifiedAt,expiresAt:verifiedAt+EVIDENCE_TTL_MS,provenance:{provider:'FantasyPros',field:'stats.points_half',providerScope:'WEEKLY',providerScoring:String(payload.scoring||'').toUpperCase()||null,request},confidence:mapping.method==='FANTASY_DATA_ID'?.98:.8};
+        const record={schema:SCHEMA,playerId:mapping.player.id,sleeperId:mapping.player.id,sourcePlayerId:mapping.sourcePlayerId,mappingMethod:mapping.method,mappingVersion:MAPPING_VERSION,team:mapping.player.team,metric:'projected_points',value,unit:'HALF_PPR_POINTS',position,season:Number(season),week:Number(week),scoring:normalizedScoring,status:'VERIFIED',sourceId:'fantasypros',sourceUrl:`https://api.fantasypros.com/public/v2/json/nfl/${Number(season)}/projections?week=${Number(week)}&position=${position}`,expert:null,...time,verifiedAt,expiresAt:verifiedAt+EVIDENCE_TTL_MS,provenance:{provider:'FantasyPros',field:'stats.points_half',providerScope:'WEEKLY',providerScoring:String(payload.scoring||'').toUpperCase()||null,request},confidence:.8};
         if(weeklyRecordChronology(record,{season,week,scoring:normalizedScoring},verifiedAt))records.push(record);
         else rejects.push({position,name:String(row?.name||''),sourcePlayerId:mapping.sourcePlayerId,reason:'INVALID_PROVIDER_CHRONOLOGY'});
       }}
@@ -231,6 +263,9 @@
       const contained=containRankingRows(players,position,rejects,'expertWeeklyRanks');
       let reason='';
       if(!normalizedScoring)reason='WRONG_SCORING';
+      else if(payload?.publicWeeklySource===true&&(!publicRankUrl(payload.sourceUrl,position,Number(week))||
+        payload.sport!=='NFL'||payload.ranking_type_name!=='weekly'||payload.position_id!==position||
+        Number(payload.year)!==Number(season)||Number(payload.week)!==Number(week)||payload.scoring!=='HALF'))reason='WRONG_PUBLIC_RANK_CONTEXT';
       else if(String(payload?.position_id??payload?.position??position).toUpperCase()!==position)reason='WRONG_POSITION';
       else if(Number(payload?.season??season)!==Number(season))reason='WRONG_SEASON';
       else if(Number(payload?.week??week)!==Number(week))reason='WRONG_WEEK';
@@ -238,10 +273,11 @@
       else if(!players)reason='MISSING_PLAYERS';
       else if(contained.ratio<.9)reason='WRONG_POSITION';
       const ranked=contained.accepted.filter(row=>rankValue(row)!=null),timed=ranked.map(row=>({row,time:sourceTime(row,{season,verifiedAt,allowSeasonDateInference:true})})).map(x=>x.time.sourceTimePrecision==='UNKNOWN'?{...x,time:payloadTime}:x),isFresh=time=>rankingSourceFresh(time,verifiedAt),freshRows=timed.filter(x=>isFresh(x.time)),staleOrAmbiguous=timed.length-freshRows.length;
+      const mappings=listMappings(players,indexes);
       let mapped=0;
       if(!reason&&freshRows.length>=minimum)for(const {row,time} of freshRows){
-        const mapping=mapFantasyProsPlayer(row,indexes);if(!mapping.ok){rejects.push({position,name:String(row?.name||row?.player_name||''),reason:mapping.reason});continue;}
-        mapped++;records.push({schema:SCHEMA,playerId:mapping.player.id,sleeperId:mapping.player.id,sourcePlayerId:mapping.sourcePlayerId,mappingMethod:mapping.method,mappingVersion:MAPPING_VERSION,metric:'broad_weekly_ecr_rank',value:rankValue(row),unit:'POSITIONAL_RANK',position,season:Number(season),week:Number(week),scoring:normalizedScoring,status:'VERIFIED',sourceId:'fantasypros_weekly_ecr',sourceUrl:payload?.publicWeeklySource===true?payload.sourceUrl:`https://api.fantasypros.com/public/v2/json/nfl/${Number(season)}/consensus-rankings?week=${Number(week)}&position=${position}&scoring=HALF`,expert:null,...time,verifiedAt,expiresAt:verifiedAt+EVIDENCE_TTL_MS,provenance:{provider:'FantasyPros',aggregation:'CURRENT_WEEK_HALF_PPR_ECR',publicWeeklySource:payload?.publicWeeklySource===true,panelMembership:[],coverage:'BROAD_CONSENSUS_ONLY'},confidence:mapping.method==='FANTASY_DATA_ID'?.96:.78});
+        const mapping=mappings.get(row);if(!mapping.ok){rejects.push({position,name:String(row?.name||row?.player_name||''),reason:mapping.reason});continue;}
+        mapped++;records.push({schema:SCHEMA,playerId:mapping.player.id,sleeperId:mapping.player.id,sourcePlayerId:mapping.sourcePlayerId,mappingMethod:mapping.method,mappingVersion:MAPPING_VERSION,metric:'broad_weekly_ecr_rank',value:rankValue(row),unit:'POSITIONAL_RANK',position,season:Number(season),week:Number(week),scoring:normalizedScoring,status:'VERIFIED',sourceId:'fantasypros_weekly_ecr',sourceUrl:payload?.publicWeeklySource===true?payload.sourceUrl:`https://api.fantasypros.com/public/v2/json/nfl/${Number(season)}/consensus-rankings?week=${Number(week)}&position=${position}&scoring=HALF`,expert:null,...time,verifiedAt,expiresAt:verifiedAt+EVIDENCE_TTL_MS,provenance:{provider:'FantasyPros',aggregation:'CURRENT_WEEK_HALF_PPR_ECR',publicWeeklySource:payload?.publicWeeklySource===true,panelMembership:[],coverage:'BROAD_CONSENSUS_ONLY'},confidence:.78});
       }
       const coverage=ranked.length?mapped/ranked.length:0,status=!reason&&freshRows.length>=minimum&&freshRows.length/ranked.length>=.9&&coverage>=.9?'AVAILABLE':mapped?'PARTIAL':'UNAVAILABLE';
       const primaryReason=reason||(freshRows.length<minimum||freshRows.length/ranked.length<.9?'STALE_OR_AMBIGUOUS_ROW_TIME':status!=='AVAILABLE'?'INSUFFICIENT_MAPPING_COVERAGE':null);
@@ -292,13 +328,14 @@
       else if(actualMembership.length<minimumExperts)reason='INSUFFICIENT_SELECTED_EXPERTS';
       else if(contained.ratio<.9)reason='WRONG_POSITION';
       const ranked=contained.accepted.filter(row=>rankValue(row)!=null),timed=ranked.map(row=>({row,time:sourceTime(row,{season,verifiedAt,allowSeasonDateInference:true})})).map(x=>x.time.sourceTimePrecision==='UNKNOWN'?{...x,time:payloadTime}:x),isFresh=time=>rankingSourceFresh(time,verifiedAt),freshRows=timed.filter(x=>isFresh(x.time)),staleOrAmbiguous=timed.length-freshRows.length;
+      const mappings=listMappings(players,indexes);
       let mapped=0;
       const sourceReady=!reason&&freshRows.length>=minimum&&freshRows.length/Math.max(ranked.length,1)>=.9;
       if(sourceReady)for(const {row,time} of freshRows){
-        const mapping=mapFantasyProsPlayer(row,indexes);if(!mapping.ok){rejects.push({position,name:String(row?.name||row?.player_name||''),reason:mapping.reason,lane:'pittiSelectedWeeklyRanks'});continue;}
+        const mapping=mappings.get(row);if(!mapping.ok){rejects.push({position,name:String(row?.name||row?.player_name||''),reason:mapping.reason,lane:'pittiSelectedWeeklyRanks'});continue;}
         mapped++;
         const filters=requestedIds.slice().sort((a,b)=>Number(a)-Number(b)).join(':');
-        records.push({schema:SCHEMA,playerId:mapping.player.id,sleeperId:mapping.player.id,sourcePlayerId:mapping.sourcePlayerId,mappingMethod:mapping.method,mappingVersion:MAPPING_VERSION,metric:'weekly_rank',value:rankValue(row),unit:'POSITIONAL_RANK',position,season:Number(season),week:Number(week),scoring:normalizedScoring,status:'VERIFIED',sourceId:'fantasypros_pitti_selected_weekly_panel',sourceUrl:`https://api.fantasypros.com/public/v2/json/nfl/${Number(season)}/consensus-rankings?week=${Number(week)}&position=${position}&scoring=HALF&filters=${filters}&experts=show`,expert:null,...time,verifiedAt,expiresAt:verifiedAt+EVIDENCE_TTL_MS,provenance:{provider:'FantasyPros',aggregation:'FILTERED_ECR_SELECTED_PITTI_PANEL',requestedExperts:requested,actualExperts:actualMembership,missingSelectedExperts:[...directoryMissing,...missingRequested],providerFilters:providerFilterIds,totalExperts,identityBound:true},confidence:mapping.method==='FANTASY_DATA_ID'?.97:.8});
+        records.push({schema:SCHEMA,playerId:mapping.player.id,sleeperId:mapping.player.id,sourcePlayerId:mapping.sourcePlayerId,mappingMethod:mapping.method,mappingVersion:MAPPING_VERSION,metric:'weekly_rank',value:rankValue(row),unit:'POSITIONAL_RANK',position,season:Number(season),week:Number(week),scoring:normalizedScoring,status:'VERIFIED',sourceId:'fantasypros_pitti_selected_weekly_panel',sourceUrl:`https://api.fantasypros.com/public/v2/json/nfl/${Number(season)}/consensus-rankings?week=${Number(week)}&position=${position}&scoring=HALF&filters=${filters}&experts=show`,expert:null,...time,verifiedAt,expiresAt:verifiedAt+EVIDENCE_TTL_MS,provenance:{provider:'FantasyPros',aggregation:'FILTERED_ECR_SELECTED_PITTI_PANEL',requestedExperts:requested,actualExperts:actualMembership,missingSelectedExperts:[...directoryMissing,...missingRequested],providerFilters:providerFilterIds,totalExperts,identityBound:true},confidence:.8});
       }
       const coverage=ranked.length?mapped/ranked.length:0,status=sourceReady&&coverage>=.9?'AVAILABLE':mapped?'PARTIAL':'UNAVAILABLE';
       const primaryReason=reason||(!sourceReady?'STALE_OR_AMBIGUOUS_ROW_TIME':status!=='AVAILABLE'?'INSUFFICIENT_MAPPING_COVERAGE':null);

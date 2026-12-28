@@ -1,0 +1,176 @@
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {createRequire} from 'node:module'
+import {pathToFileURL} from 'node:url'
+import {resolve} from 'node:path'
+const {RUNTIME_FILES}=await import(pathToFileURL(resolve('tools/runtime-files.mjs')))
+const base='./',proof='../PITTI-W17-Projections-20261228-0120/'
+function read(p,pin){const b=fs.readFileSync(p);assert.equal(createHash('sha256').update(b).digest('hex'),pin.toLowerCase());return p.endsWith('.json')?JSON.parse(b):b}
+const a=read('../PITTI-W17-OwnerAnchor-20261227.json','182012B1EAC25158BC2B9DA51C6ABD66467B323EA81B171D05D4FEE0EE639236')
+const files={},raw={}
+for(const x of read(proof+'sleeper-proof.json','99F9A9A335E29584FBC9153CD7B45B94701FBB8F2E67DD67E2943A330E19074E'))files[x.file]=read(proof+x.file,x.sha256)
+const league=files['league.json'],rosters=files['rosters.json'],directory=files['directory.json'],schedule=files['schedule.json']
+assert.equal(league.league_id,a.leagueId);assert.equal(league.settings.leg,16);assert.equal(a.rosterId,4);assert.equal(rosters.find(x=>x.roster_id===4).owner_id,a.userId)
+const origin='http://127.0.0.1:39125',now=Date.parse('2026-12-28T05:44Z')
+const folder='../PITTI-W17-Usage-20261228T054252Z/',inputs=new Map(),requests=[]
+const reference=read(folder+'research-only-usage17.json','749B63650D4CAE6C23678CFFAA6347E514CAB778D406D24468369CABC9422AC3')
+for(const meta of read(folder+'capture.json','70C470C3A3F1DDA200887FFAC6DD4AB538DCEA15B11223212A229B681DE80EAA')){
+  if(meta.kind==='stats')inputs.set(meta.url,read(folder+meta.kind+meta.week+'.json',meta.sha256))
+}
+
+const cdnWeek=w=>'https://cdn.espn.com/core/nfl/scoreboard?xhr=1&year=2026&seasontype=2&week='+w
+const cdnDir='../PITTI-W17-UsageCandidate-Package-20261228T061308Z/'
+for(const [i,pin] of [
+  '84E34F67C58A3924DAB1105A4A0CB86644FDB67C15F9517D74D1082CBC0E9300',
+  'EF8A20EE0F869831B11B5BEA60145527A09210EE6CD3511D9F739010A3A184AB',
+  '096D571B954E4B1ADDA6F31C24CA43A4DF4C6B58C5C612C89C8AC0140B9E5EDF'
+].entries())inputs.set(cdnWeek(i+14),read(cdnDir+'cdn-espn-'+(i+14)+'.json',pin))
+const {default:worker}=await import('../_worker.js')
+const upstream=[]
+globalThis.fetch=async(url,options)=>{
+  upstream.push(url)
+  assert.deepEqual(options,{headers:{accept:'application/json','accept-language':'en-US,en;q=0.9',
+    'user-agent':'Mozilla/5.0 (compatible; PITTI-Companion/11.8; +https://pages.dev)'},cf:{cacheTtl:900,cacheEverything:true}})
+  assert(inputs.has(url))
+  return Object.defineProperty(Response.json(inputs.get(url)),'url',{value:url})
+}
+const endpoint='/api/usage-scoreboard?season=2026&week=16'
+const run=(path,method='GET')=>worker.fetch(new Request(origin+path,{method}),{})
+assert.equal((await run(endpoint,'POST')).status,405)
+assert.equal((await run(endpoint+'&week=15')).status,400)
+assert.equal(upstream.length,0)
+const key16=cdnWeek(16)
+const original=inputs.get(key16)
+for(const change of [s=>s.week.number=15,s=>s.season.year=2025,s=>s.leagues[0].abbreviation='NBA',s=>s.events[0].week.number=15]){
+  const bad=structuredClone(original)
+  change(bad.content.sbData)
+  inputs.set(key16,bad)
+  const failed=await run(endpoint)
+  assert.equal(failed.status,502)
+  assert.equal((await failed.json()).phase,bad.content.sbData.events[0].week.number===15?'EVENT':'CONTEXT')
+}
+assert.equal(upstream.length,4)
+inputs.set(key16,original)
+const pending=await (await run(endpoint)).json()
+assert.equal(pending.events.filter(e=>!e.status.type.completed).length,1)
+assert.equal(upstream.length,5)
+assert.deepEqual(pending.events.find(e=>!e.status.type.completed).competitions[0].competitors.map(x=>x.team.abbreviation).sort(),['DET','NYG'])
+const bye=await (await run(endpoint.replace('week=16','week=14'))).json()
+assert.equal(bye.events.length,15)
+assert.deepEqual(bye.week.teamsOnBye.map(x=>x.abbreviation).sort(),['ARI','DAL'])
+assert.equal(upstream.length,6)
+const live=read(cdnDir+'preview-existing-context16.json','D2480D3924A779BB262F0C9F95E11946E9A7432896F5419BED485F8A7B446D84')
+const signature=events=>events.map(e=>[e.id,e.date,e.week.number,e.season.year,e.status.type.name,
+  e.competitions[0].status.type.completed,e.competitions[0].competitors.map(t=>t.team.abbreviation).sort()]).sort()
+assert.equal(live.sourceUrl,key16)
+assert.deepEqual(signature(pending.events),signature(live.events))
+const fixtureFetch=globalThis.fetch
+for(const [phase,status,url,headers] of [
+  ['FETCH',null],['HTTP',503],['ORIGIN',200,'https://foreign.invalid/private'],
+  ['SIZE',200,key16,{'content-length':'6000000'}],['JSON',200,key16]]){
+  globalThis.fetch=async()=>{
+    if(!status)throw Error('private')
+    return Object.defineProperty(new Response('private',{status,headers}),'url',{value:url})
+  }
+  const res=await run(endpoint)
+  assert.equal(res.status,502)
+  assert.deepEqual(await res.json(),{error:'USAGE_SCOREBOARD_UNAVAILABLE',phase,upstreamStatus:status})
+}
+globalThis.fetch=fixtureFetch
+upstream.length=0
+const {chromium}=createRequire(resolve('../PITTI-Codex/package.json'))('playwright')
+const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1']})
+const errors=[],calls=[]
+try{
+const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'})
+page.setDefaultTimeout(7500)
+page.on('pageerror',e=>errors.push(e.message))
+await page.clock.setFixedTime(new Date(now))
+await page.addInitScript(({leagueId,userId})=>{Object.defineProperty(navigator,'onLine',{get:()=>true});localStorage.setItem('v118_seasonLeagueId',leagueId);localStorage.setItem('v118_seasonUserId',userId)},{leagueId:a.leagueId,userId:a.userId})
+await page.route('**/*',async r=>{
+ const u=new URL(r.request().url()),p=u.pathname,f=p==='/'?'index.html':p.slice(1)
+ if(r.request().method()!=='GET'){errors.push('unexpected write');return r.abort()}
+ if(u.hostname.endsWith('.espn.com')){errors.push('direct ESPN');return r.abort()}
+ if(u.origin===origin&&p==='/api/usage-scoreboard'){
+   requests.push(u.href)
+   const reply=await run(p+u.search)
+   return r.fulfill({status:reply.status,json:await reply.json()})
+ }
+ if(inputs.has(u.href)){
+   requests.push(u.href)
+   const json=inputs.get(u.href)
+   return json?r.fulfill({json,headers:{'access-control-allow-origin':'*'}}):r.abort()
+ }
+ if(u.origin===origin&&RUNTIME_FILES.includes(f))return r.fulfill({path:base+f,contentType:f.endsWith('js')?'text/javascript':f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.css')?'text/css':'application/octet-stream'})
+ if(u.origin===origin){
+ calls.push(decodeURIComponent(p+u.search))
+ if(p==='/api/season-players')return r.fulfill({json:directory})
+ if(p==='/api/nfl-week-context'&&u.searchParams.get('week')==='17')return r.fulfill({json:{events:schedule.events,season:2026,week:17,sourceUrl:'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&week=17'}})
+ if(p==='/api/fantasypros')return r.fulfill({json:{players:[]}})
+ }
+ if(u.hostname==='api.sleeper.app'){
+ const json=p.endsWith('/state/nfl')?{season:'2026',season_type:'regular',week:16}:p.endsWith('/rosters')?rosters:p.endsWith('/users')?rosters.map(x=>({user_id:x.owner_id,display_name:x.owner_id===a.userId?a.displayName:'Fixture '+x.roster_id})):p.endsWith('/'+a.leagueId)?league:[]
+ return r.fulfill({json,headers:{'access-control-allow-origin':'*'}})}
+ return r.abort()
+})
+await page.goto(origin)
+const l=s=>page.locator(s),tab=x=>l('[data-workspace-target="'+x+'"]').click()
+await tab('roster')
+const c=l('[data-season-direct-compare]'),w=c.locator('[data-compare-week]'),out=c.locator('[data-compare-output]')
+await c.locator('summary').click()
+await c.locator('[data-compare-a]').selectOption('12527')
+await c.locator('[data-compare-b]').selectOption('9753')
+const initial=await out.innerText()
+assert.equal(await w.inputValue(),'16')
+await w.selectOption('17')
+await page.waitForTimeout(600)
+const button=c.locator('[data-usage-load]'),box=c.locator('[data-usage-result]')
+assert.equal(requests.length,0)
+const before=await out.innerText()
+await button.click()
+await box.getByText(/Ashton Jeanty/).waitFor()
+const actual=await box.innerText()
+console.log(actual)
+assert.equal(upstream.length,3)
+assert.equal(new Set(upstream).size,3)
+assert.equal(requests.length,6)
+assert.equal(new Set(requests).size,6)
+assert.equal(await out.innerText(),before)
+assert.equal(await box.evaluate(el=>el.scrollWidth<=el.clientWidth),true)
+for(const id of ['12527','9753']){
+  const p=reference.players.find(x=>x.sleeperId===id)
+  const block=actual.split(p.name)[1].split('Zach')[0]
+  for(const g of p.games){
+    assert(block.includes('W'+g.week+' · '+(g.state==='NO_ROW'?'Keine Daten':g.opponent+' · '+g.rush_att+'/'+g.rec_tgt+' · Snaps '+(g.snapShare==null?'–':Math.round(100*g.snapShare)+' %'))))
+  }
+}
+await button.click()
+assert.equal(requests.length,6)
+await c.locator('[data-compare-b]').selectOption('4147')
+assert.equal(await box.innerText(),'')
+assert.equal(requests.length,6)
+// Deliberate failures on the second pair. No data from these mutations is retained.
+for(const [url,rows] of inputs){
+  if(url.includes('/2026/14?'))inputs.set(url,null)
+  if(url.includes('/2026/15?')){
+    rows.push(rows.find(x=>x.player_id==='12527'))
+    rows.find(x=>x.player_id==='4147').stats.rec_tgt=0
+  }
+  if(url.includes('/2026/16?'))rows.find(x=>x.player_id==='12527').team='SEA'
+}
+await button.click()
+await box.getByText(/Samaje Perine/).waitFor()
+const check=await box.innerText()
+assert.equal(check.match(/Zuordnung unklar/g)?.length,2)
+assert.equal(check.match(/Quelle fehlt/g)?.length,2)
+assert.match(check,/CAR · 3\/0/)
+assert.match(check,/IND · 20\/4 · Snaps 72 % · RZ 8\/1/)
+await w.selectOption('16')
+await page.waitForTimeout(500)
+assert.doesNotMatch(await box.innerText(),/W16|Samaje/)
+assert.equal(requests.length,12)
+assert.equal(upstream.length,6)
+assert.deepEqual(errors,[])
+console.log('PASS 390px')
+}finally{await browser.close()}

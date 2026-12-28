@@ -14,6 +14,7 @@ export default {
     if(url.pathname==='/api/expert-ranking') return handleExpertRanking(request,url);
     if(url.pathname==='/api/boone-trade-values') return handleBooneTradeValues(request,url);
     if(url.pathname==='/api/weekly-public-evidence')return handleWeeklyPublicEvidence(request,url);
+    if(url.pathname==='/api/usage-scoreboard')return handleUsageScoreboard(request,url);
     if(url.pathname==='/api/nfl-week-context') return handleNflWeekContext(request,url);
     if(url.pathname==='/api/wr-matchup-context') return handleWrMatchupContext(request,url);
     return env.ASSETS.fetch(request);
@@ -88,10 +89,39 @@ async function enrichWeekEvents(events,scoreboardUrl){
 }
 async function handleWeeklyPublicEvidence(request,url){
  if(request.method!=='GET')return json({error:'GET only'},405);const season=Number(url.searchParams.get('season')),week=Number(url.searchParams.get('week'));if(!Number.isInteger(season)||season<2026||season>2100||!Number.isInteger(week)||week<1||week>18)return json({error:'Invalid week'},400);
- const verifiedAt=Date.now(),sourceUrl='https://api.sleeper.app/projections/nfl/'+season+'/'+week+'?season_type=regular',ranks={},failures={};let sleeper=null;
- await Promise.all([publicJson(sourceUrl,900).then(rows=>{if(!Array.isArray(rows))throw Error('SHAPE');sleeper={season,week,sourceUrl,verifiedAt,rows:rows.filter(r=>['QB','RB','WR','TE','K','DEF','DST'].includes(r.player?.position)).map(r=>({player_id:r.player_id,player:{position:r.player?.position},team:r.team,stats:{pts_half_ppr:r.stats?.pts_half_ppr},category:r.category,sport:r.sport,season:r.season,week:r.week,season_type:r.season_type,updated_at:r.updated_at,last_modified:r.last_modified,company:r.company}))};}).catch(()=>{failures.projections='PUBLIC_SLEEPER_UNAVAILABLE'}),...['RB','WR','TE'].map(async position=>{const sourceUrl='https://www.fantasypros.com/nfl/rankings/half-point-ppr-'+position.toLowerCase()+'.php';try{const r=await fetch(sourceUrl,{signal:AbortSignal.timeout(8000),cf:{cacheTtl:900,cacheEverything:true}});if(!r.ok)throw Error('HTTP');const html=await boundedText(r),match=html.match(/var ecrData = (.*?);/),p=match?JSON.parse(match[1]):null;if(p?.sport!=='NFL'||p.ranking_type_name!=='weekly'||Number(p.year)!==season||Number(p.week)!==week||p.scoring!=='HALF'||p.position_id!==position||!Array.isArray(p.players))throw Error('CONTEXT');ranks[position]={...p,season:Number(p.year),sourceUrl,publicWeeklySource:true};}catch{failures[position]='PUBLIC_RANK_CONTEXT_OR_FETCH_FAILED'}})]);
+ if(url.searchParams.size!==2||url.searchParams.get('season')!==String(season)||url.searchParams.get('week')!==String(week))return json({error:'Invalid weekly context'},400);
+ const verifiedAt=Date.now(),sourceUrl='https://api.sleeper.app/projections/nfl/'+season+'/'+week+'?season_type=regular',ranks={},failures={},rankDiagnostics={};let sleeper=null;
+ await Promise.all([publicJson(sourceUrl,900).then(rows=>{if(!Array.isArray(rows))throw Error('SHAPE');sleeper={season,week,sourceUrl,verifiedAt,rows:rows.filter(r=>['QB','RB','WR','TE','K','DEF','DST'].includes(r.player?.position)).map(r=>({player_id:r.player_id,player:{position:r.player?.position},team:r.team,...(['K','DEF','DST'].includes(r.player?.position)?{opponent:r.opponent}:{}),stats:{pts_half_ppr:r.stats?.pts_half_ppr},category:r.category,sport:r.sport,season:r.season,week:r.week,season_type:r.season_type,updated_at:r.updated_at,last_modified:r.last_modified,company:r.company}))};}).catch(()=>{failures.projections='PUBLIC_SLEEPER_UNAVAILABLE'}),...['RB','WR','TE'].map(async position=>{
+   const sourceUrl='https://www.fantasypros.com/nfl/rankings/half-point-ppr-'+position.toLowerCase()+'.php?week='+week;
+   let stage='FETCH_EXCEPTION';
+   try{
+     const r=await fetch(sourceUrl,{redirect:'manual',signal:AbortSignal.timeout(8000),cf:{cacheTtl:900,cacheEverything:true}});
+     if(r.redirected||r.type==='opaqueredirect'||(r.status>=300&&r.status<400)){
+       stage='REDIRECT_UNVERIFIED';
+       const location=r.headers.get('location');
+       if(location&&new URL(location,sourceUrl).href===sourceUrl)stage='REDIRECT_SAME_ROUTE';
+       throw Error();
+     }
+     if(!r.ok){stage='HTTP_'+r.status;throw Error();}
+     if(r.url&&r.url!==sourceUrl){stage='SOURCE_URL_MISMATCH';throw Error();}
+     stage='BODY_READ_FAILED';
+     const html=await boundedText(r),matches=[...html.matchAll(/var ecrData = (.*?);/g)];
+     stage='PARSE_FAILED';
+     const p=matches.length===1?JSON.parse(matches[0][1]):null;
+     if(!p)throw Error();
+     if(p.sport!=='NFL'||p.ranking_type_name!=='weekly')stage='TYPE_MISMATCH';
+     else if(Number(p.year)!==season)stage='SEASON_MISMATCH';
+     else if(Number(p.week)!==week)stage='WEEK_MISMATCH';
+     else if(p.position_id!==position)stage='POSITION_MISMATCH';
+     else if(p.scoring!=='HALF')stage='SCORING_MISMATCH';
+     else if(!Array.isArray(p.players)||!p.players.length)stage='NO_PLAYERS';
+     else {ranks[position]={...p,season:Number(p.year),sourceUrl,publicWeeklySource:true};return;}
+   }catch{/* Keep exception text, response bodies and redirect targets private. */}
+   failures[position]='PUBLIC_RANK_CONTEXT_OR_FETCH_FAILED';
+   rankDiagnostics[position]=stage;
+ })]);
  failures.QB='PUBLIC_QB_PAGE_STD_ONLY_NOT_HALF_PPR';
- return json({season,week,verifiedAt,sleeperProjectionPayload:sleeper,rankingPayloads:ranks,failures});
+ return json({season,week,verifiedAt,sleeperProjectionPayload:sleeper,rankingPayloads:ranks,failures,rankDiagnostics});
 }
 
 const NFL_WEEK_MIN_GAMES=13,NFL_WEEK_MAX_GAMES=16;
@@ -111,6 +141,48 @@ function normalizedEspnWeekPayload(payload,sourceUrl){
   }
   return{season:Number(payload?.season?.year),seasonType:Number(payload?.season?.type),week:Number(payload?.week?.number),teamsOnBye:payload?.week?.teamsOnBye,events:Array.isArray(payload?.events)?payload.events:[]};
 }
+// Manual Compare only. No alternate scoreboard, odds, weather or event lookups.
+async function handleUsageScoreboard(request,url){
+  if(request.method!=='GET')return json({error:'GET_ONLY'},405);
+  const season=Number(url.searchParams.get('season')),week=Number(url.searchParams.get('week'));
+  if(url.search!=='?season='+season+'&week='+week||!Number.isInteger(season)||season<2026||season>2100||
+    !Number.isInteger(week)||week<1||week>17)return json({error:'INVALID_WEEK'},400);
+  const sourceUrl='https://cdn.espn.com/core/nfl/scoreboard?xhr=1&year='+season+'&seasontype=2&week='+week;
+  let phase='FETCH',upstreamStatus=null;
+  try{
+    // Match the working week-context CDN request without its fallback or enrichment.
+    const response=await fetch(sourceUrl,{headers:{accept:'application/json','accept-language':'en-US,en;q=0.9','user-agent':'Mozilla/5.0 (compatible; PITTI-Companion/11.8; +https://pages.dev)'},cf:{cacheTtl:900,cacheEverything:true}});
+    upstreamStatus=response.status;
+    phase='HTTP';
+    if(!response.ok)throw Error();
+    phase='ORIGIN';
+    const finalUrl=new URL(response.url);
+    if(finalUrl.origin!=='https://cdn.espn.com'||finalUrl.pathname!=='/core/nfl/scoreboard'||
+      finalUrl.username||finalUrl.password)throw Error();
+    phase='SIZE';
+    if(Number(response.headers.get('content-length'))>5*1024*1024)throw Error();
+    phase='JSON';
+    const payload=await response.json();
+    phase='CONTEXT';
+    const data=payload.content.sbData;
+    const board=normalizedEspnWeekPayload(payload,sourceUrl);
+    if(board.season!==season||board.seasonType!==2||board.week!==week||data.leagues?.[0]?.abbreviation!=='NFL'||
+      data.season.year!==season||data.season.type!==2||data.week.number!==week||
+      !board.events.length||board.events.length>NFL_WEEK_MAX_GAMES)throw Error();
+    phase='EVENT';
+    const slim=({id,date,status:{type:{name,state,completed}}})=>({id,date,status:{type:{name,state,completed}}});
+    const events=board.events.map(e=>{
+      if(e.season.year!==season||e.season.type!==2||e.week.number!==week||e.competitions.length!==1)throw Error();
+      const [c]=e.competitions;
+      if(!e.id||c.id!==e.id||c.date!==e.date||c.competitors.length!==2)throw Error();
+      return {...slim(e),season:e.season,week:e.week,competitions:[{...slim(c),
+        competitors:c.competitors.map(({team:{id,abbreviation}})=>({team:{id,abbreviation}}))}]};
+    });
+    return json({sourceUrl,leagues:[{abbreviation:data.leagues[0].abbreviation}],season:data.season,
+      week:{number:week,teamsOnBye:(board.teamsOnBye??[]).map(({id,abbreviation})=>({id,abbreviation}))},events});
+  }catch{return json({error:'USAGE_SCOREBOARD_UNAVAILABLE',phase,upstreamStatus},502);}
+}
+
 async function handleNflWeekContext(request,url){
   if(request.method!=='GET')return json({error:'Nur GET ist erlaubt.'},405);
   const season=Number(url.searchParams.get('season')),week=Number(url.searchParams.get('week'));

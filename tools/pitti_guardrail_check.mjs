@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {ROSTER265_HEAD,FOUR264_HEAD,DST264_HEAD,CONTEXT263_HEAD,SCHEDULE262_HEAD,DROP261_HEAD,RANK260_HEAD,PANEL259_HEAD,PLAN258_HEAD,SOURCE257_HEAD,WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {PUBLIC266_HEAD,PUBLIC266_BASE,ROSTER265_HEAD,FOUR264_HEAD,DST264_HEAD,CONTEXT263_HEAD,SCHEDULE262_HEAD,DROP261_HEAD,RANK260_HEAD,PANEL259_HEAD,PLAN258_HEAD,SOURCE257_HEAD,WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const roster265Candidate=released.candidateHead===ROSTER265_HEAD&&released.predecessor===FOUR264_HEAD;
+  const public266Candidate=released.candidateHead===PUBLIC266_HEAD&&released.predecessor===ROSTER265_HEAD&&released.release===PUBLIC266_BASE;
+  const roster265Candidate=public266Candidate||released.candidateHead===ROSTER265_HEAD&&released.predecessor===FOUR264_HEAD;
   const four264Candidate=roster265Candidate||released.candidateHead===FOUR264_HEAD&&released.predecessor===DST264_HEAD;
   const dst264Candidate=four264Candidate||released.candidateHead===DST264_HEAD&&released.predecessor===CONTEXT263_HEAD;
   const context263Candidate=dst264Candidate||released.candidateHead===CONTEXT263_HEAD&&released.predecessor===SCHEDULE262_HEAD;
@@ -746,6 +747,96 @@ if(released){
             for(const file of controls){
               must(overlay[file].current===roster.files[file].previous,'roster265 predecessor mismatch: '+file);
               overlay[file]={...overlay[file],current:roster.files[file].current};
+            }
+            if(public266Candidate){
+              const regression='tools/season-rc4222-data-completeness-regression.mjs';
+              must(seal.integrity[regression]==='96f2e42740b2678852e59bd605820725b101d615'&&!Object.hasOwn(overlay,regression),'public266 RC4222 predecessor mismatch');
+              must(gitBlobSha('tools/fixtures/rc4222/fp-public-rb.json')==='063bc1ca1ea5da49f99e2e76a40161ea43133429','public266 RC4222 original fixture drift');
+              overlay[regression]={previous:seal.integrity[regression],current:'bab4f13fe086031141a7b3bacf855ba6a8e5edaa'};
+              must(gitBlobSha('tools/fixtures/roster265-ci-control-seal.json')==='e7c7e4c0a4d793f3cfeb66a91cdcdd2261f1e0c9','public266 predecessor drift');
+              must(gitBlobSha('tools/season-public-rank-week-regression.mjs')==='edcae4909c238e34b9bf5368d3d85077b246c3a4','public266 regression drift');
+              must(gitBlobSha('tools/strict-suite.mjs')==='15cfef7041a5a37b95ed6c532403cf69ab790d4f','public266 strict runner drift');
+              const route=JSON.parse(text('tools/fixtures/public266-ci-control-seal.json'));
+              const scope=controls.filter(file=>file!=='tools/season-browser-review.mjs').sort();
+              must(route.candidate===PUBLIC266_HEAD&&route.parent===ROSTER265_HEAD&&route.release===PUBLIC266_BASE&&route.purpose==='ci-only','public266 anchor mismatch');
+              must(JSON.stringify(Object.keys(route.files).sort())===JSON.stringify(scope),'public266 scope mismatch');
+              for(const file of scope){
+                must(overlay[file].current===route.files[file].previous,'public266 predecessor mismatch: '+file);
+                overlay[file]={...overlay[file],current:route.files[file].current};
+              }
+              must(gitBlobSha('tools/fixtures/public266-ci-control-seal.json')==='d71ad248daaeac9d1671e1e6acba67abbacf7b29','public266 original CI seal drift');
+              const identity=JSON.parse(text('tools/fixtures/public266-identity-seal.json'));
+              must(identity.base===released.identityCorrection.base&&identity.runtime===released.identityCorrection.current,'identity anchor mismatch');
+              for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                const pin=identity.controls[file];
+                must(overlay[file].current===pin.previous,'identity predecessor drift: '+file);
+                overlay[file]={...overlay[file],current:pin.current};
+              }
+              if(released.specialPreview){
+                must(gitBlobSha('tools/fixtures/public266-identity-seal.json')==='22ddf5e57a24467c1f94621770f33fd3d94f4cd6','identity seal drift');
+                const special=JSON.parse(text('tools/fixtures/special-preview-ci-seal.json'));
+                must(special.parent===released.specialPreview.parent&&JSON.stringify(special.delta)===JSON.stringify(released.specialPreview.delta),'special preview anchor mismatch');
+                must(gitBlobSha('tools/season-special-preview-regression.mjs')==='d04c0209eca847964449a2206668f61fff8b222b','special preview test drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=special.controls[file];
+                  must(overlay[file].current===pin.previous,'special preview predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.usageDisplay){
+                must(gitBlobSha('tools/fixtures/special-preview-ci-seal.json')==='e36739a1fcac40d1ac04e268695982978a0918c4','special preview seal drift');
+                const usage=JSON.parse(text('tools/fixtures/usage-display-ci-seal.json'));
+                must(usage.parent===released.usageDisplay.parent&&usage.app===released.usageDisplay.app,'usage display anchor mismatch');
+                if(!released.usageScoreboard)must(gitBlobSha('tools/usage-display-mobile.mjs')==='985c1d3b6a4f54c42ba2e3f3d7b1d28b8582bff3','usage replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=usage.controls[file];
+                  must(overlay[file].current===pin.previous,'usage predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.usageScoreboard){
+                must(gitBlobSha('tools/fixtures/usage-display-ci-seal.json')==='3664eb815993744ad1ca4cb6429913da4733fb28','usage display seal drift');
+                const board=JSON.parse(text('tools/fixtures/usage-scoreboard-ci-seal.json'));
+                must(board.parent===released.usageScoreboard.parent&&JSON.stringify(board.delta)===JSON.stringify(released.usageScoreboard.delta),'scoreboard anchor mismatch');
+                if(!released.cdnScoreboard)must(gitBlobSha('tools/usage-display-mobile.mjs')==='78b5338e928aa90e36ed7246ef437f5056b54764','scoreboard replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=board.controls[file];
+                  must(overlay[file].current===pin.previous,'scoreboard predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.cdnScoreboard){
+                must(gitBlobSha('tools/fixtures/usage-scoreboard-ci-seal.json')==='2af2bc8ce06f4854c91ccd7d36e852cfe33c2c80','scoreboard seal drift');
+                const cdn=JSON.parse(text('tools/fixtures/usage-cdn-ci-seal.json'));
+                must(cdn.parent===released.cdnScoreboard.parent&&cdn.worker===released.cdnScoreboard.worker,'CDN worker mismatch');
+                if(!released.usageTransport)must(gitBlobSha('tools/usage-display-mobile.mjs')==='67fd0ac61b430eab8c2397dd0c75f6963f4cca8b','CDN replay drift');
+                must(gitBlobSha('tools/season-rank-diagnostics-regression.mjs')==='edbaaff5c238ca5407bc7a968fc43510f6bcf8ca','diagnostic test drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=cdn.controls[file];
+                  must(overlay[file].current===pin.previous,'CDN predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.usageTransport){
+                must(gitBlobSha('tools/fixtures/usage-cdn-ci-seal.json')==='229584f1a4598a77027c65791b66670a7a017a18','CDN seal drift');
+                const transport=JSON.parse(text('tools/fixtures/usage-transport-ci-seal.json'));
+                must(transport.parent===released.usageTransport.parent&&transport.worker===released.usageTransport.worker,'usage transport mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='dd546a0e2829e878512d5fdcccb760fd9862026c','usage transport replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=transport.controls[file];
+                  must(overlay[file].current===pin.previous,'transport predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              // Only the synthetic inputs change. Preserve the original test pins.
+              must(seal.integrity['tools/season-rc4223-persistence-lock-regression.mjs']==='52227a1e35ad3c88e50433fb11d7d4683f7a5533'&&!Object.hasOwn(overlay,'tools/season-rc4223-persistence-lock-regression.mjs'),'identity fixture predecessor drift');
+              overlay['tools/season-rc4223-persistence-lock-regression.mjs']={previous:seal.integrity['tools/season-rc4223-persistence-lock-regression.mjs'],current:'89bed0d8a6b854e1969a603ea6e5d589d8126c08'};
+              must(seal.integrity['tools/fixtures/rc4223/physical-shape.mjs']==='067345776a039dadbf81f8c8ff34dfa0f3fedf86'&&!Object.hasOwn(overlay,'tools/fixtures/rc4223/physical-shape.mjs'),'identity fixture predecessor drift');
+              overlay['tools/fixtures/rc4223/physical-shape.mjs']={previous:seal.integrity['tools/fixtures/rc4223/physical-shape.mjs'],current:'3ed572232222bd64198b2e98902db91b536ceb6f'};
+              must(gitBlobSha('tools/season-selected-weekly-acquisition-regression.mjs')==='36920520b2e93b3ad93901736909b83524e04b77','identity synthetic team fixture drift');
+              must(seal.integrity['tools/season-weekly-projection-diagnostic-regression.mjs']==='7c49977d22be61bfb05fb86be93e62effa00c1a3'&&!Object.hasOwn(overlay,'tools/season-weekly-projection-diagnostic-regression.mjs'),'identity fixture predecessor drift');
+              overlay['tools/season-weekly-projection-diagnostic-regression.mjs']={previous:seal.integrity['tools/season-weekly-projection-diagnostic-regression.mjs'],current:'eb30a7533ff7de1d305d9079bc6669b0e5019aa8'};
+              must(gitBlobSha('tools/season-public-identity-regression.mjs')==='6bba093ad03d49789e9f35139bce3aa042adf396','identity regression drift');
             }
           }
         }
