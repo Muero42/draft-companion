@@ -451,6 +451,28 @@ function futureFlexPoints(records,pair,season,week,now){
   });
   return rows.every(Boolean)&&rows[0].verifiedAt===rows[1].verifiedAt?rows:null;
 }
+function kickerWind(game,now){
+  const w=game.weather,kickoff=Date.parse(game.kickoffAt);
+  if(game.roof!=='OUTDOOR'||w?.status!=='VERIFIED'||w.sourceId!=='open_meteo'||
+     !w.venueId||w.coordinateSource!=='https://en.wikipedia.org/wiki/'+encodeURIComponent(game.venue.replaceAll(' ','_'))||
+     w.eventId!==game.eventId||w.kickoffAt!==game.kickoffAt||
+     JSON.stringify(w.teams)!==JSON.stringify([game.homeTeam,game.awayTeam].sort())||
+     !(Math.abs(Date.parse(w.forecastAt)-kickoff)<=1800000)||
+     !Number.isFinite(w.verifiedAt)||w.verifiedAt>now||!(w.expiresAt>now&&w.expiresAt<=Math.min(kickoff,w.verifiedAt+3600000))||
+     !Number.isFinite(w.windKmh)||w.windKmh<0||w.windKmh>250)return 'Wetter noch nicht best\u00e4tigt';
+  return 'Windprognose '+String(w.windKmh).replace('.',',')+' km/h';
+}
+function kickerPairReady(display,a,b,week,c){
+  const s=display.season,owner=s?.ownership?.[a?.p.id];
+  return c?.season===s&&display.live&&s.current_nfl_week===display.context.week&&
+    a?.seasonStatus==='ACTIVE'&&b?.seasonStatus==='OUTSIDE'&&a.p.id!==b.p.id&&
+    s.user_id&&s.my_roster?.owner_id===s.user_id&&s.my_roster.roster_id===s.roster_id&&
+    owner?.mine===true&&owner.owner_id===s.user_id&&owner.roster_id===s.roster_id&&!owner.reserve&&!owner.taxi&&
+    s.my_roster.players?.includes(a.p.id)&&[a,b].every(({p})=>{
+      const raw=c.players?.[p.id];
+      return p.pos==='K'&&raw?.active===true&&raw.status==='Active'&&raw.injury_status===null;
+    })&&publicPairIdentity(a,b,week,c);
+}
 function defensePairReady(display,a,b,week,c){
   const s=display.season;
   return c?.season===s&&display.live&&s.user_id&&s.my_roster?.owner_id===s.user_id&&
@@ -476,23 +498,26 @@ function defenseSchedule(c,season,week){
   defenseSchedules.set(c,{key,started:now,promise});
   return promise;
 }
-function defenseGames(display,pair,week,snapshot){
+function defenseGames(display,pair,week,snapshot,kicker=false){
   const {api,context,now}=display;
   if(!api?.validateSnapshot(snapshot,{season:context.season,week},now)?.ok)return;
-  const games=pair.map(x=>api.contextForTeam(snapshot,x.p.id,now));
-  if(games.every((g,i)=>g.status==='VERIFIED'&&g.team===pair[i].p.id&&g.opponent&&
+  const teams=pair.map(x=>kicker?x.p.team:x.p.id);
+  const games=teams.map(team=>api.contextForTeam(snapshot,team,now));
+  if(games.every((g,i)=>g.status==='VERIFIED'&&g.team===teams[i]&&g.opponent&&
     g.gameState==='PREGAME'&&g.flexScheduled===true&&g.locked===false&&
     Date.parse(g.kickoffAt)>now&&g.expiresAt>now))return games;
 }
-function defensePairPoints(entry,pair,games,season,week,now){
+function defensePairPoints(entry,pair,games,season,week,now,kicker=false){
   if(!entry?.special||now<entry.started||now>=entry.until)return;
-  const rows=futureFlexPoints(entry.special,pair.map(({p})=>({p:{...p,pos:'DST'}})),season,week,now);
-  if(rows?.every((r,i)=>r.team===pair[i].p.id&&r.opponent&&seasonDstTeam(r.opponent)===games[i].opponent))return rows;
+  const rows=futureFlexPoints(entry.special,kicker?pair:pair.map(({p})=>({p:{...p,pos:'DST'}})),season,week,now);
+  if(rows?.every((r,i)=>r.team===(kicker?pair[i].p.team:pair[i].p.id)&&r.opponent&&seasonDstTeam(r.opponent)===games[i].opponent))return rows;
 }
 async function compareDefenses(button,c,pair,week){
+  const kicker=button.hasAttribute('data-kicker-load');
+  const validPair=kicker?kickerPairReady:defensePairReady;
   const box=button.nextElementSibling,s=c.season,{season,week:live}=seasonEvidenceContext(s);
   const ready=()=>button.isConnected&&lastDraftContext===c&&c.season===s&&
-    seasonEvidenceContext(s).week===live&&defensePairReady(seasonDisplayContext(s),...pair,week,c);
+    seasonEvidenceContext(s).week===live&&validPair(seasonDisplayContext(s),...pair,week,c);
   if(button.disabled||!ready())return;
   button.disabled=true;
   box.textContent='Spielplan oder Spielbeginn nicht best\u00e4tigt.';
@@ -500,22 +525,24 @@ async function compareDefenses(button,c,pair,week){
     const future=week>live,preview=future?await defenseSchedule(c,season,week):null;
     const check=()=>{
       const display=seasonDisplayContext(s);
-      return defenseGames(display,pair,week,future?preview:display.snapshot);
+      return defenseGames(display,pair,week,future?preview:display.snapshot,kicker);
     };
     const games=check();
     if(!ready()||!games)return;
-    box.textContent='Keine zwei passenden D/ST-Prognosen.';
+    box.textContent=kicker?'Keine zwei passenden Kicker-Prognosen.':'Keine zwei passenden D/ST-Prognosen.';
     await (future?seasonFutureRead(c,week):currentFlexRead(c,week));
     const current=check(),now=Date.now();
     if(!ready()||!current?.every((g,i)=>g.eventId===games[i].eventId&&g.opponent===games[i].opponent&&g.kickoffAt===games[i].kickoffAt))return;
     const entry=(future?seasonFuturePublic:currentFlexPublic).get(c);
     if(entry?.key!==seasonFutureKey(c,week))return;
-    const rows=defensePairPoints(entry,pair,current,season,week,now);
+    const rows=defensePairPoints(entry,pair,current,season,week,now,kicker);
     if(!rows)return;
     box.style.whiteSpace='pre-line';
     box.textContent='Sleeper/RotoWire W'+week+' \u00b7 vorl\u00e4ufig\n'+rows.map((r,i)=>
-      r.team+' gegen '+current[i].opponent+': '+r.value.toFixed(2).replace('.',',')+' Punkte').join('\n');
-    const until=Math.min(entry.until,s.generated_at+300000,s.player_directory.fetchedAt+21600000,
+      (kicker?pair[i].p.name+' ('+r.team+')':r.team)+' gegen '+current[i].opponent+': '+
+      r.value.toFixed(2).replace('.',',')+' Punkte'+(kicker?'\n'+kickerWind(current[i],now):'')).join('\n');
+    const windExpiry=kicker?current.map(g=>g.weather?.status==='VERIFIED'&&g.weather.expiresAt>now?g.weather.expiresAt:Infinity):[];
+    const until=Math.min(...windExpiry,entry.until,s.generated_at+300000,s.player_directory.fetchedAt+21600000,
       ...current.map(g=>Math.min(g.expiresAt,Date.parse(g.kickoffAt))),...rows.map(r=>r.expiresAt));
     setTimeout(()=>{if(box.isConnected)box.textContent='Datenstand abgelaufen.';},Math.max(0,until-now));
   }catch{/* Keep the explicit missing-context or missing-points label. */}
@@ -547,6 +574,13 @@ function seasonDirectCompare(display,a,b,week){
     return {title:'FLEX-Vergleich RB/WR für W'+week,reasons,canFlex:true};
   }
   if(a.p.pos!==b.p.pos)return blocked('Vergleiche zwei Spieler derselben Position.');
+  if(a.p.pos==='K'){
+    if(typeof lastDraftContext==='undefined'||!kickerPairReady(display,a,b,week,lastDraftContext))
+      return blocked('Kicker: Kader oder Einsatz nicht best\u00e4tigt.');
+    if(week===context.week&&!defenseGames(display,[a,b],week,display.snapshot,true))
+      return blocked('Kicker: Spielplan oder Spielbeginn nicht best\u00e4tigt.');
+    return {title:'Kicker-Vergleich W'+week,kicker:b.p.name};
+  }
   if(a.p.pos==='DEF'&&typeof lastDraftContext!=='undefined'&&defensePairReady(display,a,b,week,lastDraftContext)){
     if(week===context.week&&!defenseGames(display,[a,b],week,display.snapshot))
       return blocked('D/ST: Vorwochen vergleichen','Spielplan oder Spielbeginn nicht bestätigt.');
@@ -833,7 +867,7 @@ function compareOutsidePool(c,week){
         id==='0'||(typeof id==='string'&&id&&s.ownership[id]?.roster_id===r.roster_id)))))return [];
   return Object.entries(c.players).filter(([id,p])=>/^\d+$/.test(id)&&!Object.hasOwn(s.ownership,id)&&
     id===p?.player_id&&p.first_name&&p.last_name&&p.full_name===p.first_name+' '+p.last_name&&
-    ['QB','RB','WR','TE'].includes(p.position)&&/^[A-Z]{2,3}$/.test(p.team||''))
+    ['QB','RB','WR','TE','K'].includes(p.position)&&/^[A-Z]{2,3}$/.test(p.team||''))
     .map(([id,p])=>({seasonStatus:'OUTSIDE',p:{id,name:p.full_name,pos:p.position,team:p.team}}));
 }
 function compareOutsideSearch(event){
@@ -844,7 +878,8 @@ function compareOutsideSearch(event){
   const query=fold(input.value),previous=select.value;
   select.querySelector('optgroup')?.remove();
   const week=Number(root.querySelector('[data-compare-week]').value);
-  const matches=query.length>=2?compareOutsidePool(lastDraftContext,week).filter(x=>fold(x.p.name).includes(query)):[];
+  const kicker=lastDraftContext?.players?.[root.querySelector('[data-compare-a]').value]?.position==='K';
+  const matches=query.length>=2?compareOutsidePool(lastDraftContext,week).filter(x=>(x.p.pos==='K')===kicker&&fold(x.p.name).includes(query)):[];
   const group=document.createElement('optgroup');
   group.label='Nicht im Ligakader';
   for(const {p} of matches.slice(0,10))group.append(new Option(p.name+' \u00b7 '+p.pos+' '+p.team+' (ohne Kader)',p.id));
@@ -865,14 +900,18 @@ function seasonDirectCompareHtml(rows,season){
   const picks=[saved.a,saved.b].map(id=>String(id??''));
   const outside=picks[1]&&!usable.some(x=>String(x.p.id)===picks[1])&&typeof lastDraftContext!=='undefined'&&lastDraftContext?.season===season
     ?compareOutsidePool(lastDraftContext,plan.week).find(x=>x.p.id===picks[1]):null;
-  const opts=(i)=>'<option value="">Spieler wählen</option>'+usable.map(x=>'<option value="'+esc(String(x.p.id))+'"'+(String(x.p.id)===picks[i]?' selected':'')+'>'+esc(x.p.name+' · '+x.p.pos)+'</option>').join('');
+  const ownK=rows.filter(x=>x.seasonStatus==='ACTIVE'&&x.p.pos==='K');
+  const opts=(i)=>'<option value="">Spieler wählen</option>'+(i?usable:usable.concat(ownK)).map(x=>'<option value="'+esc(String(x.p.id))+'"'+(String(x.p.id)===picks[i]?' selected':'')+'>'+esc(x.p.name+' · '+x.p.pos)+'</option>').join('');
   const weeks=seasonCompareFutureWeeks(week,season);
   const extra=outside?'<optgroup label="Nicht im Ligakader"><option selected value="'+outside.p.id+'">'+esc(outside.p.name+' (ohne Kader)')+'</option></optgroup>':'';
   const selectedWeek=plan.week;
-  const model=seasonDirectCompare(seasonDisplayContext(season),usable.find(x=>String(x.p.id)===picks[0]),outside||usable.find(x=>String(x.p.id)===picks[1]),selectedWeek);
+  const model=seasonDirectCompare(seasonDisplayContext(season),usable.concat(ownK).find(x=>String(x.p.id)===picks[0]),outside||usable.find(x=>String(x.p.id)===picks[1]),selectedWeek);
   return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><p data-plan-label>'+esc(seasonPlanLabel(plan))+'</p><label>Planungswoche für Vergleich, Waiver und Trade<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><small>Nach Wechsel „Entscheidungen berechnen“ wählen.</small><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+extra+'</select></label></div><label>Spieler 2 außerhalb der Ligakader suchen<input type="search" data-outside-search placeholder="Name, z. B. Rattler" autocomplete="off"><small role="status"></small></label><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div><button type="button" class="secondary" data-usage-load>Einsätze der Vorwochen laden</button><div role="status" data-usage-result></div><button type="button" class="secondary" data-std-load hidden>QB-Positionsränge (STD) laden</button><div role="status" data-std-result></div></details>';
 }
 function seasonDirectCompareResultHtml(model){
+  if(model.kicker)return '<p><b>'+esc(model.title)+'</b></p><div>'+esc(model.kicker)+' ist nicht im Ligakader. Erwerbbarkeit in Sleeper pr\u00fcfen.</div>'+
+    '<div>Anbieterstandard, keine Ligawertung. Keine Start- oder Waiver-Empfehlung.</div>'+
+    '<button type="button" class="secondary" data-kicker-load>Spielplan und Kicker-Prognosen pr\u00fcfen</button><div></div>';
   if(model.defense)return '<p><b>'+esc(model.title)+'</b></p><div>Anbieterstandard, keine Ligawertung oder Startempfehlung.</div>'+
     '<button type="button" class="secondary" data-defense-load>Spielplan und D/ST-Prognosen prüfen</button><div></div>';
   if(model.rawUntil)return '<p><b>'+esc(model.title)+'</b></p>'+model.reasons.map(x=>'<div>'+esc(x)+'</div>').join('')+
@@ -909,7 +948,7 @@ async function seasonDirectCompareHandle(event){
   const left=c.seasonRows.find(x=>String(x.p.id)===a),right=c.seasonRows.find(x=>String(x.p.id)===b)||(b&&compareOutsidePool(c,week).find(x=>x.p.id===b)),output=root.querySelector('[data-compare-output]');
   const draw=()=>{output.innerHTML=seasonDirectCompareResultHtml(seasonDirectCompare(seasonDisplayContext(c.season),left,right?.seasonStatus==='OUTSIDE'?compareOutsidePool(c,week).find(x=>x.p.id===b):right,week));};
   if(event.type==='change')draw();
-  if(event.type==='click'&&event.target.matches?.('[data-defense-load]'))return compareDefenses(event.target,c,[left,right],week);
+  if(event.type==='click'&&event.target.matches?.('[data-defense-load],[data-kicker-load]'))return compareDefenses(event.target,c,[left,right],week);
   const flex=event.type==='click'&&event.target.matches?.('[data-flex-load],[data-position-load]')&&event.target;
   if(flex){
     const liveWeek=seasonEvidenceContext(c.season).week;

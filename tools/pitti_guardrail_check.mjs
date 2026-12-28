@@ -920,10 +920,21 @@ if(released){
                 must(gitBlobSha('tools/fixtures/current-position-ci-seal.json')==='2051ffecde561ab25d2068150f832b4a704f1fb0','position preview seal drift');
                 const defense=JSON.parse(text('tools/fixtures/owned-defense-ci-seal.json'));
                 must(defense.parent===released.ownedDefense.parent&&JSON.stringify(defense.delta)===JSON.stringify(released.ownedDefense.delta),'defense preview anchor mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='e5ffb257b90224c623018954e41e7c4522035191','defense preview replay drift');
+                if(!released.kickerDirect)must(gitBlobSha('tools/usage-display-mobile.mjs')==='e5ffb257b90224c623018954e41e7c4522035191','defense preview replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=defense.controls[file];
                   must(overlay[file].current===pin.previous,'defense preview predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.kickerDirect){
+                must(gitBlobSha('tools/fixtures/owned-defense-ci-seal.json')==='8e2380c39642e7448fec6d5e644ef3085e627003','defense preview seal drift');
+                const kicker=JSON.parse(text('tools/fixtures/kicker-direct-ci-seal.json'));
+                must(kicker.parent===released.kickerDirect.parent&&JSON.stringify(kicker.delta)===JSON.stringify(released.kickerDirect.delta),'kicker comparison anchor mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='fda1ca175137b060178233f0ced08ad93c8623fd','kicker comparison replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=kicker.controls[file];
+                  must(overlay[file].current===pin.previous,'kicker comparison predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }
