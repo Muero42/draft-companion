@@ -70,12 +70,19 @@
     const verified=Number(record?.verifiedAt),expires=Number(record?.expiresAt);
     return record?.schema===SCHEMA&&record?.metric==='projected_points'&&record?.sourceTimePrecision==='RETRIEVAL'&&record?.sourcePublishedAt==null&&record?.sourcePublishedDate==null&&record?.sourceId==='fantasypros'&&record?.provenance?.provider==='FantasyPros'&&record?.provenance?.field==='stats.points_half'&&record?.provenance?.providerScope==='WEEKLY'&&record?.provenance?.request?.scope==='WEEKLY'&&record?.provenance?.request?.queryShape===WEEKLY_PROJECTION_QUERY_SHAPE&&!Object.prototype.hasOwnProperty.call(record?.provenance?.request||{},'ros')&&record?.provenance?.request?.week===Number(context.week)&&record?.provenance?.request?.position===record?.position&&Number(record?.season)===Number(context.season)&&Number(record?.week)===Number(context.week)&&record?.scoring==='HALF_PPR'&&record?.unit==='HALF_PPR_POINTS'&&/^https:\/\/api\.fantasypros\.com\/public\/v2\/json\/nfl\/\d{4}\/projections\?/.test(record?.sourceUrl||'')&&new URL(record.sourceUrl).searchParams.get('week')===String(context.week)&&new URL(record.sourceUrl).searchParams.get('position')===record.position&&!new URL(record.sourceUrl).searchParams.has('ros')&&!new URL(record.sourceUrl).searchParams.has('scoring')&&Number.isFinite(record?.value)&&record.value>=0&&record.value<=WEEKLY_HALF_PPR_MAX[record.position]&&Number.isFinite(record?.confidence)&&record.confidence>=.7&&record.confidence<=1&&Number.isFinite(verified)&&verified<=now&&now-verified<=MAX_AGE_MS&&Number.isFinite(expires)&&expires>now&&expires-verified<=EVIDENCE_TTL_MS;
   }
+  function publicRankUrl(url,position,week,allowLegacy=false){
+    if(!['RB','WR','TE'].includes(position)||!Number.isInteger(week)||week<1||week>18)return false;
+    const page='https://www.fantasypros.com/nfl/rankings/half-point-ppr-'+position.toLowerCase()+'.php';
+    return url===page+'?week='+week||(allowLegacy&&url===page);
+  }
   function weeklyRecordChronology(record,context={},now=Date.now()){
     const verified=Number(record?.verifiedAt);
     if(record?.schema!==SCHEMA||!Number.isFinite(verified)||verified>now||Number(record?.season)!==Number(context.season)||Number(record?.week)!==Number(context.week)||record?.scoring!=='HALF_PPR')return false;
     if(record?.metric==='projected_points'&&(!Number.isFinite(record?.value)||record.value<0||record.value>WEEKLY_HALF_PPR_MAX[record.position]||record?.provenance?.providerScope!=='WEEKLY'))return false;
     if(record?.sourceTimePrecision==='RETRIEVAL')return retrievalProjectionChronology(record,context,now);
-    if(!['projected_points','weekly_rank','broad_weekly_ecr_rank'].includes(record?.metric)||!['fantasypros','fantasypros_weekly_ecr','fantasypros_pitti_selected_weekly_panel'].includes(record?.sourceId)||!(String(record?.sourceUrl||'').startsWith('https://api.fantasypros.com/')||(record?.metric==='broad_weekly_ecr_rank'&&/^https:\/\/www\.fantasypros\.com\/nfl\/rankings\/half-point-ppr-(rb|wr|te)\.php$/.test(record?.sourceUrl||'')&&record?.provenance?.publicWeeklySource===true)))return false;
+    if(!['projected_points','weekly_rank','broad_weekly_ecr_rank'].includes(record?.metric)||!['fantasypros','fantasypros_weekly_ecr','fantasypros_pitti_selected_weekly_panel'].includes(record?.sourceId)||!(record?.provenance?.publicWeeklySource===true
+      ?record.metric==='broad_weekly_ecr_rank'&&publicRankUrl(record.sourceUrl,record.position,record.week,true)
+      :String(record?.sourceUrl||'').startsWith('https://api.fantasypros.com/')))return false;
     if(record?.metric==='weekly_rank'&&record?.sourceId!=='fantasypros_pitti_selected_weekly_panel')return false;
     if(record?.metric==='broad_weekly_ecr_rank'&&record?.sourceId!=='fantasypros_weekly_ecr')return false;
     if(record?.sourceTimePrecision==='TIMESTAMP'){
@@ -231,6 +238,9 @@
       const contained=containRankingRows(players,position,rejects,'expertWeeklyRanks');
       let reason='';
       if(!normalizedScoring)reason='WRONG_SCORING';
+      else if(payload?.publicWeeklySource===true&&(!publicRankUrl(payload.sourceUrl,position,Number(week))||
+        payload.sport!=='NFL'||payload.ranking_type_name!=='weekly'||payload.position_id!==position||
+        Number(payload.year)!==Number(season)||Number(payload.week)!==Number(week)||payload.scoring!=='HALF'))reason='WRONG_PUBLIC_RANK_CONTEXT';
       else if(String(payload?.position_id??payload?.position??position).toUpperCase()!==position)reason='WRONG_POSITION';
       else if(Number(payload?.season??season)!==Number(season))reason='WRONG_SEASON';
       else if(Number(payload?.week??week)!==Number(week))reason='WRONG_WEEK';
