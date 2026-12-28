@@ -854,10 +854,21 @@ if(released){
                 must(gitBlobSha('tools/fixtures/qb-form-ci-seal.json')==='1956a36da7572a3fd2f98fac904291427acada49','QB form seal drift');
                 const outside=JSON.parse(text('tools/fixtures/outside-compare-ci-seal.json'));
                 must(outside.parent===released.outsideCompare.parent&&JSON.stringify(outside.delta)===JSON.stringify(released.outsideCompare.delta),'outside compare anchor mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='1ba622a8c2a9c001a6ca7150549b6583084cd88d','outside compare replay drift');
+                if(!released.skillForm)must(gitBlobSha('tools/usage-display-mobile.mjs')==='1ba622a8c2a9c001a6ca7150549b6583084cd88d','outside compare replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=outside.controls[file];
                   must(overlay[file].current===pin.previous,'outside compare predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.skillForm){
+                must(gitBlobSha('tools/fixtures/outside-compare-ci-seal.json')==='feda8f62e0a481e28f50cacdb60f62523da0fc95','outside compare seal drift');
+                const form=JSON.parse(text('tools/fixtures/skill-form-ci-seal.json'));
+                must(form.parent===released.skillForm.parent&&JSON.stringify(form.delta)===JSON.stringify(released.skillForm.delta),'skill form anchor mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='e8ac5f84ae2218a8bccb16551fca94ff35e91175','skill form replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=form.controls[file];
+                  must(overlay[file].current===pin.previous,'skill form predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }

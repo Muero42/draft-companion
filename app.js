@@ -563,9 +563,9 @@ function recentUsageWeek(season,week,players,schedule,stats,now){
       !Number.isSafeInteger(r.updated_at)||r.updated_at<Date.parse(g.date)||r.updated_at>now)return conflict;
     if(r.stats?.gp!==1)return 'Einsatz unbestätigt';
     const {rush_att:a,rec_tgt:b,rush_rz_att:c,rec_rz_tgt:d,off_snp:n,tm_off_snp:t}=r.stats;
-    if([a,b,c,d,n,t].some(v=>v!=null&&(!Number.isSafeInteger(v)||v<0))||
-      (n!=null&&t!=null&&n>t)||(a!=null&&c>a)||(b!=null&&d>b))return conflict;
     if(p.position==='QB'){
+      if([a,b,c,d,n,t].some(v=>v!=null&&(!Number.isSafeInteger(v)||v<0))||
+        (n!=null&&t!=null&&n>t)||(a!=null&&c>a)||(b!=null&&d>b))return conflict;
       const {pass_cmp:cmp,pass_att:att,pass_yd:yd,pass_td:td,pass_int:int,rush_yd:rush}=r.stats;
       if([cmp,att,td,int].some(v=>v!=null&&(!Number.isSafeInteger(v)||v<0))||
         [yd,rush].some(v=>v!=null&&!Number.isSafeInteger(v))||
@@ -573,9 +573,19 @@ function recentUsageWeek(season,week,players,schedule,stats,now){
       return g.opponent+' · Pass '+(cmp??'?')+'/'+(att??'?')+' · '+(yd??'?')+' yd\n'+
         'TD/INT '+(td??'?')+'/'+(int??'?')+' · Lauf '+(a??'?')+' für '+(rush??'?')+' yd';
     }
-    const share=n!=null&&t>0?Math.round(100*n/t)+' %':'–';
-    return g.opponent+' · '+(a??'–')+'/'+(b??'–')+' · Snaps '+share+
-      (c!=null||d!=null?' · RZ '+(c??'–')+'/'+(d??'–'):'');
+    // Keep independently reported fields even if another stat is malformed.
+    const count=(v,max)=>Number.isSafeInteger(v)&&v>=0&&(max==null||v<=max)?v:null;
+    const yards=(v,plays)=>Number.isSafeInteger(v)&&(plays!==0||v===0)?v:null;
+    const carries=count(a),targets=count(b),caught=count(r.stats.rec,targets);
+    const rushRz=count(c,carries),targetRz=count(d,targets);
+    const share=count(n)!=null&&count(t)>0&&n<=t?Math.round(100*n/t)+' %':'\u2013';
+    const dash=v=>v??'\u2013';
+    const line=(yd,td)=>dash(yd)+' yd \u00b7 '+dash(td)+' TD';
+    return g.opponent+' \u00b7 '+dash(carries)+'/'+dash(targets)+' \u00b7 Snaps '+share+
+      (rushRz!=null||targetRz!=null?' \u00b7 RZ '+dash(rushRz)+'/'+dash(targetRz):'')+
+      (p.position==='RB'?'\nLauf: '+line(yards(r.stats.rush_yd,carries),count(r.stats.rush_td,carries)):'')+
+      '\nPassfang: '+dash(caught)+'/'+dash(targets)+' \u00b7 '+
+      line(yards(r.stats.rec_yd,caught??targets),count(r.stats.rec_td,caught??targets));
   });
 }
 async function recentUsageSource(url){
