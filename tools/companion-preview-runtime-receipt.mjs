@@ -71,6 +71,12 @@ export function verifyActivePreview({root='.',read=file=>fs.readFileSync(root+'/
 // CI eligibility is independent of HTTPS smoke or publication authority.
 export const CI_HEAD='d7d94350b3a21781030f68489c0684d4328f2a67';
 const CI_APP='4b617f59526b414e0552d52e4f787a67a1c859d2';
+export const PUBLIC266_HEAD='68da88eb2a618e105b4c745585b1b87d2afab26e';
+export const PUBLIC266_BASE='b0a8c0aaf037271a35cf8d2261124605deb93f2c';
+const public266Delta={
+  '_worker.js':'7c8b2521967e66fd19f537af9d3be7ed5f110991',
+  'weekly-evidence-v2.js':'c7ade172628d76f8db8d48961f30fa1e1aa93257'
+};
 export const ROSTER265_HEAD='c64d8abcde448fa1db6693b1c6c47056d71cb24e';
 const ROSTER265_APP='d5b355e49d82ea25fca70946cb92d5d4e66a55a5';
 export const FOUR264_HEAD='46aee87f0792515ff55e226756b8d6eb6a95f6ce';
@@ -246,7 +252,11 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                     const roster={...four,candidateHead:ROSTER265_HEAD,candidateTree:ref(root,ROSTER265_HEAD+'^{tree}'),
                       predecessor:FOUR264_HEAD,runtimeBlobs:{...four.runtimeBlobs,'app.js':ROSTER265_APP}};
                     for(const [file,pin] of Object.entries(roster.runtimeBlobs))assert.equal(ref(root,ROSTER265_HEAD+':'+file),pin,file);
-                    return verifyBytes(receipt??roster,roster,read);
+                    // app.js is identical on #266 and its successor. Bind by Git history.
+                    if([ROSTER265_HEAD,'8f999d9af2b7efffefa9e54ac2bd4018a8126f39',PUBLIC266_BASE].includes(ref(root,'HEAD')))
+                      return verifyBytes(receipt??roster,roster,read);
+                    const route=public266Receipt(root,roster);
+                    return verifyBytes(receipt??route,route,read);
                   }
                   return verifyBytes(receipt??four,four,read);
                 }
@@ -472,6 +482,23 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
 
 export function verifyCurrentRuntime({root='.',receipt=buildPreviewReceipt(root),read=file=>fs.readFileSync(root+'/'+file)}={}){
   return verifyBytes(receipt,buildPreviewReceipt(root),read);
+}
+
+function public266Receipt(root,roster){
+  assert.equal(ref(root,PUBLIC266_BASE+'^2^'),ROSTER265_HEAD);
+  assert.equal(ref(root,PUBLIC266_BASE+'^{tree}'),'7815cd74d7794610d2fb77be8f2a7df5f292028b');
+  assert.equal(ref(root,PUBLIC266_HEAD+'^'),PUBLIC266_BASE);
+  const candidateTree=ref(root,PUBLIC266_HEAD+'^{tree}');
+  assert.equal(candidateTree,'a8a5df3c494462e5b729bf98e6b3b70c424b3f70');
+  git(root,'merge-base','--is-ancestor',PUBLIC266_HEAD,'HEAD');
+  const runtimeBlobs={...roster.runtimeBlobs,...public266Delta};
+  for(const [commit,blobs] of [[PUBLIC266_BASE,roster.runtimeBlobs],[PUBLIC266_HEAD,runtimeBlobs]]){
+    const entries=git(root,'ls-tree','-z',commit,'--',...RUNTIME_FILES).toString().split('\0').filter(Boolean);
+    assert.deepEqual(entries.sort(),RUNTIME_FILES.map(file=>'100644 blob '+blobs[file]+'\t'+file).sort());
+  }
+  assert.deepEqual(RUNTIME_FILES.filter(f=>runtimeBlobs[f]!==roster.runtimeBlobs[f]).sort(),Object.keys(public266Delta));
+  return {...roster,candidateHead:PUBLIC266_HEAD,candidateTree,predecessor:ROSTER265_HEAD,release:PUBLIC266_BASE,
+    runtimeBlobs,changed:[...new Set([...roster.changed,...Object.keys(public266Delta)])].sort()};
 }
 
 function verifyBytes(receipt,expectedReceipt,read){

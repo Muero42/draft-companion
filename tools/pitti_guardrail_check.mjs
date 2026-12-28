@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {ROSTER265_HEAD,FOUR264_HEAD,DST264_HEAD,CONTEXT263_HEAD,SCHEDULE262_HEAD,DROP261_HEAD,RANK260_HEAD,PANEL259_HEAD,PLAN258_HEAD,SOURCE257_HEAD,WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
+import {PUBLIC266_HEAD,PUBLIC266_BASE,ROSTER265_HEAD,FOUR264_HEAD,DST264_HEAD,CONTEXT263_HEAD,SCHEDULE262_HEAD,DROP261_HEAD,RANK260_HEAD,PANEL259_HEAD,PLAN258_HEAD,SOURCE257_HEAD,WINDSCOPE256_HEAD,BYE255_HEAD,RESUME254_HEAD,WAIVER253_HEAD,NEWSWEEK252_HEAD,NEWSNAME252_HEAD,RECOVERY251_HEAD,BYE250_HEAD,PWA248_HEAD,RB247_HEAD,LINEUP_HEAD,DST_KICKER_HEAD,PAIR_HEAD,STARTUP_HEAD,PLAYOFF_HEAD,NEWS_HEAD,STATUS_HEAD,CI_HEAD,TRADE_HEAD,previewAuthorityContext,previewHistoricalFile} from './companion-preview-runtime-receipt.mjs';
 import crypto from 'node:crypto';
 import {AUTHORITY_GATE,loadAuthority,validateAuthority,validateActiveContinuation} from './postmerge-authority-contract.mjs';
 
@@ -262,7 +262,8 @@ if(released){
   const overlayReceipt=JSON.parse(text('tools/fixtures/companion-preview-control-seal.json'));
   must(overlayReceipt.previewHead===(released.parentPreview??released.previewHead)&&overlayReceipt.historicalHead===released.historicalHead,'preview control seal anchor mismatch');
   overlay=overlayReceipt.files;
-  const roster265Candidate=released.candidateHead===ROSTER265_HEAD&&released.predecessor===FOUR264_HEAD;
+  const public266Candidate=released.candidateHead===PUBLIC266_HEAD&&released.predecessor===ROSTER265_HEAD&&released.release===PUBLIC266_BASE;
+  const roster265Candidate=public266Candidate||released.candidateHead===ROSTER265_HEAD&&released.predecessor===FOUR264_HEAD;
   const four264Candidate=roster265Candidate||released.candidateHead===FOUR264_HEAD&&released.predecessor===DST264_HEAD;
   const dst264Candidate=four264Candidate||released.candidateHead===DST264_HEAD&&released.predecessor===CONTEXT263_HEAD;
   const context263Candidate=dst264Candidate||released.candidateHead===CONTEXT263_HEAD&&released.predecessor===SCHEDULE262_HEAD;
@@ -746,6 +747,23 @@ if(released){
             for(const file of controls){
               must(overlay[file].current===roster.files[file].previous,'roster265 predecessor mismatch: '+file);
               overlay[file]={...overlay[file],current:roster.files[file].current};
+            }
+            if(public266Candidate){
+              const regression='tools/season-rc4222-data-completeness-regression.mjs';
+              must(seal.integrity[regression]==='96f2e42740b2678852e59bd605820725b101d615'&&!Object.hasOwn(overlay,regression),'public266 RC4222 predecessor mismatch');
+              must(gitBlobSha('tools/fixtures/rc4222/fp-public-rb.json')==='063bc1ca1ea5da49f99e2e76a40161ea43133429','public266 RC4222 original fixture drift');
+              overlay[regression]={previous:seal.integrity[regression],current:'bab4f13fe086031141a7b3bacf855ba6a8e5edaa'};
+              must(gitBlobSha('tools/fixtures/roster265-ci-control-seal.json')==='e7c7e4c0a4d793f3cfeb66a91cdcdd2261f1e0c9','public266 predecessor drift');
+              must(gitBlobSha('tools/season-public-rank-week-regression.mjs')==='edcae4909c238e34b9bf5368d3d85077b246c3a4','public266 regression drift');
+              must(gitBlobSha('tools/strict-suite.mjs')==='15cfef7041a5a37b95ed6c532403cf69ab790d4f','public266 strict runner drift');
+              const route=JSON.parse(text('tools/fixtures/public266-ci-control-seal.json'));
+              const scope=controls.filter(file=>file!=='tools/season-browser-review.mjs').sort();
+              must(route.candidate===PUBLIC266_HEAD&&route.parent===ROSTER265_HEAD&&route.release===PUBLIC266_BASE&&route.purpose==='ci-only','public266 anchor mismatch');
+              must(JSON.stringify(Object.keys(route.files).sort())===JSON.stringify(scope),'public266 scope mismatch');
+              for(const file of scope){
+                must(overlay[file].current===route.files[file].previous,'public266 predecessor mismatch: '+file);
+                overlay[file]={...overlay[file],current:route.files[file].current};
+              }
             }
           }
         }
