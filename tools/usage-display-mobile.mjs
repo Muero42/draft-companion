@@ -16,9 +16,16 @@ const origin='http://127.0.0.1:39125',now=Date.parse('2026-12-28T05:44Z')
 const folder='../PITTI-W17-Usage-20261228T054252Z/',inputs=new Map(),requests=[]
 const reference=read(folder+'research-only-usage17.json','749B63650D4CAE6C23678CFFAA6347E514CAB778D406D24468369CABC9422AC3')
 for(const meta of read(folder+'capture.json','70C470C3A3F1DDA200887FFAC6DD4AB538DCEA15B11223212A229B681DE80EAA')){
-  inputs.set(meta.url,read(folder+meta.kind+meta.week+'.json',meta.sha256))
+  if(meta.kind==='stats')inputs.set(meta.url,read(folder+meta.kind+meta.week+'.json',meta.sha256))
 }
 
+const cdnWeek=w=>'https://cdn.espn.com/core/nfl/scoreboard?xhr=1&year=2026&seasontype=2&week='+w
+const cdnDir='../PITTI-W17-UsageCandidate-Package-20261228T061308Z/'
+for(const [i,pin] of [
+  '84E34F67C58A3924DAB1105A4A0CB86644FDB67C15F9517D74D1082CBC0E9300',
+  'EF8A20EE0F869831B11B5BEA60145527A09210EE6CD3511D9F739010A3A184AB',
+  '096D571B954E4B1ADDA6F31C24CA43A4DF4C6B58C5C612C89C8AC0140B9E5EDF'
+].entries())inputs.set(cdnWeek(i+14),read(cdnDir+'cdn-espn-'+(i+14)+'.json',pin))
 const {default:worker}=await import('../_worker.js')
 const upstream=[]
 globalThis.fetch=async(url,options)=>{
@@ -32,11 +39,11 @@ const run=(path,method='GET')=>worker.fetch(new Request(origin+path,{method}),{}
 assert.equal((await run(endpoint,'POST')).status,405)
 assert.equal((await run(endpoint+'&week=15')).status,400)
 assert.equal(upstream.length,0)
-const key16=[...inputs.keys()].find(x=>x.includes('week=16&dates='))
+const key16=cdnWeek(16)
 const original=inputs.get(key16)
 for(const change of [s=>s.week.number=15,s=>s.season.year=2025,s=>s.leagues[0].abbreviation='NBA',s=>s.events[0].week.number=15]){
   const bad=structuredClone(original)
-  change(bad)
+  change(bad.content.sbData)
   inputs.set(key16,bad)
   assert.equal((await run(endpoint)).status,502)
 }
@@ -45,6 +52,11 @@ inputs.set(key16,original)
 const pending=await (await run(endpoint)).json()
 assert.equal(pending.events.filter(e=>!e.status.type.completed).length,1)
 assert.equal(upstream.length,5)
+assert.deepEqual(pending.events.find(e=>!e.status.type.completed).competitions[0].competitors.map(x=>x.team.abbreviation).sort(),['DET','NYG'])
+const bye=await (await run(endpoint.replace('week=16','week=14'))).json()
+assert.equal(bye.events.length,15)
+assert.deepEqual(bye.week.teamsOnBye.map(x=>x.abbreviation).sort(),['ARI','DAL'])
+assert.equal(upstream.length,6)
 upstream.length=0
 const {chromium}=createRequire(resolve('../PITTI-Codex/package.json'))('playwright')
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1']})
@@ -58,7 +70,7 @@ await page.addInitScript(({leagueId,userId})=>{Object.defineProperty(navigator,'
 await page.route('**/*',async r=>{
  const u=new URL(r.request().url()),p=u.pathname,f=p==='/'?'index.html':p.slice(1)
  if(r.request().method()!=='GET'){errors.push('unexpected write');return r.abort()}
- if(u.hostname==='site.api.espn.com'){errors.push('direct ESPN');return r.abort()}
+ if(u.hostname.endsWith('.espn.com')){errors.push('direct ESPN');return r.abort()}
  if(u.origin===origin&&p==='/api/usage-scoreboard'){
    requests.push(u.href)
    const reply=await run(p+u.search)

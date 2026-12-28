@@ -1,0 +1,14 @@
+{
+  "parent": "8c787942867ed77edbdc2ad93dcd971b7f9dd0a5",
+  "worker": "6c7ef23cf5c2915436bbc365af8dd6d6cc72eaa1",
+  "controls": {
+    "tools/companion-preview-runtime-receipt.mjs": {
+      "previous": "c244272ab065c4e6a98d39725bf97e898f4ac599",
+      "current": "78a5dff22f3e4984bae72931d44b2d3ca86fba2c"
+    },
+    "tools/pitti_guardrail_check.mjs": {
+      "previous": "880a3e20a33cf737b9a3baada40f63bfbe448373",
+      "current": "d3110d5a840e5a851b779e4175ee583e7aa22c4e"
+    }
+  }
+}

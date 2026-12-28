@@ -798,10 +798,22 @@ if(released){
                 must(gitBlobSha('tools/fixtures/usage-display-ci-seal.json')==='3664eb815993744ad1ca4cb6429913da4733fb28','usage display seal drift');
                 const board=JSON.parse(text('tools/fixtures/usage-scoreboard-ci-seal.json'));
                 must(board.parent===released.usageScoreboard.parent&&JSON.stringify(board.delta)===JSON.stringify(released.usageScoreboard.delta),'scoreboard anchor mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='78b5338e928aa90e36ed7246ef437f5056b54764','scoreboard replay drift');
+                if(!released.cdnScoreboard)must(gitBlobSha('tools/usage-display-mobile.mjs')==='78b5338e928aa90e36ed7246ef437f5056b54764','scoreboard replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=board.controls[file];
                   must(overlay[file].current===pin.previous,'scoreboard predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.cdnScoreboard){
+                must(gitBlobSha('tools/fixtures/usage-scoreboard-ci-seal.json')==='2af2bc8ce06f4854c91ccd7d36e852cfe33c2c80','scoreboard seal drift');
+                const cdn=JSON.parse(text('tools/fixtures/usage-cdn-ci-seal.json'));
+                must(cdn.parent===released.cdnScoreboard.parent&&cdn.worker===released.cdnScoreboard.worker,'CDN worker mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='67fd0ac61b430eab8c2397dd0c75f6963f4cca8b','CDN replay drift');
+                must(gitBlobSha('tools/season-rank-diagnostics-regression.mjs')==='edbaaff5c238ca5407bc7a968fc43510f6bcf8ca','diagnostic test drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=cdn.controls[file];
+                  must(overlay[file].current===pin.previous,'CDN predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }

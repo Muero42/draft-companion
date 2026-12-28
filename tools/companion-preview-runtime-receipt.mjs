@@ -297,13 +297,24 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                           assert.equal(ref(root,usageRevision+':tools/usage-display-mobile.mjs'),'985c1d3b6a4f54c42ba2e3f3d7b1d28b8582bff3');
                           git(root,'merge-base','--is-ancestor',usageRevision,'HEAD');
                           const delta={'app.js':SCOREBOARD_APP,'_worker.js':'8d6225c8eacd923e0378042a90d0b1e45f45dad6'};
-                          const candidate=ref(root,'HEAD')===usageRevision?'':'HEAD';
+                          const correction=normalizedBlob(read('_worker.js'))==='6c7ef23cf5c2915436bbc365af8dd6d6cc72eaa1';
+                          const candidate=correction?'8c787942867ed77edbdc2ad93dcd971b7f9dd0a5':(ref(root,'HEAD')===usageRevision?'':'HEAD');
                           for(const [file,pin] of Object.entries(delta)){
                             assert.equal(ref(root,usageRevision+':'+file),route.runtimeBlobs[file]);
                             assert.equal(ref(root,candidate+':'+file),pin);
                           }
                           route.usageScoreboard={parent:usageRevision,delta};
                           Object.assign(route.runtimeBlobs,delta);
+                          if(correction){
+                            assert.equal(ref(root,candidate+'^'),usageRevision);
+                            assert.equal(ref(root,candidate+'^{tree}'),'6e9e562952e218264fd9011ba13a1c978cd84add');
+                            assert.equal(ref(root,candidate+':tools/usage-display-mobile.mjs'),'78b5338e928aa90e36ed7246ef437f5056b54764');
+                            git(root,'merge-base','--is-ancestor',candidate,'HEAD');
+                            const worker='6c7ef23cf5c2915436bbc365af8dd6d6cc72eaa1';
+                            assert.equal(ref(root,(ref(root,'HEAD')===candidate?'':'HEAD')+':_worker.js'),worker);
+                            route.cdnScoreboard={parent:candidate,worker};
+                            route.runtimeBlobs['_worker.js']=worker;
+                          }
                         }
                       }
                     }
