@@ -439,6 +439,103 @@ function seasonPlanning(s){
 function seasonPlanLabel(plan){
   return 'Planung W'+plan.week+' · Kader W'+plan.current+'. '+plan.reason;
 }
+// Informational only. No writes to season evidence or learning records.
+let recentUsageCache=null;
+function recentUsageWeek(season,week,players,schedule,stats,now){
+  const unavailable='Quelle fehlt', conflict='Zuordnung unklar';
+  const games=new Map(),rows=new Map(),events=new Set();
+  const team=t=>t==='WSH'?'WAS':t;
+  function check(ok){if(!ok)throw Error('usage context');}
+  function add(t,g){check(/^[A-Z]{2,3}$/.test(t)&&!games.has(t));games.set(t,g);}
+  try{
+    check(schedule.season.year===season&&schedule.season.type===2&&schedule.week.number===week&&schedule.leagues[0].abbreviation==='NFL');
+    for(const bye of schedule.week.teamsOnBye??[])add(team(bye.abbreviation),{label:'Bye'});
+    for(const e of schedule.events){
+      const [c]=e.competitions;
+      check(e.id&&!events.has(e.id)&&e.season.year===season&&e.season.type===2&&e.week.number===week);
+      events.add(e.id);
+      check(e.competitions.length===1&&c.id===e.id&&c.date===e.date&&Number.isFinite(Date.parse(e.date)));
+      const teams=c.competitors.map(x=>team(x.team.abbreviation));
+      check(teams.length===2);
+      const final=[e,c].every(x=>x.status.type.name==='STATUS_FINAL'&&x.status.type.completed===true&&x.status.type.state==='post');
+      check(!final||Date.parse(e.date)<now);
+      teams.forEach((t,i)=>add(t,{opponent:teams[1-i],date:e.date,label:final?null:'Nicht final'}));
+    }
+    check(games.size===32);
+  }catch{return players.map(()=>unavailable);}
+  if(Array.isArray(stats))for(const r of stats){
+    if(players.some(p=>p.player_id===r?.player_id))rows.set(r.player_id,rows.has(r.player_id)?null:r);
+  }
+  return players.map(p=>{
+    const g=games.get(p.team),r=rows.get(p.player_id);
+    if(!g)return conflict;
+    if(g.label)return g.label;
+    if(!Array.isArray(stats)||!stats.length)return unavailable;
+    if(r===undefined)return 'Keine Daten';
+    if(!r||r.week!==week||r.season!==String(season)||r.season_type!=='regular'||r.sport!=='nfl'||
+      r.category!=='stat'||r.company!=='sportradar'||r.team!==p.team||r.opponent!==g.opponent||
+      r.player?.team!==p.team||r.player.position!==p.position||r.player.first_name!==p.first_name||
+      r.player.last_name!==p.last_name||r.date!==new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(Date.parse(g.date))||
+      !Number.isSafeInteger(r.updated_at)||r.updated_at<Date.parse(g.date)||r.updated_at>now)return conflict;
+    if(r.stats?.gp!==1)return 'Einsatz unbestätigt';
+    const {rush_att:a,rec_tgt:b,rush_rz_att:c,rec_rz_tgt:d,off_snp:n,tm_off_snp:t}=r.stats;
+    if([a,b,c,d,n,t].some(v=>v!=null&&(!Number.isSafeInteger(v)||v<0))||
+      (n!=null&&t!=null&&n>t)||(a!=null&&c>a)||(b!=null&&d>b))return conflict;
+    const share=n!=null&&t>0?Math.round(100*n/t)+' %':'–';
+    return g.opponent+' · '+(a??'–')+'/'+(b??'–')+' · Snaps '+share+
+      (c!=null||d!=null?' · RZ '+(c??'–')+'/'+(d??'–'):'');
+  });
+}
+async function recentUsageSource(url){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  try{
+    const res=await fetch(url,{signal:controller.signal,credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'});
+    return res.ok?await res.json():null;
+  }catch{return null;}finally{clearTimeout(timer);}
+}
+function recentUsageKey(c,a,b,week){
+  const season=seasonEvidenceContext(c.season).season;
+  if(!Number.isInteger(season)||season<2000||season>2100||!Number.isInteger(week)||week<2||week>18||a===b)return;
+  const players=[a,b].map(id=>c.players?.[id]);
+  if(!players.every((p,i)=>p&&p.player_id===[a,b][i]&&/^\d+$/.test(p.player_id)&&p.team&&p.first_name&&p.last_name&&
+    p.full_name===p.first_name+' '+p.last_name&&['QB','RB','WR','TE'].includes(p.position)&&
+    c.seasonRows.some(x=>String(x.p.id)===p.player_id&&x.p.pos===p.position&&x.p.team===p.team&&x.seasonStatus==='ACTIVE')))return;
+  return {season,players,key:JSON.stringify([season,c.season.league_id,c.season.roster_id,week,...players.map(p=>[p.player_id,p.full_name,p.team,p.position])])};
+}
+async function recentUsageShow(root,c,a,b,week,load){
+  const box=root.querySelector('[data-usage-result]'),btn=root.querySelector('[data-usage-load]');
+  if(!box||!btn)return;
+  const context=recentUsageKey(c,a,b,week);
+  box.textContent='';
+  btn.disabled=!context;
+  if(!context){box.textContent=week===1?'Keine Vorwoche.':'Zwei Spieler mit eindeutigen Teamdaten wählen.';return;}
+  const {season,players,key}=context;
+  if(load&&!recentUsageCache?.pending&&(!recentUsageCache||recentUsageCache.key!==key||Date.now()>=recentUsageCache.until)){
+    const entry=recentUsageCache={key,pending:true,until:Date.now()+300000};
+    btn.disabled=true;
+    box.textContent='Einsätze werden geladen …';
+    const weeks=Array.from({length:Math.min(week-1,3)},(_,i)=>week-1-i);
+    entry.results=await Promise.all(weeks.map(async w=>{
+      const [schedule,stats]=await Promise.all([
+        recentUsageSource('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week='+w+'&dates='+season),
+        recentUsageSource('https://api.sleeper.app/stats/nfl/'+season+'/'+w+'?season_type=regular')
+      ]);
+      return {w,lines:recentUsageWeek(season,w,players,schedule,stats,Date.now())};
+    }));
+    entry.pending=false;
+    const current=els.rosterList.querySelector('[data-season-direct-compare]');
+    if(current&&lastDraftContext?.seasonRows)return recentUsageShow(current,lastDraftContext,current.querySelector('[data-compare-a]').value,current.querySelector('[data-compare-b]').value,Number(current.querySelector('[data-compare-week]').value),false);
+    return;
+  }
+  const entry=recentUsageCache;
+  btn.disabled=!!entry?.pending;
+  if(entry?.pending){box.textContent='Einsätze werden geladen …';return;}
+  if(entry?.key!==key||Date.now()>=entry.until)return;
+  box.style.whiteSpace='pre-line';
+  box.textContent='Sleeper/Sportradar · Spielstatus ESPN\nLäufe/Ziele · offensive Snaps · RZ = Red Zone · – = unbekannt\n'+
+    players.map((p,i)=>p.full_name+'\n'+entry.results.map(r=>'W'+r.w+' · '+r.lines[i]).join('\n')).join('\n');
+}
+
 function seasonDirectCompareHtml(rows,season){
   const week=seasonEvidenceContext(season).week,league=String(season?.league_id||'');
   if(!league||!Number.isInteger(week)||week<1||week>18)return '';
@@ -450,7 +547,7 @@ function seasonDirectCompareHtml(rows,season){
   const weeks=seasonCompareFutureWeeks(week,season);
   const selectedWeek=plan.week;
   const model=seasonDirectCompare(seasonDisplayContext(season),usable.find(x=>String(x.p.id)===picks[0]),usable.find(x=>String(x.p.id)===picks[1]),selectedWeek);
-  return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><p data-plan-label>'+esc(seasonPlanLabel(plan))+'</p><label>Planungswoche für Vergleich, Waiver und Trade<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><small>Nach Wechsel „Entscheidungen berechnen“ wählen.</small><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+'</select></label></div><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div></details>';
+  return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><p data-plan-label>'+esc(seasonPlanLabel(plan))+'</p><label>Planungswoche für Vergleich, Waiver und Trade<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><small>Nach Wechsel „Entscheidungen berechnen“ wählen.</small><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+'</select></label></div><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div><button type="button" class="secondary" data-usage-load>Einsätze der Vorwochen laden</button><div role="status" data-usage-result></div></details>';
 }
 function seasonDirectCompareResultHtml(model){
   const retry=model.retryAt?'<div>FantasyPros erneut ab '+new Date(model.retryAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' Uhr.</div>':'';
@@ -461,6 +558,9 @@ async function seasonDirectCompareHandle(event){
   const root=event.target.closest?.('[data-season-direct-compare]'),c=lastDraftContext;
   if(!root||!c?.seasonRows)return;
   const a=root.querySelector('[data-compare-a]').value,b=root.querySelector('[data-compare-b]').value,week=Number(root.querySelector('[data-compare-week]').value);
+  const usageClick=event.type==='click'&&event.target.matches?.('[data-usage-load]');
+  if(usageClick||event.type==='change'||event.type==='toggle')recentUsageShow(root,c,a,b,week,!!usageClick);
+  if(usageClick)return;
   const changed=event.type==='change'&&event.target===root.querySelector('[data-compare-week]');
   const plan=seasonPlanning(c.season);
   seasonDirectCompareSelection={league:String(c.season.league_id),identity:plan.identity,a,b,week,open:root.open,

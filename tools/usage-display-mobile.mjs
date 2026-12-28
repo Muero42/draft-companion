@@ -1,0 +1,107 @@
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {createRequire} from 'node:module'
+import {pathToFileURL} from 'node:url'
+import {resolve} from 'node:path'
+const {RUNTIME_FILES}=await import(pathToFileURL(resolve('tools/runtime-files.mjs')))
+const base='./',proof='../PITTI-W17-Projections-20261228-0120/'
+function read(p,pin){const b=fs.readFileSync(p);assert.equal(createHash('sha256').update(b).digest('hex'),pin.toLowerCase());return p.endsWith('.json')?JSON.parse(b):b}
+const a=read('../PITTI-W17-OwnerAnchor-20261227.json','182012B1EAC25158BC2B9DA51C6ABD66467B323EA81B171D05D4FEE0EE639236')
+const files={},raw={}
+for(const x of read(proof+'sleeper-proof.json','99F9A9A335E29584FBC9153CD7B45B94701FBB8F2E67DD67E2943A330E19074E'))files[x.file]=read(proof+x.file,x.sha256)
+const league=files['league.json'],rosters=files['rosters.json'],directory=files['directory.json'],schedule=files['schedule.json']
+assert.equal(league.league_id,a.leagueId);assert.equal(league.settings.leg,16);assert.equal(a.rosterId,4);assert.equal(rosters.find(x=>x.roster_id===4).owner_id,a.userId)
+const origin='http://127.0.0.1:39125',now=Date.parse('2026-12-28T05:44Z')
+const folder='../PITTI-W17-Usage-20261228T054252Z/',inputs=new Map(),requests=[]
+const reference=read(folder+'research-only-usage17.json','749B63650D4CAE6C23678CFFAA6347E514CAB778D406D24468369CABC9422AC3')
+for(const meta of read(folder+'capture.json','70C470C3A3F1DDA200887FFAC6DD4AB538DCEA15B11223212A229B681DE80EAA')){
+  inputs.set(meta.url,read(folder+meta.kind+meta.week+'.json',meta.sha256))
+}
+
+const {chromium}=createRequire(resolve('../PITTI-Codex/package.json'))('playwright')
+const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1']})
+const errors=[],calls=[]
+try{
+const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'})
+page.setDefaultTimeout(7500)
+page.on('pageerror',e=>errors.push(e.message))
+await page.clock.setFixedTime(new Date(now))
+await page.addInitScript(({leagueId,userId})=>{Object.defineProperty(navigator,'onLine',{get:()=>true});localStorage.setItem('v118_seasonLeagueId',leagueId);localStorage.setItem('v118_seasonUserId',userId)},{leagueId:a.leagueId,userId:a.userId})
+await page.route('**/*',r=>{
+ const u=new URL(r.request().url()),p=u.pathname,f=p==='/'?'index.html':p.slice(1)
+ if(r.request().method()!=='GET'){errors.push('unexpected write');return r.abort()}
+ if(inputs.has(u.href)){
+   requests.push(u.href)
+   const json=inputs.get(u.href)
+   return json?r.fulfill({json,headers:{'access-control-allow-origin':'*'}}):r.abort()
+ }
+ if(u.origin===origin&&RUNTIME_FILES.includes(f))return r.fulfill({path:base+f,contentType:f.endsWith('js')?'text/javascript':f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.css')?'text/css':'application/octet-stream'})
+ if(u.origin===origin){
+ calls.push(decodeURIComponent(p+u.search))
+ if(p==='/api/season-players')return r.fulfill({json:directory})
+ if(p==='/api/nfl-week-context'&&u.searchParams.get('week')==='17')return r.fulfill({json:{events:schedule.events,season:2026,week:17,sourceUrl:'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&week=17'}})
+ if(p==='/api/fantasypros')return r.fulfill({json:{players:[]}})
+ }
+ if(u.hostname==='api.sleeper.app'){
+ const json=p.endsWith('/state/nfl')?{season:'2026',season_type:'regular',week:16}:p.endsWith('/rosters')?rosters:p.endsWith('/users')?rosters.map(x=>({user_id:x.owner_id,display_name:x.owner_id===a.userId?a.displayName:'Fixture '+x.roster_id})):p.endsWith('/'+a.leagueId)?league:[]
+ return r.fulfill({json,headers:{'access-control-allow-origin':'*'}})}
+ return r.abort()
+})
+await page.goto(origin)
+const l=s=>page.locator(s),tab=x=>l('[data-workspace-target="'+x+'"]').click()
+await tab('roster')
+const c=l('[data-season-direct-compare]'),w=c.locator('[data-compare-week]'),out=c.locator('[data-compare-output]')
+await c.locator('summary').click()
+await c.locator('[data-compare-a]').selectOption('12527')
+await c.locator('[data-compare-b]').selectOption('9753')
+const initial=await out.innerText()
+assert.equal(await w.inputValue(),'16')
+await w.selectOption('17')
+await page.waitForTimeout(600)
+const button=c.locator('[data-usage-load]'),box=c.locator('[data-usage-result]')
+assert.equal(requests.length,0)
+const before=await out.innerText()
+await button.click()
+await box.getByText(/Ashton Jeanty/).waitFor()
+const actual=await box.innerText()
+console.log(actual)
+assert.equal(requests.length,6)
+assert.equal(new Set(requests).size,6)
+assert.equal(await out.innerText(),before)
+assert.equal(await box.evaluate(el=>el.scrollWidth<=el.clientWidth),true)
+for(const id of ['12527','9753']){
+  const p=reference.players.find(x=>x.sleeperId===id)
+  const block=actual.split(p.name)[1].split('Zach')[0]
+  for(const g of p.games){
+    assert(block.includes('W'+g.week+' · '+(g.state==='NO_ROW'?'Keine Daten':g.opponent+' · '+g.rush_att+'/'+g.rec_tgt+' · Snaps '+(g.snapShare==null?'–':Math.round(100*g.snapShare)+' %'))))
+  }
+}
+await button.click()
+assert.equal(requests.length,6)
+await c.locator('[data-compare-b]').selectOption('4147')
+assert.equal(await box.innerText(),'')
+assert.equal(requests.length,6)
+// Deliberate failures on the second pair. No data from these mutations is retained.
+for(const [url,rows] of inputs){
+  if(url.includes('/2026/14?'))inputs.set(url,null)
+  if(url.includes('/2026/15?')){
+    rows.push(rows.find(x=>x.player_id==='12527'))
+    rows.find(x=>x.player_id==='4147').stats.rec_tgt=0
+  }
+  if(url.includes('/2026/16?'))rows.find(x=>x.player_id==='12527').team='SEA'
+}
+await button.click()
+await box.getByText(/Samaje Perine/).waitFor()
+const check=await box.innerText()
+assert.equal(check.match(/Zuordnung unklar/g)?.length,2)
+assert.equal(check.match(/Quelle fehlt/g)?.length,2)
+assert.match(check,/CAR · 3\/0/)
+assert.match(check,/IND · 20\/4 · Snaps 72 % · RZ 8\/1/)
+await w.selectOption('16')
+await page.waitForTimeout(500)
+assert.doesNotMatch(await box.innerText(),/W16|Samaje/)
+assert.equal(requests.length,12)
+assert.deepEqual(errors,[])
+console.log('PASS 390px')
+}finally{await browser.close()}
