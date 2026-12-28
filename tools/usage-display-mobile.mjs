@@ -5,14 +5,14 @@ import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 const {RUNTIME_FILES}=await import(pathToFileURL(resolve('tools/runtime-files.mjs')))
-const base='./',proof='../PITTI-W17-Projections-20261228-0120/'
+const base='./',proof='../PITTI-W17-Scenario-20261228T062350Z/'
 function read(p,pin){const b=fs.readFileSync(p);assert.equal(createHash('sha256').update(b).digest('hex'),pin.toLowerCase());return p.endsWith('.json')?JSON.parse(b):b}
 const a=read('../PITTI-W17-OwnerAnchor-20261227.json','182012B1EAC25158BC2B9DA51C6ABD66467B323EA81B171D05D4FEE0EE639236')
 const files={},raw={}
-for(const x of read(proof+'sleeper-proof.json','99F9A9A335E29584FBC9153CD7B45B94701FBB8F2E67DD67E2943A330E19074E'))files[x.file]=read(proof+x.file,x.sha256)
+for(const x of read(proof+'capture.json','2D3F59C01173AFF8F900043F9593F82E0B0D33C525AD9F22B21B3EC833CBAB60'))if(['league.json','rosters.json','directory.json','schedule.json'].includes(x.file))files[x.file]=read(proof+x.file,x.sha256)
 const league=files['league.json'],rosters=files['rosters.json'],directory=files['directory.json'],schedule=files['schedule.json']
 assert.equal(league.league_id,a.leagueId);assert.equal(league.settings.leg,16);assert.equal(a.rosterId,4);assert.equal(rosters.find(x=>x.roster_id===4).owner_id,a.userId)
-const origin='http://127.0.0.1:39125',now=Date.parse('2026-12-28T05:44Z')
+const origin='http://127.0.0.1:39125',now=Date.parse('2026-12-28T07:15Z')
 const folder='../PITTI-W17-Usage-20261228T054252Z/',inputs=new Map(),requests=[]
 const reference=read(folder+'research-only-usage17.json','749B63650D4CAE6C23678CFFAA6347E514CAB778D406D24468369CABC9422AC3')
 for(const meta of read(folder+'capture.json','70C470C3A3F1DDA200887FFAC6DD4AB538DCEA15B11223212A229B681DE80EAA')){
@@ -107,6 +107,7 @@ await page.route('**/*',async r=>{
  calls.push(decodeURIComponent(p+u.search))
  if(p==='/api/season-players')return r.fulfill({json:directory})
  if(p==='/api/nfl-week-context'&&u.searchParams.get('week')==='17')return r.fulfill({json:{events:schedule.events,season:2026,week:17,sourceUrl:'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&week=17'}})
+ if(p==='/api/weekly-public-evidence'&&u.search==='?season=2026&week=17')return r.fulfill({json:read('../PITTI-W17-UsageCandidate-Package-20261228T070205Z/production-public-evidence17.json','2d5627e43cf879abb12e565ce03672dff6794247c8dfe4a1267065c6b5b0fab2')})
  if(p==='/api/fantasypros')return r.fulfill({json:{players:[]}})
  }
  if(u.hostname==='api.sleeper.app'){
@@ -194,6 +195,51 @@ assert.equal(await out.innerText(),qbBefore)
 assert.equal(requests.length,18)
 assert.equal(upstream.length,9)
 assert.equal(await c.locator('[data-compare-a] option[value="11562"]').count(),0)
+const search=c.locator('[data-outside-search]'),second=c.locator('[data-compare-b]')
+await l('#apiKey').evaluate(el=>el.value='offline-fixture')
+async function findOutside(name,id){
+  await search.fill(name)
+  assert.equal(await second.locator('optgroup option[value="'+id+'"]').count(),1,await c.innerText())
+  await second.selectOption(id)
+  assert.match(await out.innerText(),/nicht im Ligakader/)
+}
+async function preview(){
+  await out.locator('[data-compare-load]').click()
+  await out.locator('[data-compare-load]:enabled').waitFor()
+  assert.equal(await out.locator('[data-compare-preview]').count(),1,(await out.innerText())+calls.slice(-3)+errors)
+  await out.locator('[data-compare-preview]').click()
+  await out.getByText(/Sleeper\/Rotowire/).waitFor()
+  console.log(await out.innerText())
+}
+assert.equal(rosters.find(r=>r.players.includes('6804')).roster_id,10)
+await search.fill('Love')
+assert.equal(await second.locator('optgroup option[value="6804"]').count(),0)
+await c.locator('[data-compare-a]').selectOption('13269')
+await findOutside('Rattler','11562')
+assert.equal(requests.length,18)
+await preview()
+assert.match(await out.innerText(),/Fernando Mendoza: 21,45 Punkte/)
+assert.match(await out.innerText(),/Spencer Rattler: 16,21 Punkte/)
+await button.click()
+await box.getByText(/Spencer Rattler/).waitFor()
+assert.match(await box.innerText(),/ARI .*Pass 18\/27 .*293 yd\nTD\/INT 3\/\? .*Lauf 1 .*8 yd/)
+await c.locator('[data-compare-a]').selectOption('7523')
+assert.match(await out.innerText(),/Trevor Lawrence: 19,28 Punkte/)
+assert.equal(await c.evaluate(el=>el.scrollWidth<=el.clientWidth),true)
+await c.locator('[data-compare-a]').selectOption('12527')
+await findOutside('Estim\u00e9','11579')
+await preview()
+assert.match(await out.innerText(),/Ashton Jeanty: 13,18 Punkte/)
+assert.match(await out.innerText(),/Audric Estime: 6,03 Punkte/)
+await findOutside('Love','13287')
+assert.match(await out.innerText(),/Jeremiyah Love: 8,92 Punkte/)
+assert.equal(calls.filter(x=>x.startsWith('/api/weekly-public-evidence?season=2026&week=17')).length,1)
+assert.equal(requests.length,24)
+await page.clock.setFixedTime(new Date(now+301000))
+await search.fill('Rattler')
+assert.equal(await second.locator('optgroup').count(),0)
+assert.doesNotMatch(await out.innerText(),/Jeremiyah Love|8,92 Punkte/)
+assert.equal(requests.length,24)
 assert.deepEqual(errors,[])
 console.log('PASS 390px')
 }finally{await browser.close()}

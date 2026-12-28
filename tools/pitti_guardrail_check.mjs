@@ -843,10 +843,21 @@ if(released){
                 must(gitBlobSha('tools/fixtures/position-std-ci-seal.json')==='e4b3fadbad00abcf8b64afb8b562504595565ea1','position seal drift');
                 const form=JSON.parse(text('tools/fixtures/qb-form-ci-seal.json'));
                 must(form.parent===released.qbForm.parent&&JSON.stringify(form.delta)===JSON.stringify(released.qbForm.delta),'QB form anchor mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='94c956d38e814b70200842c87e63cc9609a78cab','QB replay drift');
+                if(!released.outsideCompare)must(gitBlobSha('tools/usage-display-mobile.mjs')==='94c956d38e814b70200842c87e63cc9609a78cab','QB replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=form.controls[file];
                   must(overlay[file].current===pin.previous,'QB form predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.outsideCompare){
+                must(gitBlobSha('tools/fixtures/qb-form-ci-seal.json')==='1956a36da7572a3fd2f98fac904291427acada49','QB form seal drift');
+                const outside=JSON.parse(text('tools/fixtures/outside-compare-ci-seal.json'));
+                must(outside.parent===released.outsideCompare.parent&&JSON.stringify(outside.delta)===JSON.stringify(released.outsideCompare.delta),'outside compare anchor mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='1ba622a8c2a9c001a6ca7150549b6583084cd88d','outside compare replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=outside.controls[file];
+                  must(overlay[file].current===pin.previous,'outside compare predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }

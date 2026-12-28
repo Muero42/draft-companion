@@ -78,6 +78,7 @@ const public266Delta={
   'weekly-evidence-v2.js':'c7ade172628d76f8db8d48961f30fa1e1aa93257'
 };
 export const ROSTER265_HEAD='c64d8abcde448fa1db6693b1c6c47056d71cb24e';
+const OUTSIDE_APP='89e9add4cef4da9a4bf19478a5c352cbc3c6807b';
 const QB_FORM_APP='ca76205d842af859f78d5864e077d10a52a7f538';
 const POSITION_APP='0a3996c4e912bd1b46876cfc62a1b4e1ac9981e7';
 const SCOREBOARD_APP='34a1fd6d69079371b038df882007d60409101a0f';
@@ -136,10 +137,11 @@ export const NEWS_HEAD='a687a0e614e8762e43affb8329b9e310d569c316';
 const NEWS_APP='b683cd3881d707b614f5dd944747ad8a5623efea';
 export const STATUS_HEAD='86985dcaa538a68a91399f88bfa4483e658fee94';
 const STATUS_APP='94e9453076943212ade2d974637ec3b3f84a2a8c';
-export const isValidationBlob=blob=>blob===QB_FORM_APP||(blob===POSITION_APP||blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
+export const isValidationBlob=blob=>blob===OUTSIDE_APP||blob===QB_FORM_APP||(blob===POSITION_APP||blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
 export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
   const actualApp=normalizedBlob(read('app.js'));
-  const qbParent=actualApp===QB_FORM_APP?'1ec116736f6179b174f6dc0ac4de6c758f79f4c1':null;
+  const outsideParent=actualApp===OUTSIDE_APP?'15906b9934bf00eb5bd5d2a9c0d27aa27ca4d53c':null;
+  const qbParent=outsideParent||actualApp===QB_FORM_APP?'1ec116736f6179b174f6dc0ac4de6c758f79f4c1':null;
   const blob=qbParent?POSITION_APP:actualApp; // Walk the sealed parent chain before applying the one-file delta.
   if(receipt)assert.equal(actualApp,receipt.runtimeBlobs['app.js'],'runtime blob mismatch: app.js');
   if(blob!==POSITION_APP&&blob!==SCOREBOARD_APP&&blob!==USAGE_APP&&blob!==SPECIAL_APP&&blob!==ROSTER265_APP&&blob!==FOUR264_APP&&blob!==DST264_APP&&blob!==CONTEXT263_APP&&blob!==SCHEDULE262_APP&&blob!==DROP261_APP&&blob!==RANK260_APP&&blob!==PLAN258_APP&&blob!==SOURCE257_APP&&blob!==WINDSCOPE256_APP&&blob!==BYE255_APP&&blob!==RESUME254_APP&&blob!==WAIVER253_APP&&blob!==NEWSWEEK252_APP&&blob!==NEWSNAME252_APP&&blob!==RECOVERY251_APP&&blob!==BYE250_APP&&blob!==PWA248_APP&&blob!==RB247_APP&&blob!==LINEUP_APP&&blob!==DST_KICKER_APP&&blob!==PAIR_APP&&blob!==STARTUP_APP&&blob!==PLAYOFF_APP&&blob!==NEWS_APP&&blob!==STATUS_APP&&blob!==CI_APP)return verifyActivePreview({root,read,receipt});
@@ -346,9 +348,18 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                                   assert.equal(ref(root,qbParent+'^{tree}'),'5fb362ace5da961c4b18a541c11c22ed246617a4');
                                   assert.equal(ref(root,qbParent+':tools/usage-display-mobile.mjs'),'dd546a0e2829e878512d5fdcccb760fd9862026c');
                                   git(root,'merge-base','--is-ancestor',qbParent,'HEAD');
-                                  assert.equal(ref(root,(ref(root,'HEAD')===qbParent?'':'HEAD')+':app.js'),QB_FORM_APP);
+                                  assert.equal(ref(root,(outsideParent??(ref(root,'HEAD')===qbParent?'':'HEAD'))+':app.js'),QB_FORM_APP);
                                   route.qbForm={parent:qbParent,delta:{'app.js':QB_FORM_APP}};
                                   route.runtimeBlobs['app.js']=QB_FORM_APP;
+                                  if(outsideParent){
+                                    assert.equal(ref(root,outsideParent+'^'),qbParent);
+                                    assert.equal(ref(root,outsideParent+'^{tree}'),'c92aacdf404b4bbedc7304097ae2bb9d96018a28');
+                                    assert.equal(ref(root,outsideParent+':tools/usage-display-mobile.mjs'),'94c956d38e814b70200842c87e63cc9609a78cab');
+                                    git(root,'merge-base','--is-ancestor',outsideParent,'HEAD');
+                                    assert.equal(ref(root,(ref(root,'HEAD')===outsideParent?'':'HEAD')+':app.js'),OUTSIDE_APP);
+                                    route.outsideCompare={parent:outsideParent,delta:{'app.js':OUTSIDE_APP}};
+                                    route.runtimeBlobs['app.js']=OUTSIDE_APP;
+                                  }
                                 }
                               }
                             }
