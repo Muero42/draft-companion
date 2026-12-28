@@ -13,6 +13,7 @@ export default {
     if(url.pathname==='/api/fp-expert-directory') return handleFpExpertDirectory(request,url);
     if(url.pathname==='/api/expert-ranking') return handleExpertRanking(request,url);
     if(url.pathname==='/api/boone-trade-values') return handleBooneTradeValues(request,url);
+    if(url.pathname==='/api/public-position')return handlePublicPosition(request,url);
     if(url.pathname==='/api/weekly-public-evidence')return handleWeeklyPublicEvidence(request,url);
     if(url.pathname==='/api/usage-scoreboard')return handleUsageScoreboard(request,url);
     if(url.pathname==='/api/nfl-week-context') return handleNflWeekContext(request,url);
@@ -87,6 +88,26 @@ async function enrichWeekEvents(events,scoreboardUrl){
    }catch(error){const message=String(error?.message||''),reason=/^FORECAST_(UTC_OFFSET|RESPONSE_COORDINATES|KICKOFF_HOUR|UNITS|NUMERIC_VALUES)$/.test(message)?message:/^PUBLIC_HTTP_[1-5]\d\d$/.test(message)?message.replace('PUBLIC_HTTP_','FORECAST_HTTP_'):['TimeoutError','AbortError'].includes(error?.name)?'FORECAST_FETCH_TIMEOUT':'FORECAST_FETCH_OR_VALIDITY_FAILED';if(c.pittiWeather?.status!=='VERIFIED')c.pittiWeather={status:'UNAVAILABLE',reason};}
  }}));
 }
+// Standalone display only. Never merge STD pages into weekly evidence.
+async function handlePublicPosition(request,url){
+  const season=Number(url.searchParams.get('season')),week=Number(url.searchParams.get('week')),pos=url.searchParams.get('position');
+  if(request.method!=='GET')return json({error:'GET_ONLY'},405);
+  if(!['QB','K','DST'].includes(pos)||!Number.isInteger(season)||season<2026||season>2100||
+    !Number.isInteger(week)||week<1||week>18||url.search!=='?season='+season+'&week='+week+'&position='+pos)
+    return json({error:'INVALID_CONTEXT'},400);
+  const sourceUrl='https://www.fantasypros.com/nfl/rankings/'+pos.toLowerCase()+'.php?week='+week;
+  try{
+    const r=await fetch(sourceUrl,{redirect:'manual',signal:AbortSignal.timeout(8000),cf:{cacheTtl:900,cacheEverything:true}});
+    if(!r.ok||r.redirected||r.url!==sourceUrl)throw Error();
+    const matches=[...(await boundedText(r)).matchAll(/var ecrData = (.*?);/g)];
+    const p=matches.length===1?JSON.parse(matches[0][1]):null;
+    if(p?.sport!=='NFL'||p.ranking_type_name!=='weekly'||p.year!==String(season)||p.week!==String(week)||
+      p.scoring!=='STD'||p.position_id!==pos||!Array.isArray(p.players)||!p.players.length||
+      p.players.length!==p.count||p.count>64)throw Error();
+    return json({lane:'PUBLIC_POSITION_STD',sourceUrl,verifiedAt:Date.now(),payload:p});
+  }catch{return json({error:'POSITION_UNAVAILABLE'},502);}
+}
+
 async function handleWeeklyPublicEvidence(request,url){
  if(request.method!=='GET')return json({error:'GET only'},405);const season=Number(url.searchParams.get('season')),week=Number(url.searchParams.get('week'));if(!Number.isInteger(season)||season<2026||season>2100||!Number.isInteger(week)||week<1||week>18)return json({error:'Invalid week'},400);
  if(url.searchParams.size!==2||url.searchParams.get('season')!==String(season)||url.searchParams.get('week')!==String(week))return json({error:'Invalid weekly context'},400);
