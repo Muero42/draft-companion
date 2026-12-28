@@ -517,7 +517,7 @@ async function recentUsageShow(root,c,a,b,week,load){
     const weeks=Array.from({length:Math.min(week-1,3)},(_,i)=>week-1-i);
     entry.results=await Promise.all(weeks.map(async w=>{
       const [schedule,stats]=await Promise.all([
-        recentUsageSource('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week='+w+'&dates='+season),
+        recentUsageSource('/api/usage-scoreboard?season='+season+'&week='+w),
         recentUsageSource('https://api.sleeper.app/stats/nfl/'+season+'/'+w+'?season_type=regular')
       ]);
       return {w,lines:recentUsageWeek(season,w,players,schedule,stats,Date.now())};

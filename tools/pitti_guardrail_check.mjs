@@ -787,10 +787,21 @@ if(released){
                 must(gitBlobSha('tools/fixtures/special-preview-ci-seal.json')==='e36739a1fcac40d1ac04e268695982978a0918c4','special preview seal drift');
                 const usage=JSON.parse(text('tools/fixtures/usage-display-ci-seal.json'));
                 must(usage.parent===released.usageDisplay.parent&&usage.app===released.usageDisplay.app,'usage display anchor mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='985c1d3b6a4f54c42ba2e3f3d7b1d28b8582bff3','usage replay drift');
+                if(!released.usageScoreboard)must(gitBlobSha('tools/usage-display-mobile.mjs')==='985c1d3b6a4f54c42ba2e3f3d7b1d28b8582bff3','usage replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=usage.controls[file];
                   must(overlay[file].current===pin.previous,'usage predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.usageScoreboard){
+                must(gitBlobSha('tools/fixtures/usage-display-ci-seal.json')==='3664eb815993744ad1ca4cb6429913da4733fb28','usage display seal drift');
+                const board=JSON.parse(text('tools/fixtures/usage-scoreboard-ci-seal.json'));
+                must(board.parent===released.usageScoreboard.parent&&JSON.stringify(board.delta)===JSON.stringify(released.usageScoreboard.delta),'scoreboard anchor mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='78b5338e928aa90e36ed7246ef437f5056b54764','scoreboard replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=board.controls[file];
+                  must(overlay[file].current===pin.previous,'scoreboard predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }

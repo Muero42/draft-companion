@@ -14,6 +14,7 @@ export default {
     if(url.pathname==='/api/expert-ranking') return handleExpertRanking(request,url);
     if(url.pathname==='/api/boone-trade-values') return handleBooneTradeValues(request,url);
     if(url.pathname==='/api/weekly-public-evidence')return handleWeeklyPublicEvidence(request,url);
+    if(url.pathname==='/api/usage-scoreboard')return handleUsageScoreboard(request,url);
     if(url.pathname==='/api/nfl-week-context') return handleNflWeekContext(request,url);
     if(url.pathname==='/api/wr-matchup-context') return handleWrMatchupContext(request,url);
     return env.ASSETS.fetch(request);
@@ -112,6 +113,35 @@ function normalizedEspnWeekPayload(payload,sourceUrl){
   }
   return{season:Number(payload?.season?.year),seasonType:Number(payload?.season?.type),week:Number(payload?.week?.number),teamsOnBye:payload?.week?.teamsOnBye,events:Array.isArray(payload?.events)?payload.events:[]};
 }
+// Manual Compare only. No alternate scoreboard, odds, weather or event lookups.
+async function handleUsageScoreboard(request,url){
+  if(request.method!=='GET')return json({error:'GET_ONLY'},405);
+  const season=Number(url.searchParams.get('season')),week=Number(url.searchParams.get('week'));
+  if(url.search!=='?season='+season+'&week='+week||!Number.isInteger(season)||season<2026||season>2100||
+    !Number.isInteger(week)||week<1||week>17)return json({error:'INVALID_WEEK'},400);
+  const sourceUrl='https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week='+week+'&dates='+season;
+  try{
+    const response=await fetch(sourceUrl,{method:'GET',redirect:'error',credentials:'omit',headers:{accept:'application/json'},
+      signal:AbortSignal.timeout(8000),cf:{cacheTtl:300,cacheEverything:true}});
+    if(!response.ok||response.redirected||(response.url&&response.url!==sourceUrl))throw Error();
+    const data=JSON.parse(await boundedText(response,1000000));
+    const board=normalizedEspnWeekPayload(data,sourceUrl);
+    if(board.season!==season||board.seasonType!==2||board.week!==week||data.leagues?.[0]?.abbreviation!=='NFL'||
+      data.season.year!==season||data.season.type!==2||data.week.number!==week||
+      !board.events.length||board.events.length>NFL_WEEK_MAX_GAMES)throw Error();
+    const slim=({id,date,status:{type:{name,state,completed}}})=>({id,date,status:{type:{name,state,completed}}});
+    const events=board.events.map(e=>{
+      if(e.season.year!==season||e.season.type!==2||e.week.number!==week||e.competitions.length!==1)throw Error();
+      const [c]=e.competitions;
+      if(!e.id||c.id!==e.id||c.date!==e.date||c.competitors.length!==2)throw Error();
+      return {...slim(e),season:e.season,week:e.week,competitions:[{...slim(c),
+        competitors:c.competitors.map(({team:{id,abbreviation}})=>({team:{id,abbreviation}}))}]};
+    });
+    return json({sourceUrl,leagues:[{abbreviation:data.leagues[0].abbreviation}],season:data.season,
+      week:{number:week,teamsOnBye:(board.teamsOnBye??[]).map(({id,abbreviation})=>({id,abbreviation}))},events});
+  }catch{return json({error:'USAGE_SCOREBOARD_UNAVAILABLE'},502);}
+}
+
 async function handleNflWeekContext(request,url){
   if(request.method!=='GET')return json({error:'Nur GET ist erlaubt.'},405);
   const season=Number(url.searchParams.get('season')),week=Number(url.searchParams.get('week'));

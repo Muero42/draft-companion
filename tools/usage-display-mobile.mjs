@@ -19,6 +19,33 @@ for(const meta of read(folder+'capture.json','70C470C3A3F1DDA200887FFAC6DD4AB538
   inputs.set(meta.url,read(folder+meta.kind+meta.week+'.json',meta.sha256))
 }
 
+const {default:worker}=await import('../_worker.js')
+const upstream=[]
+globalThis.fetch=async(url,options)=>{
+  upstream.push(url)
+  if(options.method!=='GET'||options.credentials!=='omit'||options.redirect!=='error'||
+    Object.keys(options.headers).join()!=='accept'||!inputs.has(url))throw Error('unexpected upstream')
+  return Response.json(inputs.get(url))
+}
+const endpoint='/api/usage-scoreboard?season=2026&week=16'
+const run=(path,method='GET')=>worker.fetch(new Request(origin+path,{method}),{})
+assert.equal((await run(endpoint,'POST')).status,405)
+assert.equal((await run(endpoint+'&week=15')).status,400)
+assert.equal(upstream.length,0)
+const key16=[...inputs.keys()].find(x=>x.includes('week=16&dates='))
+const original=inputs.get(key16)
+for(const change of [s=>s.week.number=15,s=>s.season.year=2025,s=>s.leagues[0].abbreviation='NBA',s=>s.events[0].week.number=15]){
+  const bad=structuredClone(original)
+  change(bad)
+  inputs.set(key16,bad)
+  assert.equal((await run(endpoint)).status,502)
+}
+assert.equal(upstream.length,4)
+inputs.set(key16,original)
+const pending=await (await run(endpoint)).json()
+assert.equal(pending.events.filter(e=>!e.status.type.completed).length,1)
+assert.equal(upstream.length,5)
+upstream.length=0
 const {chromium}=createRequire(resolve('../PITTI-Codex/package.json'))('playwright')
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1']})
 const errors=[],calls=[]
@@ -28,9 +55,15 @@ page.setDefaultTimeout(7500)
 page.on('pageerror',e=>errors.push(e.message))
 await page.clock.setFixedTime(new Date(now))
 await page.addInitScript(({leagueId,userId})=>{Object.defineProperty(navigator,'onLine',{get:()=>true});localStorage.setItem('v118_seasonLeagueId',leagueId);localStorage.setItem('v118_seasonUserId',userId)},{leagueId:a.leagueId,userId:a.userId})
-await page.route('**/*',r=>{
+await page.route('**/*',async r=>{
  const u=new URL(r.request().url()),p=u.pathname,f=p==='/'?'index.html':p.slice(1)
  if(r.request().method()!=='GET'){errors.push('unexpected write');return r.abort()}
+ if(u.hostname==='site.api.espn.com'){errors.push('direct ESPN');return r.abort()}
+ if(u.origin===origin&&p==='/api/usage-scoreboard'){
+   requests.push(u.href)
+   const reply=await run(p+u.search)
+   return r.fulfill({status:reply.status,json:await reply.json()})
+ }
  if(inputs.has(u.href)){
    requests.push(u.href)
    const json=inputs.get(u.href)
@@ -66,6 +99,8 @@ await button.click()
 await box.getByText(/Ashton Jeanty/).waitFor()
 const actual=await box.innerText()
 console.log(actual)
+assert.equal(upstream.length,3)
+assert.equal(new Set(upstream).size,3)
 assert.equal(requests.length,6)
 assert.equal(new Set(requests).size,6)
 assert.equal(await out.innerText(),before)
@@ -102,6 +137,7 @@ await w.selectOption('16')
 await page.waitForTimeout(500)
 assert.doesNotMatch(await box.innerText(),/W16|Samaje/)
 assert.equal(requests.length,12)
+assert.equal(upstream.length,6)
 assert.deepEqual(errors,[])
 console.log('PASS 390px')
 }finally{await browser.close()}
