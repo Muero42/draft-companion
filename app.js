@@ -402,6 +402,7 @@ function seasonDirectCompare(display,a,b,week){
   const blocked=(title,...reasons)=>({title,reasons,watch:null});
   if(!a||!b||a.p.id===b.p.id)return blocked('Wähle zwei verschiedene Spieler aus deinem Kader.');
   if(a.p.pos!==b.p.pos)return blocked('Vergleiche zwei Spieler derselben Position.');
+  if(a.p.pos==='DEF')return blocked('D/ST: Vorwochen vergleichen','Nur Spielstatistiken, keine Fantasy-Wertung.');
   if(b.seasonStatus==='OUTSIDE'&&a.seasonStatus==='ACTIVE'&&display.live){
     const label=b.p.name+' · nicht im Ligakader. Erwerbbarkeit in Sleeper prüfen.';
     if(week!==context.week){
@@ -562,6 +563,14 @@ function recentUsageWeek(season,week,players,schedule,stats,now){
       r.player.last_name!==p.last_name||r.date!==new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(Date.parse(g.date))||
       !Number.isSafeInteger(r.updated_at)||r.updated_at<Date.parse(g.date)||r.updated_at>now)return conflict;
     if(r.stats?.gp!==1)return 'Einsatz unbestätigt';
+    if(p.position==='DEF'){
+      if(p.player_id!==p.team||r.player.fantasy_positions?.length!==1||r.player.fantasy_positions[0]!=='DEF')return conflict;
+      const stat=v=>Number.isSafeInteger(v)&&v>=0?v:'\u2013';
+      const {sack,qb_hit,int,fum_rec,pts_allow,yds_allow}=r.stats;
+      return g.opponent+' \u00b7 Sacks '+stat(sack)+' \u00b7 QB-Hits '+stat(qb_hit)+
+        '\nINT '+stat(int)+' \u00b7 Fumble-Recoveries '+stat(fum_rec)+
+        '\nZugelassen: '+stat(pts_allow)+' Pkt \u00b7 '+stat(yds_allow)+' yd';
+    }
     const {rush_att:a,rec_tgt:b,rush_rz_att:c,rec_rz_tgt:d,off_snp:n,tm_off_snp:t}=r.stats;
     if(p.position==='QB'){
       if([a,b,c,d,n,t].some(v=>v!=null&&(!Number.isSafeInteger(v)||v<0))||
@@ -595,10 +604,26 @@ async function recentUsageSource(url){
     return res.ok?await res.json():null;
   }catch{return null;}finally{clearTimeout(timer);}
 }
+function rosterDefense(row,season){
+  if(row?.seasonStatus!=='ACTIVE'||row.p.pos!=='DEF')return false;
+  const {id,team,name}=row.p,owner=season?.ownership?.[id];
+  return id===team&&/^(ARI|ATL|BAL|BUF|CAR|CHI|CIN|CLE|DAL|DEN|DET|GB|HOU|IND|JAX|KC|LAC|LAR|LV|MIA|MIN|NE|NO|NYG|NYJ|PHI|PIT|SEA|SF|TB|TEN|WAS)$/.test(team)&&
+    name&&name!==id&&owner?.mine===true&&owner.roster_id===season.roster_id&&owner.owner_id===season.user_id&&
+    !owner.reserve&&!owner.taxi&&season.my_roster?.players?.includes(id);
+}
 function recentUsageKey(c,a,b,week){
   const season=seasonEvidenceContext(c.season).season;
   if(!Number.isInteger(season)||season<2000||season>2100||!Number.isInteger(week)||week<2||week>18||a===b)return;
   const players=[a,b].map(id=>c.players?.[id]);
+  if(players.some(p=>p?.position==='DEF')){
+    if(!seasonLiveAuthority(c.season)||!seasonRosterAuthority(c.seasonRows,c.season,c.season.roster_id)||
+      !seasonCompareFutureWeeks(seasonEvidenceContext(c.season).week,c.season).includes(week)||
+      !players.every((p,i)=>p?.position==='DEF'&&p.player_id===[a,b][i]&&p.team===p.player_id&&
+        p.first_name&&p.last_name&&(p.full_name==null||p.full_name===p.first_name+' '+p.last_name)&&
+        c.seasonRows.some(x=>x.p.id===p.team&&x.p.name===p.first_name+' '+p.last_name&&rosterDefense(x,c.season))))return;
+    const teams=players.map(p=>({...p,full_name:p.first_name+' '+p.last_name}));
+    return {season,players:teams,key:JSON.stringify([season,c.season.league_id,c.season.roster_id,c.season.user_id,week,...teams.map(p=>[p.team,p.full_name])])};
+  }
   if(!players.every((p,i)=>p&&p.player_id===[a,b][i]&&/^\d+$/.test(p.player_id)&&p.team&&p.first_name&&p.last_name&&
     p.full_name===p.first_name+' '+p.last_name&&['QB','RB','WR','TE'].includes(p.position)&&
     (c.seasonRows.some(x=>String(x.p.id)===p.player_id&&x.p.pos===p.position&&x.p.team===p.team&&x.seasonStatus==='ACTIVE')||
@@ -637,7 +662,7 @@ async function recentUsageShow(root,c,a,b,week,load){
   box.style.whiteSpace='pre-line';
   box.textContent='Sleeper/Sportradar · Spielstatus ESPN\n'+
     (players.some(p=>p.position==='QB')?'Pass = komplett/Versuche · ? = unbekannt\n':'')+
-    (players.some(p=>p.position!=='QB')?'Läufe/Ziele · offensive Snaps · RZ = Red Zone · – = unbekannt\n':'')+
+    (players[0].position==='DEF'?'D/ST \u00b7 \u2013 = unbekannt\n':players.some(p=>p.position!=='QB')?'Läufe/Ziele · offensive Snaps · RZ = Red Zone · – = unbekannt\n':'')+
     players.map((p,i)=>p.full_name+'\n'+entry.results.map(r=>'W'+r.w+' · '+r.lines[i]).join('\n')).join('\n');
 }
 
@@ -678,6 +703,8 @@ function seasonDirectCompareHtml(rows,season){
   const week=seasonEvidenceContext(season).week,league=String(season?.league_id||'');
   if(!league||!Number.isInteger(week)||week<1||week>18)return '';
   const usable=rows.filter(x=>x.seasonStatus==='ACTIVE'&&['QB','RB','WR','TE'].includes(x.p.pos));
+  const defenses=rows.filter(x=>rosterDefense(x,season));
+  if(defenses.length>=2&&seasonLiveAuthority(season)&&seasonRosterAuthority(rows,season,season.roster_id))usable.push(...defenses);
   if(usable.length<2)return '';
   const plan=seasonPlanning(season),saved=seasonDirectCompareSelection?.identity===plan.identity?seasonDirectCompareSelection:{};
   const picks=[saved.a,saved.b].map(id=>String(id??''));
