@@ -821,7 +821,7 @@ if(released){
                 must(gitBlobSha('tools/fixtures/usage-cdn-ci-seal.json')==='229584f1a4598a77027c65791b66670a7a017a18','CDN seal drift');
                 const transport=JSON.parse(text('tools/fixtures/usage-transport-ci-seal.json'));
                 must(transport.parent===released.usageTransport.parent&&transport.worker===released.usageTransport.worker,'usage transport mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='dd546a0e2829e878512d5fdcccb760fd9862026c','usage transport replay drift');
+                if(!released.qbForm)must(gitBlobSha('tools/usage-display-mobile.mjs')==='dd546a0e2829e878512d5fdcccb760fd9862026c','usage transport replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=transport.controls[file];
                   must(overlay[file].current===pin.previous,'transport predecessor drift: '+file);
@@ -836,6 +836,17 @@ if(released){
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=position.controls[file];
                   must(overlay[file].current===pin.previous,'public position predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.qbForm){
+                must(gitBlobSha('tools/fixtures/position-std-ci-seal.json')==='e4b3fadbad00abcf8b64afb8b562504595565ea1','position seal drift');
+                const form=JSON.parse(text('tools/fixtures/qb-form-ci-seal.json'));
+                must(form.parent===released.qbForm.parent&&JSON.stringify(form.delta)===JSON.stringify(released.qbForm.delta),'QB form anchor mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='94c956d38e814b70200842c87e63cc9609a78cab','QB replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=form.controls[file];
+                  must(overlay[file].current===pin.previous,'QB form predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }

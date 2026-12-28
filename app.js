@@ -551,6 +551,14 @@ function recentUsageWeek(season,week,players,schedule,stats,now){
     const {rush_att:a,rec_tgt:b,rush_rz_att:c,rec_rz_tgt:d,off_snp:n,tm_off_snp:t}=r.stats;
     if([a,b,c,d,n,t].some(v=>v!=null&&(!Number.isSafeInteger(v)||v<0))||
       (n!=null&&t!=null&&n>t)||(a!=null&&c>a)||(b!=null&&d>b))return conflict;
+    if(p.position==='QB'){
+      const {pass_cmp:cmp,pass_att:att,pass_yd:yd,pass_td:td,pass_int:int,rush_yd:rush}=r.stats;
+      if([cmp,att,td,int].some(v=>v!=null&&(!Number.isSafeInteger(v)||v<0))||
+        [yd,rush].some(v=>v!=null&&!Number.isSafeInteger(v))||
+        (att!=null&&(cmp>att||td>att||int>att))||(cmp!=null&&td>cmp))return conflict;
+      return g.opponent+' · Pass '+(cmp??'?')+'/'+(att??'?')+' · '+(yd??'?')+' yd\n'+
+        'TD/INT '+(td??'?')+'/'+(int??'?')+' · Lauf '+(a??'?')+' für '+(rush??'?')+' yd';
+    }
     const share=n!=null&&t>0?Math.round(100*n/t)+' %':'–';
     return g.opponent+' · '+(a??'–')+'/'+(b??'–')+' · Snaps '+share+
       (c!=null||d!=null?' · RZ '+(c??'–')+'/'+(d??'–'):'');
@@ -602,7 +610,9 @@ async function recentUsageShow(root,c,a,b,week,load){
   if(entry?.pending){box.textContent='Einsätze werden geladen …';return;}
   if(entry?.key!==key||Date.now()>=entry.until)return;
   box.style.whiteSpace='pre-line';
-  box.textContent='Sleeper/Sportradar · Spielstatus ESPN\nLäufe/Ziele · offensive Snaps · RZ = Red Zone · – = unbekannt\n'+
+  box.textContent='Sleeper/Sportradar · Spielstatus ESPN\n'+
+    (players.some(p=>p.position==='QB')?'Pass = komplett/Versuche · ? = unbekannt\n':'')+
+    (players.some(p=>p.position!=='QB')?'Läufe/Ziele · offensive Snaps · RZ = Red Zone · – = unbekannt\n':'')+
     players.map((p,i)=>p.full_name+'\n'+entry.results.map(r=>'W'+r.w+' · '+r.lines[i]).join('\n')).join('\n');
 }
 
