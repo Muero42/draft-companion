@@ -460,7 +460,9 @@ function kickerWind(game,now){
      !(Math.abs(Date.parse(w.forecastAt)-kickoff)<=1800000)||
      !Number.isFinite(w.verifiedAt)||w.verifiedAt>now||!(w.expiresAt>now&&w.expiresAt<=Math.min(kickoff,w.verifiedAt+3600000))||
      !Number.isFinite(w.windKmh)||w.windKmh<0||w.windKmh>250)return 'Wetter noch nicht best\u00e4tigt';
-  return 'Windprognose '+String(w.windKmh).replace('.',',')+' km/h';
+  const gust=Number.isFinite(w.gustKmh)&&w.gustKmh>=0&&w.gustKmh<=300;
+  return 'Windprognose '+String(w.windKmh).replace('.',',')+' km/h'+
+    (gust?' \u00b7 B\u00f6en '+String(w.gustKmh).replace('.',',')+' km/h':'');
 }
 function kickerPairReady(display,a,b,week,c){
   const s=display.season,owner=s?.ownership?.[a?.p.id];
