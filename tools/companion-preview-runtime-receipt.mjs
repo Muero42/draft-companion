@@ -78,6 +78,7 @@ const public266Delta={
   'weekly-evidence-v2.js':'c7ade172628d76f8db8d48961f30fa1e1aa93257'
 };
 export const ROSTER265_HEAD='c64d8abcde448fa1db6693b1c6c47056d71cb24e';
+const FLEX_COMPARE_APP='c90ff3f80c3af2f90f17f0e976f4d95ee85bdf97';
 const DST_FORM_APP='147c7ed937ae6f2f9ae41742403c904f890286bb';
 const SKILL_FORM_APP='74440c95408096f638ac15ed7284fca67bfef4a6';
 const OUTSIDE_APP='89e9add4cef4da9a4bf19478a5c352cbc3c6807b';
@@ -139,10 +140,11 @@ export const NEWS_HEAD='a687a0e614e8762e43affb8329b9e310d569c316';
 const NEWS_APP='b683cd3881d707b614f5dd944747ad8a5623efea';
 export const STATUS_HEAD='86985dcaa538a68a91399f88bfa4483e658fee94';
 const STATUS_APP='94e9453076943212ade2d974637ec3b3f84a2a8c';
-export const isValidationBlob=blob=>blob===DST_FORM_APP||blob===SKILL_FORM_APP||blob===OUTSIDE_APP||blob===QB_FORM_APP||(blob===POSITION_APP||blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
+export const isValidationBlob=blob=>blob===FLEX_COMPARE_APP||blob===DST_FORM_APP||blob===SKILL_FORM_APP||blob===OUTSIDE_APP||blob===QB_FORM_APP||(blob===POSITION_APP||blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
 export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
   const actualApp=normalizedBlob(read('app.js'));
-  const dstParent=actualApp===DST_FORM_APP?'dc3ee6ccb6195f6ceeb4dc4ba259d1dfc2d058ea':null;
+  const flexParent=actualApp===FLEX_COMPARE_APP?'7425488b55abe4741b391f229870fed6b6aa0fb5':null;
+  const dstParent=flexParent||actualApp===DST_FORM_APP?'dc3ee6ccb6195f6ceeb4dc4ba259d1dfc2d058ea':null;
   const formParent=dstParent||actualApp===SKILL_FORM_APP?'3a89f704cf47304a63ab71eac9f35a4c752b546e':null;
   const outsideParent=formParent||actualApp===OUTSIDE_APP?'15906b9934bf00eb5bd5d2a9c0d27aa27ca4d53c':null;
   const qbParent=outsideParent||actualApp===QB_FORM_APP?'1ec116736f6179b174f6dc0ac4de6c758f79f4c1':null;
@@ -376,9 +378,18 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                                         assert.equal(ref(root,dstParent+'^{tree}'),'f9d3ab92a2574159acc81f04eb5be7c25cc14bd4');
                                         assert.equal(ref(root,dstParent+':tools/usage-display-mobile.mjs'),'e8ac5f84ae2218a8bccb16551fca94ff35e91175');
                                         git(root,'merge-base','--is-ancestor',dstParent,'HEAD');
-                                        assert.equal(ref(root,(ref(root,'HEAD')===dstParent?'':'HEAD')+':app.js'),DST_FORM_APP);
+                                        assert.equal(ref(root,(flexParent??(ref(root,'HEAD')===dstParent?'':'HEAD'))+':app.js'),DST_FORM_APP);
                                         route.dstForm={parent:dstParent,delta:{'app.js':DST_FORM_APP}};
                                         route.runtimeBlobs['app.js']=DST_FORM_APP;
+                                        if(flexParent){
+                                          assert.equal(ref(root,flexParent+'^'),dstParent);
+                                          assert.equal(ref(root,flexParent+'^{tree}'),'ce5aaf06b375cf7bd74241cdff4ca7ad3b30395c');
+                                          assert.equal(ref(root,flexParent+':tools/usage-display-mobile.mjs'),'8c93d249a5a451a79e3c9f5f1475f9b2c1eeb2fb');
+                                          git(root,'merge-base','--is-ancestor',flexParent,'HEAD');
+                                          assert.equal(ref(root,(ref(root,'HEAD')===flexParent?'':'HEAD')+':app.js'),FLEX_COMPARE_APP);
+                                          route.flexCompare={parent:flexParent,delta:{'app.js':FLEX_COMPARE_APP}};
+                                          route.runtimeBlobs['app.js']=FLEX_COMPARE_APP;
+                                        }
                                       }
                                     }
                                   }

@@ -397,10 +397,46 @@ function syncAvailabilityNotes(){
     el.hidden=!el.textContent;
   }
 }
+function futureFlexEligible(display,a,b,week,c){
+  const {season:s,context,now}=display;
+  if(!display.live||c?.season!==s||!Number.isInteger(context.season)||!Number.isInteger(context.week)||
+    week<=context.week||!seasonCompareFutureWeeks(context.week,s).includes(week)||
+    !['RB','WR'].includes(a.p.pos)||!['RB','WR'].includes(b.p.pos)||a.p.pos===b.p.pos||
+    !s.league.roster_positions.some(slot=>['FLEX','WRRB_FLEX'].includes(slot)&&
+      seasonSlotEligible(slot,a.p.pos)&&seasonSlotEligible(slot,b.p.pos))||
+    !seasonLiveAuthority(s,now)||!seasonRosterAuthority(c.seasonRows,s,s.roster_id))return false;
+  return [a,b].every(({p,seasonStatus},i)=>{
+    const player=c.players?.[p.id];
+    if(!player||player.player_id!==p.id||!/^\d+$/.test(p.id)||player.position!==p.pos||
+      !player.team||player.team!==p.team||player.full_name!==p.name||
+      !player.first_name||!player.last_name||player.full_name!==player.first_name+' '+player.last_name)return false;
+    if(i===1&&seasonStatus==='OUTSIDE')return compareOutsidePool(c,week).some(x=>x.p.id===p.id);
+    return seasonStatus==='ACTIVE'&&c.seasonRows.some(x=>x.seasonStatus==='ACTIVE'&&x.p.id===p.id);
+  });
+}
+function futureFlexPoints(records,pair,season,week,now){
+  const rows=pair.map(({p})=>{
+    const matches=records.filter(r=>r.playerId===p.id),r=matches[0];
+    if(matches.length!==1||r.sleeperId!==p.id||r.mappingMethod!=='EXACT_SLEEPER_ID_POSITION_TEAM'||
+      r.position!==p.pos||seasonDstTeam(r.team)!==seasonDstTeam(p.team)||r.status!=='VERIFIED'||
+      r.metric!=='projected_points'||r.unit!=='HALF_PPR_POINTS'||r.sourceId!=='sleeper_rotowire'||
+      r.sourceUrl!=='https://api.sleeper.app/projections/nfl/'+season+'/'+week+'?season_type=regular'||
+      r.provenance?.field!=='stats.pts_half_ppr'||!(r.expiresAt>now)||
+      !PittiWeeklyEvidenceV2.weeklyRecordChronology(r,{season,week},now))return null;
+    return r;
+  });
+  return rows.every(Boolean)&&rows[0].verifiedAt===rows[1].verifiedAt?rows:null;
+}
 function seasonDirectCompare(display,a,b,week){
   const {season,context,records,now}=display;
   const blocked=(title,...reasons)=>({title,reasons,watch:null});
   if(!a||!b||a.p.id===b.p.id)return blocked('Wähle zwei verschiedene Spieler aus deinem Kader.');
+  if(a.p.pos!==b.p.pos&&week>context.week&&typeof lastDraftContext!=='undefined'&&
+    futureFlexEligible(display,a,b,week,lastDraftContext)){
+    const reasons=['Kein positionsübergreifender Expertenrang. Keine Startempfehlung.'];
+    if(b.seasonStatus==='OUTSIDE')reasons.unshift(b.p.name+' ist nicht im Ligakader. Erwerbbarkeit in Sleeper prüfen.');
+    return {title:'FLEX-Vergleich RB/WR für W'+week,reasons,canFlex:true};
+  }
   if(a.p.pos!==b.p.pos)return blocked('Vergleiche zwei Spieler derselben Position.');
   if(a.p.pos==='DEF')return blocked('D/ST: Vorwochen vergleichen','Nur Spielstatistiken, keine Fantasy-Wertung.');
   if(b.seasonStatus==='OUTSIDE'&&a.seasonStatus==='ACTIVE'&&display.live){
@@ -718,6 +754,8 @@ function seasonDirectCompareHtml(rows,season){
   return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><p data-plan-label>'+esc(seasonPlanLabel(plan))+'</p><label>Planungswoche für Vergleich, Waiver und Trade<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><small>Nach Wechsel „Entscheidungen berechnen“ wählen.</small><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+extra+'</select></label></div><label>Spieler 2 außerhalb der Ligakader suchen<input type="search" data-outside-search placeholder="Name, z. B. Rattler" autocomplete="off"><small role="status"></small></label><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div><button type="button" class="secondary" data-usage-load>Einsätze der Vorwochen laden</button><div role="status" data-usage-result></div><button type="button" class="secondary" data-std-load hidden>QB-Positionsränge (STD) laden</button><div role="status" data-std-result></div></details>';
 }
 function seasonDirectCompareResultHtml(model){
+  if(model.canFlex)return '<p><b>'+esc(model.title)+'</b></p>'+model.reasons.map(x=>'<div>'+esc(x)+'</div>').join('')+
+    '<button type="button" class="secondary" data-flex-load>FLEX-Projektionen vergleichen</button><div></div>';
   const retry=model.retryAt?'<div>FantasyPros erneut ab '+new Date(model.retryAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' Uhr.</div>':'';
   const provisional=model.canPreview?'<button type="button" class="secondary" data-compare-load data-compare-preview>Vorläufige Sleeper-Prognosen prüfen</button>':'';
   return '<p><b>'+esc(model.title)+'</b></p>'+model.reasons.map(x=>'<div>'+esc(x)+'</div>').join('')+(model.watch?'<div><b>Vor Kickoff:</b> '+esc(model.watch)+'</div>':'')+retry+provisional+(model.canLoad&&!model.canPreview?'<button type="button" class="secondary" data-compare-load>Projektionen für diese Woche prüfen</button>':'');
@@ -748,6 +786,25 @@ async function seasonDirectCompareHandle(event){
   const left=c.seasonRows.find(x=>String(x.p.id)===a),right=c.seasonRows.find(x=>String(x.p.id)===b)||(b&&compareOutsidePool(c,week).find(x=>x.p.id===b)),output=root.querySelector('[data-compare-output]');
   const draw=()=>{output.innerHTML=seasonDirectCompareResultHtml(seasonDirectCompare(seasonDisplayContext(c.season),left,right?.seasonStatus==='OUTSIDE'?compareOutsidePool(c,week).find(x=>x.p.id===b):right,week));};
   if(event.type==='change')draw();
+  const flex=event.type==='click'&&event.target.matches?.('[data-flex-load]')&&event.target;
+  if(flex){
+    const eligible=()=>left&&right&&lastDraftContext===c&&futureFlexEligible(seasonDisplayContext(c.season),left,right,week,c);
+    const box=flex.nextElementSibling;
+    box.textContent='Keine zwei passenden Wochenprognosen.';
+    if(!eligible()||flex.disabled)return;
+    flex.disabled=true;
+    let records=[];
+    try{records=await seasonFutureRead(c,week);}catch{}finally{flex.disabled=false;}
+    if(!flex.isConnected||!eligible())return;
+    const now=Date.now(),pair=[left,right],rows=futureFlexPoints(records,pair,seasonEvidenceContext(c.season).season,week,now);
+    if(!rows)return;
+    box.style.whiteSpace='pre-line';
+    box.textContent='Sleeper/RotoWire W'+week+' \u00b7 Half-PPR, vorl\u00e4ufig\n'+
+      rows.map((r,i)=>pair[i].p.name+' ('+r.position+'): '+r.value.toLocaleString('de-DE')+' Punkte').join('\n');
+    const until=Math.min(c.season.generated_at+300000,...rows.map(r=>r.expiresAt));
+    setTimeout(()=>{if(box.isConnected)box.textContent='Datenstand abgelaufen.';},Math.max(0,until-now));
+    return;
+  }
   const button=event.type==='click'&&event.target.closest?.('[data-compare-load]');
   const preview=button?.hasAttribute?.('data-compare-preview');
   if(button){button.disabled=true;const label=button.textContent;button.textContent='Projektionen werden geprüft …';await seasonCompareFutureLoad(c,left,right,week,!!preview);if(button.isConnected&&root.querySelector('[data-compare-a]').value===a&&root.querySelector('[data-compare-b]').value===b&&Number(root.querySelector('[data-compare-week]').value)===week){button.textContent=label;draw();}}
