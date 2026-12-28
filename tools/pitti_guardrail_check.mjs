@@ -898,10 +898,21 @@ if(released){
                 must(gitBlobSha('tools/fixtures/flex-compare-ci-seal.json')==='391dc20c87a9ea957b3dabbd94add8dae19c24c5','FLEX compare seal drift');
                 const flex=JSON.parse(text('tools/fixtures/current-flex-ci-seal.json'));
                 must(flex.parent===released.currentFlex.parent&&JSON.stringify(flex.delta)===JSON.stringify(released.currentFlex.delta),'current FLEX anchor mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='e4d3690e50b1d0fffd0ed087e98953f307717965','current FLEX replay drift');
+                if(!released.positionPreview)must(gitBlobSha('tools/usage-display-mobile.mjs')==='e4d3690e50b1d0fffd0ed087e98953f307717965','current FLEX replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=flex.controls[file];
                   must(overlay[file].current===pin.previous,'current FLEX predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.positionPreview){
+                must(gitBlobSha('tools/fixtures/current-flex-ci-seal.json')==='b24604f71168706b516b62f6ccde1fdaea67af65','current FLEX seal drift');
+                const preview=JSON.parse(text('tools/fixtures/current-position-ci-seal.json'));
+                must(preview.parent===released.positionPreview.parent&&JSON.stringify(preview.delta)===JSON.stringify(released.positionPreview.delta),'position preview anchor mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='1f80547c7e5d460a52985cfadcc668c6cd4391d7','position preview replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=preview.controls[file];
+                  must(overlay[file].current===pin.previous,'position preview predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }
