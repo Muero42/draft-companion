@@ -26,7 +26,7 @@ const DRAFT_ACUTE_STATUS_2026={ashtonjeanty:{label:'AKUTER STATUS: Sprunggelenkv
 const esc=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const LIVE_DRAFT_ID_2026='1366053132970233856';
-const WATCHER_BASE_URL='https://pitti-watcher.tim-muero.workers.dev';
+const WATCHER_BASE_URL='https://pitti-nfl-news-d44a6e31.tim-muero.workers.dev';
 const S='https://api.sleeper.app/v1';
 const SEASON_LEAGUE_ID_KEY='v118_seasonLeagueId',SEASON_USER_ID_KEY='v118_seasonUserId';
 function sleeperPlayerRow(pid,players){const p=players?.[String(pid)]||{};return{id:String(pid),name:p.full_name||[p.first_name,p.last_name].filter(Boolean).join(' ')||String(pid),pos:p.position||'',team:p.team||'FA',searchRank:Number(p.search_rank),injury:p.injury_status||null,availability:{status:p.status,active:p.active,activePresent:Object.hasOwn(p,'active'),injuryStatus:p.injury_status,injuryPresent:Object.hasOwn(p,'injury_status')},bye:p.bye_week||null,yearsExp:Number.isFinite(Number(p.years_exp))?Number(p.years_exp):null};}
@@ -6147,7 +6147,7 @@ function researchPlayerState(p,cutoff=Infinity){const key=norm(p.name),pid=Strin
 function actionableResearchEvents(p,cutoff=Infinity){return researchPlayerState(p,cutoff).filter(e=>!e.payload?.requiresEvaluation&&(!e.critical||e.freshnessVerified===true))}
 function researchHint(p,cutoff=Infinity){const all=researchPlayerState(p,cutoff),ev=actionableResearchEvents(p,cutoff);if(!all.length)return '';const pending=all.filter(e=>e.payload?.requiresEvaluation).length;if(pending)return `${pending} Nachrichtenhinweis(e) zur Bewertung vorhanden`;const rejected=all.length-ev.length;if(!ev.length)return rejected?`${rejected} kritische Meldung(en) wegen ungeprüfter Ereignis-Aktualität ignoriert`:'';const latest=ev[ev.length-1],age=Math.round((Date.now()-Number(latest.sourcePublishedAt||latest.observedAt))/3600000),flags=[...new Set(ev.flatMap(x=>x.flags||[]))].slice(-4).join(', '),suffix=rejected?` · ${rejected} stale/unverifiziert ignoriert`:'';return flags?`${flags}${age<48?` · Cache ${age}h`:' · Cache veraltet'}${suffix}`:`${ev.length} Evidence-Event(s)${suffix}`}
 function updateResearchCacheStatus(){if(!els.researchCacheStatus)return;const e=loadResearchEvents();const players=new Set(e.map(x=>x.playerId||x.playerKey).filter(Boolean));els.researchCacheStatus.textContent=e.length?`${e.length} Evidence-Events · ${players.size} Spieler · append-only`:'Noch keine versionierte Evidence gespeichert.'}
-const WATCHER_FEED_URL='https://pitti-watcher.tim-muero.workers.dev/companion-feed';
+const WATCHER_FEED_URL=WATCHER_BASE_URL+'/news';
 const WATCHER_SYNC_META_KEY='v118_watcherFeedMeta';
 function watcherPayload(row){try{return JSON.parse(row?.payload_json||'{}')}catch{return{}}}
 function watcherEvidenceInput(row){
@@ -6157,14 +6157,25 @@ function watcherEvidenceInput(row){
   return{id:`watcher_${row.id}`,playerId:String(row.player_id||''),evidenceType:critical?'WATCHER_INJURY_STATE_CHANGE':'WATCHER_ROLE_STATE_CHANGE',sourceId:String(row.original_source||row.source||'Sleeper Player Data'),observedAt:observed,sourcePublishedAt:0,eventOccurredAt:critical?0:Number(row.occurred_at||0),currentStatusCorroboratedAt:critical?observed:0,thesisPath:String(row.thesis_link||'player_state'),sourceOriginality:'primary_platform_state',confidence:Number(row.confidence??.5),payload:{...payload,watcherEventId:row.id,watcherFeed:true,chronologyNote:critical?'Sleeper state observation only; not a source publication timestamp':null}};
 }
 async function syncWatcherFeed(){
-  if(!watcherFeedFlight)watcherFeedFlight=performWatcherFeedSync().finally(()=>{watcherFeedFlight=null;watcherNextAttempt=Date.now()+60000;});
+  if(!watcherFeedFlight)watcherFeedFlight=performWatcherFeedSync().finally(()=>{
+    watcherFeedFlight=null;
+    watcherNextAttempt=Date.now()+60000;
+    if(watcherReady&&!document.hidden)watcherPollTimer=setTimeout(pollVisibleWatcher,WATCHER_POLL_MS);
+  });
   return watcherFeedFlight;
 }
 let watcherFeedFlight,regularNewsDisplay,watcherNextAttempt=0;
+const WATCHER_POLL_MS=5*60*1000;
+let watcherPollTimer,watcherReady=false;
 function pollVisibleWatcher(){
-  if(document.hidden||watcherFeedFlight||Date.now()<watcherNextAttempt)return;
+  clearTimeout(watcherPollTimer);
+  if(!watcherReady||document.hidden||watcherFeedFlight)return;
   const last=regularNewsDisplay?.lastChecked;
-  if(last!=null&&Date.now()-last<=5*60*1000)return;
+  const wait=Math.max(watcherNextAttempt,last==null?0:last+WATCHER_POLL_MS)-Date.now();
+  if(wait>0){
+    watcherPollTimer=setTimeout(pollVisibleWatcher,Math.min(wait,WATCHER_POLL_MS));
+    return;
+  }
   void syncWatcherFeed();
 }
 const watcherNewsPresentation=(()=>{
@@ -7605,8 +7616,7 @@ if(els.seasonLiveStateStatus){els.seasonLiveStateStatus.className='notice';els.s
 if(els.rosterStatus)els.rosterStatus.textContent='Season-Modul gestartet · Live-Kader wird vorbereitet …';
 rehydrateDerivedExpertPanelsOnStartup();
 // Freshness is rendered after bootstrap settles; preserving this marker makes the physical canary diagnostic.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){regularNewsDisplay?.draw();pollVisibleWatcher();}});
-setInterval(pollVisibleWatcher,15*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)regularNewsDisplay?.draw();pollVisibleWatcher();});
 setInterval(()=>{if(!document.hidden)void refreshSeasonLiveRoster({trigger:'timer'});},SEASON_LIVE_RETRY_MS);
 setInterval(()=>{if(!document.hidden&&lastDraftContext?.players)void refreshSeasonRankings({auto:true,trigger:'timer'});},SEASON_RANKING_AUTO_MS);
 setInterval(()=>{if(!document.hidden&&lastDraftContext?.players)void refreshTradeValues({auto:true,trigger:'timer'});},SEASON_TRADE_VALUE_AUTO_MS);
@@ -7623,7 +7633,8 @@ try{
     // Roster authority always gets first network priority. Ranking/Watcher work starts only
     // after roster bootstrap has either succeeded or failed closed, avoiding mobile connection starvation.
     // Startup source lanes were awaited by bootstrap before its initial computation.
-    void syncWatcherFeed();
+    watcherReady=true;
+    if(!document.hidden)void syncWatcherFeed();
     return rosterResult;
   })();
 }catch(e){
