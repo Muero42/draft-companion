@@ -909,10 +909,21 @@ if(released){
                 must(gitBlobSha('tools/fixtures/current-flex-ci-seal.json')==='b24604f71168706b516b62f6ccde1fdaea67af65','current FLEX seal drift');
                 const preview=JSON.parse(text('tools/fixtures/current-position-ci-seal.json'));
                 must(preview.parent===released.positionPreview.parent&&JSON.stringify(preview.delta)===JSON.stringify(released.positionPreview.delta),'position preview anchor mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='1f80547c7e5d460a52985cfadcc668c6cd4391d7','position preview replay drift');
+                if(!released.ownedDefense)must(gitBlobSha('tools/usage-display-mobile.mjs')==='1f80547c7e5d460a52985cfadcc668c6cd4391d7','position preview replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=preview.controls[file];
                   must(overlay[file].current===pin.previous,'position preview predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.ownedDefense){
+                must(gitBlobSha('tools/fixtures/current-position-ci-seal.json')==='2051ffecde561ab25d2068150f832b4a704f1fb0','position preview seal drift');
+                const defense=JSON.parse(text('tools/fixtures/owned-defense-ci-seal.json'));
+                must(defense.parent===released.ownedDefense.parent&&JSON.stringify(defense.delta)===JSON.stringify(released.ownedDefense.delta),'defense preview anchor mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='e5ffb257b90224c623018954e41e7c4522035191','defense preview replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=defense.controls[file];
+                  must(overlay[file].current===pin.previous,'defense preview predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }
