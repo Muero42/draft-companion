@@ -30,9 +30,10 @@ const {default:worker}=await import('../_worker.js')
 const upstream=[]
 globalThis.fetch=async(url,options)=>{
   upstream.push(url)
-  if(options.method!=='GET'||options.credentials!=='omit'||options.redirect!=='error'||
-    Object.keys(options.headers).join()!=='accept'||!inputs.has(url))throw Error('unexpected upstream')
-  return Response.json(inputs.get(url))
+  assert.deepEqual(options,{headers:{accept:'application/json','accept-language':'en-US,en;q=0.9',
+    'user-agent':'Mozilla/5.0 (compatible; PITTI-Companion/11.8; +https://pages.dev)'},cf:{cacheTtl:900,cacheEverything:true}})
+  assert(inputs.has(url))
+  return Object.defineProperty(Response.json(inputs.get(url)),'url',{value:url})
 }
 const endpoint='/api/usage-scoreboard?season=2026&week=16'
 const run=(path,method='GET')=>worker.fetch(new Request(origin+path,{method}),{})
@@ -45,7 +46,9 @@ for(const change of [s=>s.week.number=15,s=>s.season.year=2025,s=>s.leagues[0].a
   const bad=structuredClone(original)
   change(bad.content.sbData)
   inputs.set(key16,bad)
-  assert.equal((await run(endpoint)).status,502)
+  const failed=await run(endpoint)
+  assert.equal(failed.status,502)
+  assert.equal((await failed.json()).phase,bad.content.sbData.events[0].week.number===15?'EVENT':'CONTEXT')
 }
 assert.equal(upstream.length,4)
 inputs.set(key16,original)
@@ -57,6 +60,24 @@ const bye=await (await run(endpoint.replace('week=16','week=14'))).json()
 assert.equal(bye.events.length,15)
 assert.deepEqual(bye.week.teamsOnBye.map(x=>x.abbreviation).sort(),['ARI','DAL'])
 assert.equal(upstream.length,6)
+const live=read(cdnDir+'preview-existing-context16.json','D2480D3924A779BB262F0C9F95E11946E9A7432896F5419BED485F8A7B446D84')
+const signature=events=>events.map(e=>[e.id,e.date,e.week.number,e.season.year,e.status.type.name,
+  e.competitions[0].status.type.completed,e.competitions[0].competitors.map(t=>t.team.abbreviation).sort()]).sort()
+assert.equal(live.sourceUrl,key16)
+assert.deepEqual(signature(pending.events),signature(live.events))
+const fixtureFetch=globalThis.fetch
+for(const [phase,status,url,headers] of [
+  ['FETCH',null],['HTTP',503],['ORIGIN',200,'https://foreign.invalid/private'],
+  ['SIZE',200,key16,{'content-length':'6000000'}],['JSON',200,key16]]){
+  globalThis.fetch=async()=>{
+    if(!status)throw Error('private')
+    return Object.defineProperty(new Response('private',{status,headers}),'url',{value:url})
+  }
+  const res=await run(endpoint)
+  assert.equal(res.status,502)
+  assert.deepEqual(await res.json(),{error:'USAGE_SCOREBOARD_UNAVAILABLE',phase,upstreamStatus:status})
+}
+globalThis.fetch=fixtureFetch
 upstream.length=0
 const {chromium}=createRequire(resolve('../PITTI-Codex/package.json'))('playwright')
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1']})

@@ -297,7 +297,8 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                           assert.equal(ref(root,usageRevision+':tools/usage-display-mobile.mjs'),'985c1d3b6a4f54c42ba2e3f3d7b1d28b8582bff3');
                           git(root,'merge-base','--is-ancestor',usageRevision,'HEAD');
                           const delta={'app.js':SCOREBOARD_APP,'_worker.js':'8d6225c8eacd923e0378042a90d0b1e45f45dad6'};
-                          const correction=normalizedBlob(read('_worker.js'))==='6c7ef23cf5c2915436bbc365af8dd6d6cc72eaa1';
+                          const aligned=normalizedBlob(read('_worker.js'))==='846d8be1eba7ae37b8f44e0415fd809f9e140683';
+                          const correction=aligned||normalizedBlob(read('_worker.js'))==='6c7ef23cf5c2915436bbc365af8dd6d6cc72eaa1';
                           const candidate=correction?'8c787942867ed77edbdc2ad93dcd971b7f9dd0a5':(ref(root,'HEAD')===usageRevision?'':'HEAD');
                           for(const [file,pin] of Object.entries(delta)){
                             assert.equal(ref(root,usageRevision+':'+file),route.runtimeBlobs[file]);
@@ -311,9 +312,20 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                             assert.equal(ref(root,candidate+':tools/usage-display-mobile.mjs'),'78b5338e928aa90e36ed7246ef437f5056b54764');
                             git(root,'merge-base','--is-ancestor',candidate,'HEAD');
                             const worker='6c7ef23cf5c2915436bbc365af8dd6d6cc72eaa1';
-                            assert.equal(ref(root,(ref(root,'HEAD')===candidate?'':'HEAD')+':_worker.js'),worker);
+                            const cdnRevision=aligned?'e8a84d547c590b8c2fdf2290091d2c7a813c803c':(ref(root,'HEAD')===candidate?'':'HEAD');
+                            assert.equal(ref(root,cdnRevision+':_worker.js'),worker);
                             route.cdnScoreboard={parent:candidate,worker};
                             route.runtimeBlobs['_worker.js']=worker;
+                            if(aligned){
+                              assert.equal(ref(root,cdnRevision+'^'),candidate);
+                              assert.equal(ref(root,cdnRevision+'^{tree}'),'8a43c8b96097a6e88ab42334b4c78b1ab69b9664');
+                              assert.equal(ref(root,cdnRevision+':tools/usage-display-mobile.mjs'),'67fd0ac61b430eab8c2397dd0c75f6963f4cca8b');
+                              git(root,'merge-base','--is-ancestor',cdnRevision,'HEAD');
+                              const pin='846d8be1eba7ae37b8f44e0415fd809f9e140683';
+                              assert.equal(ref(root,(ref(root,'HEAD')===cdnRevision?'':'HEAD')+':_worker.js'),pin);
+                              route.usageTransport={parent:cdnRevision,worker:pin};
+                              route.runtimeBlobs['_worker.js']=pin;
+                            }
                           }
                         }
                       }
