@@ -865,10 +865,21 @@ if(released){
                 must(gitBlobSha('tools/fixtures/outside-compare-ci-seal.json')==='feda8f62e0a481e28f50cacdb60f62523da0fc95','outside compare seal drift');
                 const form=JSON.parse(text('tools/fixtures/skill-form-ci-seal.json'));
                 must(form.parent===released.skillForm.parent&&JSON.stringify(form.delta)===JSON.stringify(released.skillForm.delta),'skill form anchor mismatch');
-                must(gitBlobSha('tools/usage-display-mobile.mjs')==='e8ac5f84ae2218a8bccb16551fca94ff35e91175','skill form replay drift');
+                if(!released.dstForm)must(gitBlobSha('tools/usage-display-mobile.mjs')==='e8ac5f84ae2218a8bccb16551fca94ff35e91175','skill form replay drift');
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=form.controls[file];
                   must(overlay[file].current===pin.previous,'skill form predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.dstForm){
+                must(gitBlobSha('tools/fixtures/skill-form-ci-seal.json')==='09a6397dd12f85c6640a805dd8247a18b6115f47','skill form seal drift');
+                const form=JSON.parse(text('tools/fixtures/dst-form-ci-seal.json'));
+                must(form.parent===released.dstForm.parent&&JSON.stringify(form.delta)===JSON.stringify(released.dstForm.delta),'DST form anchor mismatch');
+                must(gitBlobSha('tools/usage-display-mobile.mjs')==='8c93d249a5a451a79e3c9f5f1475f9b2c1eeb2fb','DST form replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=form.controls[file];
+                  must(overlay[file].current===pin.previous,'DST form predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }
