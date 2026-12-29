@@ -119,12 +119,49 @@ const profileExperts=[
   ['Sean Koerner','The Action Network','https://www.actionnetwork.com'],
   ['Kev Wheeler','Wheel Route FF','https://www.wheelrouteff.com/']
 ];
+// Canonical FantasyPros team links include the mascot for shared cities.
+const defenseProfiles={
+  ARI: ['Arizona Cardinals','arizona-defense'],
+  ATL: ['Atlanta Falcons','atlanta-defense'],
+  BAL: ['Baltimore Ravens','baltimore-defense'],
+  BUF: ['Buffalo Bills','buffalo-defense'],
+  CAR: ['Carolina Panthers','carolina-defense'],
+  CHI: ['Chicago Bears','chicago-defense'],
+  CIN: ['Cincinnati Bengals','cincinnati-defense'],
+  CLE: ['Cleveland Browns','cleveland-defense'],
+  DAL: ['Dallas Cowboys','dallas-defense'],
+  DEN: ['Denver Broncos','denver-defense'],
+  DET: ['Detroit Lions','detroit-defense'],
+  GB: ['Green Bay Packers','green-bay-defense'],
+  HOU: ['Houston Texans','houston-defense'],
+  IND: ['Indianapolis Colts','indianapolis-defense'],
+  JAX: ['Jacksonville Jaguars','jacksonville-defense'],
+  KC: ['Kansas City Chiefs','kansas-city-defense'],
+  LAC: ['Los Angeles Chargers','los-angeles-chargers-defense'],
+  LAR: ['Los Angeles Rams','los-angeles-rams-defense'],
+  LV: ['Las Vegas Raiders','las-vegas-defense'],
+  MIA: ['Miami Dolphins','miami-defense'],
+  MIN: ['Minnesota Vikings','minnesota-defense'],
+  NE: ['New England Patriots','new-england-defense'],
+  NO: ['New Orleans Saints','new-orleans-defense'],
+  NYG: ['New York Giants','new-york-giants-defense'],
+  NYJ: ['New York Jets','new-york-jets-defense'],
+  PHI: ['Philadelphia Eagles','philadelphia-defense'],
+  PIT: ['Pittsburgh Steelers','pittsburgh-defense'],
+  SEA: ['Seattle Seahawks','seattle-defense'],
+  SF: ['San Francisco 49ers','san-francisco-defense'],
+  TB: ['Tampa Bay Buccaneers','tampa-bay-defense'],
+  TEN: ['Tennessee Titans','tennessee-defense'],
+  WAS: ['Washington Commanders','washington-defense']
+};
 async function handleProfileRanks(request,url){
   if(request.method!=='GET')return json({error:'GET only'},405);
   const q=url.searchParams,name=q.get('name'),position=q.get('position'),season=q.get('season'),week=q.get('week');
-  if(q.size!==4||!name||name.length>70||!/^[A-Za-z][A-Za-z.'-]+(?: [A-Za-z][A-Za-z.'-]+)+$/.test(name)||
-    !/^(QB|RB|WR|TE)$/.test(position)||!/^20\d\d$/.test(season)||!/^([1-9]|1[0-8])$/.test(week))return json({error:'Invalid profile'},400);
-  const slug=name.toLowerCase().replace(/[.']/g,'').replaceAll(' ','-');
+  const dst=position==='DST',special=dst||position==='K',team=q.get('team');
+  const defense=dst&&Object.hasOwn(defenseProfiles,team)&&defenseProfiles[team];
+  if(q.size!==(dst?5:4)||!name||name.length>70||(dst?defense?.[0]!==name:!/^[A-Za-z][A-Za-z.'-]+(?: [A-Za-z][A-Za-z.'-]+)+$/.test(name))||
+    !/^(QB|RB|WR|TE|K|DST)$/.test(position)||!/^20\d\d$/.test(season)||!/^([1-9]|1[0-8])$/.test(week))return json({error:'Invalid profile'},400);
+  const slug=dst?defense[1]:name.toLowerCase().replace(/[.']/g,'').replaceAll(' ','-');
   const sourceUrl='https://www.fantasypros.com/nfl/rankings/'+slug+'.php';
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
   try{
@@ -137,21 +174,27 @@ async function handleProfileRanks(request,url){
     const [,fpId,label]=one(/fp-player-id="([1-9]\d*)" fp-player-name="([^"]+)" fp-player-sport="NFL"/g);
     const [,pos,club]=one(/<h2 class="player-bio-header_bio-team-position">([A-Z]+) - ([^<]+)(?:<span class="pc_skittles-[a-z-]+ injuryStatus">[^<>]+<\/span>\s*)?<\/h2>/g);
     check(label===name&&pos===position&&one(/<title>([^<]+)<\/title>/g)[1]===name+' Fantasy Football'+
-      (pos==='QB'?'':' Half PPR')+' Rankings | '+club.trim()+' | FantasyPros');
+      (pos==='QB'||special?'':' Half PPR')+' Rankings | '+club.trim()+' | FantasyPros');
+    if(special){
+      check(!dst||club.trim()===name);
+      check(one(/scoring:'(\w+)'/g)[1]==='STD');
+      for(const value of [pos,'Weekly'])check(html.includes('value="'+slug+'.php" selected="selected" >'+value+'</option>'));
+    }
     if(pos!=='QB')check(one(/<select aria-label="Change the displayed scoring"[^>]*>([\s\S]*?)<\/select>/g)[1]
-      .includes('value="'+slug+'.php" selected="selected" >Half PPR</option>'));
+      .includes('value="'+slug+'.php" selected="selected" >'+(special?'Standard':'Half PPR')+'</option>'));
     const nfl=JSON.parse(one(/FP\.navigationSettings = ([^\n]+);/g)[1]).sportSettings.NFL;
     check(nfl.seasonMode==='inseason'&&nfl.hasSeasonStarted===true&&nfl.hasSeasonEnded===false&&nfl.seasonWeek===Number(week));
     const [,outlook,teams,time]=one(/Week (\d+) Outlook\s*<\/h3>\s*<div class="player-bio-header_outlook-next-game">\s*<div class="player-bio-header_outlook-next-game-teams">([^]*?)<\/div>\s*<div>([^<]+)<\/div>/g);
+    if(dst)check(teams.replace(/\bJAC\b/g,'JAX').replace(/\bWSH\b/g,'WAS').includes('<b>'+team+'</b>'));
     const [,period,table]=one(/<table class="table table-bordered expert-ranks sort-table">\s*<caption class="hidden-aria">Expert Ranks \(Week (\d+)\)<\/caption>([\s\S]*?)<\/table>/g);
     const header='<thead><tr><th>Expert Name</th><th>Site Affiliation</th><th>RANK</th><th>vs. ECR</th><th>'+season+' Accuracy</th></tr></thead>';
     check(period===week&&outlook===week&&table.trim().startsWith(header));
     const body=table.trim().slice(header.length).trim();
-    const rows=[...body.matchAll(/<tr class=""><td><a href="([^"]*)">([^<>]+)<\/a><\/td><td><span>([^<>]+)<\/span><\/td><td>(?:(QB|RB|WR|TE) #([1-9]\d{0,2})|NR)<\/td><td>[^<>]*<\/td><td>(?:#[1-9]\d*|-)<\/td><\/tr>/g)];
+    const rows=[...body.matchAll(/<tr class=""><td><a href="([^"]*)">([^<>]+)<\/a><\/td><td><span>([^<>]+)<\/span><\/td><td>(?:(QB|RB|WR|TE|K|DST) #([1-9]\d{0,2})|NR)<\/td><td>[^<>]*<\/td><td>(?:#[1-9]\d*|-)<\/td><\/tr>/g)];
     check(rows.length&&'<tbody>'+rows.map(r=>r[0]).join('')+'</tbody>'===body);
     const seen=new Set(),ranks=[];
     for(const [,href,expert,site,p,rank] of rows){
-      check(!seen.has(expert)&&(!p||p===pos));
+      check(!seen.has(expert)&&(!p||p===pos)&&(!dst||!rank||Number(rank)<=32));
       seen.add(expert);
       if(rank&&profileExperts.some(([n,s,u])=>expert===n&&site===s&&href===u))ranks.push({expert,rank:Number(rank)});
     }
