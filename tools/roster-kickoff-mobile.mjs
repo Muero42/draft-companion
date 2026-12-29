@@ -19,6 +19,14 @@ const normal=read('../PITTI-W17-UsageCandidate-Package-20261228T061308Z/preview-
 let liveWeek=17,offline=false
 const {chromium}=createRequire(resolve('../PITTI-Codex/package.json'))('playwright')
 const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1']})
+const pkg='../PITTI-RosterKickoff-Package-20261229T1213Z/'
+const current=read(pkg+'league-current.json','F457F7F6DC5B1666368EF1E805486195EA0070BF0047F9C85D0187AF94CFBEB8')
+const directory=read(pkg+'preview-directory-current.json','A4AE40FA19EB23AC1A36661B021A81A083F4DC529E3A5AF8C2A2B24575EF0591')
+const preview=read(pkg+'preview-game-real17.json','AE7B24B11F1C25262B496DAF36E713DF48EBE9ABE4D75485543A3F1E8BE3044F')
+assert.equal(current.league_id,a.leagueId)
+assert.equal(current.settings.leg,16)
+let delayed=false,release
+const pending=new Promise(resolve=>{release=resolve})
 const errors=[],calls=[]
 try{
 const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'})
@@ -31,6 +39,12 @@ await page.route('**/*',async r=>{
  if(u.origin===origin&&RUNTIME_FILES.includes(f))return r.fulfill({path:base+f,contentType:f.endsWith('js')?'text/javascript':f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.css')?'text/css':'application/octet-stream'})
  if(u.origin===origin){
  calls.push(decodeURIComponent(p+u.search))
+ if(delayed&&p==='/api/season-players')return r.fulfill({json:directory})
+ if(delayed&&p==='/api/nfl-week-context'){
+   if(u.searchParams.get('week')!=='17')return r.abort()
+   await pending
+   return r.fulfill({json:preview})
+ }
  if(p==='/api/season-players')return r.fulfill({json:players})
  if(p==='/api/nfl-week-context'&&offline)return r.abort()
  if(p==='/api/nfl-week-context'&&u.searchParams.get('week')==='16')return r.fulfill({json:normal})
@@ -38,6 +52,7 @@ await page.route('**/*',async r=>{
  if(p==='/api/fantasypros')return r.fulfill({json:{players:[]}})
  }
  if(u.hostname==='api.sleeper.app'){
+ if(delayed&&p.endsWith('/'+a.leagueId))return r.fulfill({json:current,headers:{'access-control-allow-origin':'*'}})
  const json=p.endsWith('/state/nfl')?{season:'2026',season_type:'regular',week:liveWeek}:p.endsWith('/rosters')?rosters:p.endsWith('/users')?users:p.endsWith('/'+a.leagueId)?{...league,settings:{...league.settings,leg:liveWeek}}:[]
  return r.fulfill({json,headers:{'access-control-allow-origin':'*'}})}
  return r.abort()
@@ -81,5 +96,20 @@ await reopen(null)
 await page.waitForFunction(()=>[...document.querySelectorAll('.roster-kickoff')].some(e=>e.textContent.includes('läuft')))
 assert.match(await card('Pat Bryant').innerText(),/W16.*läuft/)
 console.log('390px W17, wrong week, expired, W16 final and simulated live PASS')
+// Real preview payloads. Simulate NFL week 17 arriving before the schedule.
+liveWeek=17
+delayed=true
+await page.clock.setFixedTime(new Date('2026-12-29T12:24:00Z'))
+await reopen(null)
+const compare=l('[data-season-direct-compare]')
+await compare.locator('summary').click()
+assert.equal(await card('Pat Bryant').innerText(),'Anstoß unbekannt')
+release()
+await page.waitForFunction(()=>document.querySelectorAll('.roster-kickoff').length===16&&
+ [...document.querySelectorAll('.roster-kickoff')].every(e=>e.textContent.includes('W17')))
+assert.match(await card('Pat Bryant').innerText(),/Mo.*02:20/)
+assert.match(await card('Christian Watson').innerText(),/Di.*02:15/)
+assert(await compare.evaluate(el=>el.open))
+console.log('Delayed preview schedule, 16/16 W17, comparison stays open PASS')
 assert.deepEqual(errors,[])
 }finally{await browser.close()}
