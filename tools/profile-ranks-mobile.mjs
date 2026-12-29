@@ -1,0 +1,107 @@
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {createRequire} from 'node:module'
+import {pathToFileURL} from 'node:url'
+import {resolve} from 'node:path'
+const {RUNTIME_FILES}=await import(pathToFileURL(resolve('tools/runtime-files.mjs')))
+const base='./',proof='../PITTI-W17-Scenario-20261228T062350Z/'
+function read(p,pin){const b=fs.readFileSync(p);assert.equal(createHash('sha256').update(b).digest('hex'),pin.toLowerCase());return p.endsWith('.json')?JSON.parse(b.toString().replace(/^\uFEFF/,'')):b}
+const a=read('../PITTI-W17-OwnerAnchor-20261227.json','182012B1EAC25158BC2B9DA51C6ABD66467B323EA81B171D05D4FEE0EE639236')
+const files={},raw={}
+for(const x of read(proof+'capture.json','2D3F59C01173AFF8F900043F9593F82E0B0D33C525AD9F22B21B3EC833CBAB60'))if(['league.json','rosters.json','directory.json','schedule.json'].includes(x.file))files[x.file]=read(proof+x.file,x.sha256)
+const league=files['league.json'],rosters=files['rosters.json'],directory=files['directory.json'],schedule=files['schedule.json']
+assert.equal(league.league_id,a.leagueId);assert.equal(league.settings.leg,16);assert.equal(a.rosterId,4);assert.equal(rosters.find(x=>x.roster_id===4).owner_id,a.userId)
+const origin='http://127.0.0.1:39125',now=Date.parse('2026-12-29T09:00Z')
+const {default:worker}=await import('../_worker.js')
+const run=(path,method='GET')=>worker.fetch(new Request(origin+path,{method}),{})
+
+const dir='../PITTI-W17-PlayerRank-20261229T0850Z/'
+read(dir+'W17-player-rank-comparison.json','68847338AF0D9FFC394B4DDEBA2F53E5B662893C552E3369A52BDC5A188ABF48')
+const players=read('../PITTI-W17-CloudEvidence-20261229T0431Z/directory.json','c588b42778fa07d9df706a2731ccbbeb0fe11d9474a374cb8938f80f0d3f4f71')
+const pages=new Map(read(dir+'capture.json','8B0B4857F346761EEDFE5B1FDE228B68C3EFFC31591F557CC4B0CF3D5722C797')
+  .map(r=>[r.url,{...r,body:read(dir+r.name+'.html',r.bodySha256)}]))
+let callsFP=0,transform=x=>x
+globalThis.fetch=async(url,options)=>{
+  callsFP++
+  assert.equal(options.redirect,'manual')
+  const r=pages.get(url)
+  assert(r)
+  return Object.defineProperty(new Response(transform(r.body.toString())),'url',{value:r.result.slice(4)})
+}
+const endpoint='/api/profile-ranks?season=2026&week=17&position=QB&name='
+const query=endpoint+'Trevor+Lawrence'
+assert.equal((await run(query,'POST')).status,405)
+assert.equal((await run(query+'&url=x')).status,400)
+assert.equal(callsFP,0)
+assert.equal((await run(query)).status,200)
+for(const bad of [query.replace('2026','2025'),query.replace('17','16'),query.replace('QB','RB'),endpoint+'Tyrone+Tracy'])assert.equal((await run(bad)).status,502)
+for(const [old,value] of [['fp-player-name="Trevor','fp-player-name="Other'],['QB #6</td><td>','RB #6</td><td>'],['Half PPR</option>','PPR</option>']]){
+  transform=x=>x.replaceAll(old,value)
+  assert.equal((await run(old.startsWith('Half')?endpoint.replace('QB','WR')+'Christian+Watson':query)).status,502)
+}
+transform=x=>x
+callsFP=0
+// Simulated current week and transport clock. No publication times inferred.
+const liveWeek=17
+const {chromium}=createRequire(resolve('../PITTI-Codex/package.json'))('playwright')
+const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--proxy-server=http://127.0.0.1:1']})
+const errors=[],calls=[]
+try{
+const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'})
+page.setDefaultTimeout(7500)
+page.on('pageerror',e=>errors.push(e.message))
+await page.clock.setFixedTime(new Date(now))
+await page.addInitScript(({leagueId,userId})=>{Object.defineProperty(navigator,'onLine',{get:()=>true});localStorage.setItem('v118_seasonLeagueId',leagueId);localStorage.setItem('v118_seasonUserId',userId)},{leagueId:a.leagueId,userId:a.userId})
+await page.route('**/*',async r=>{
+ const u=new URL(r.request().url()),p=u.pathname,f=p==='/'?'index.html':p.slice(1)
+ if(r.request().method()!=='GET'){errors.push('unexpected write');return r.abort()}
+
+ if(u.origin===origin&&p==='/api/profile-ranks'){
+   const clock=Date.now
+   let reply
+   try{Date.now=()=>now;reply=await run(p+u.search)}finally{Date.now=clock}
+   return r.fulfill({status:reply.status,json:await reply.json()})
+ }
+ if(u.origin===origin&&RUNTIME_FILES.includes(f))return r.fulfill({path:base+f,contentType:f.endsWith('js')?'text/javascript':f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.css')?'text/css':'application/octet-stream'})
+ if(u.origin===origin){
+ calls.push(decodeURIComponent(p+u.search))
+ if(p==='/api/season-players')return r.fulfill({json:players})
+ if(p==='/api/nfl-week-context'&&u.searchParams.get('week')==='17')return r.fulfill({json:{events:schedule.events,season:2026,week:17,sourceUrl:'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=2026&seasontype=2&week=17'}})
+ if(p==='/api/fantasypros')return r.fulfill({json:{players:[]}})
+ }
+ if(u.hostname==='api.sleeper.app'){
+ const json=p.endsWith('/state/nfl')?{season:'2026',season_type:'regular',week:liveWeek}:p.endsWith('/rosters')?rosters:p.endsWith('/users')?rosters.map(x=>({user_id:x.owner_id,display_name:x.owner_id===a.userId?a.displayName:'Fixture '+x.roster_id})):p.endsWith('/'+a.leagueId)?{...league,settings:{...league.settings,leg:liveWeek}}:[]
+ return r.fulfill({json,headers:{'access-control-allow-origin':'*'}})}
+ return r.abort()
+})
+await page.goto(origin)
+const l=s=>page.locator(s),tab=x=>l('[data-workspace-target="'+x+'"]').click()
+await tab('roster')
+const c=l('[data-season-direct-compare]'),w=c.locator('[data-compare-week]'),out=c.locator('[data-compare-output]')
+await c.locator('summary').click()
+
+await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pitti.game-context.v1.current'))?.games?.length===16)
+const btn=c.locator('[data-profile-load]'),result=c.locator('[data-profile-result]')
+assert.equal(await btn.count(),1)
+for(const [id,ranks] of [['7523',[6,5,10]],['13269',[9,11,14]],['8167',[6,8,5]],['12501',[5,5,6]],['4147',[29,34,36]],['6786',[38,3,null]]]){
+ const before=callsFP
+ await c.locator('[data-compare-a]').selectOption(id)
+ assert.equal(await result.innerText(),'')
+ assert.equal(callsFP,before)
+ await btn.click()
+ await page.waitForFunction(()=>!document.querySelector('[data-profile-load]').disabled)
+ const text=await result.innerText()
+ console.log(text)
+ assert.equal(callsFP,before+1)
+ const player=players.players[id]
+ assert(text.includes(player.full_name))
+ for(const [i,name] of ['Dalton Del Don','Ryan Weisse','Pat Fitzmaurice'].entries()){
+   if(ranks[i])assert(text.includes(name+' '+player.position+' #'+ranks[i]))
+   else assert(!text.includes(name))
+ }
+ assert(await result.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.getBoundingClientRect().right<=390))
+}
+assert.deepEqual(errors,[])
+console.log('390px offline profile ranks PASS')
+}finally{await browser.close()}

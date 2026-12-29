@@ -78,6 +78,7 @@ const public266Delta={
   'weekly-evidence-v2.js':'c7ade172628d76f8db8d48961f30fa1e1aa93257'
 };
 export const ROSTER265_HEAD='c64d8abcde448fa1db6693b1c6c47056d71cb24e';
+const PROFILE_APP='a7892bdcebb7f8af14c42153bcb969d262d3e72a';
 const NEWS5_APP='7a503bd3f008f9a1b2b182fa1603b328239f494c';
 const HARD_ROCK_APP='5f66e39882141e88d2164681ba6e94c880c248c8';
 const KICKER_DIRECT_APP='7cfce97312beaa7ab3cb84eab8e24ea67a6d5ae8';
@@ -146,10 +147,11 @@ export const NEWS_HEAD='a687a0e614e8762e43affb8329b9e310d569c316';
 const NEWS_APP='b683cd3881d707b614f5dd944747ad8a5623efea';
 export const STATUS_HEAD='86985dcaa538a68a91399f88bfa4483e658fee94';
 const STATUS_APP='94e9453076943212ade2d974637ec3b3f84a2a8c';
-export const isValidationBlob=blob=>blob===NEWS5_APP||blob===HARD_ROCK_APP||blob===KICKER_DIRECT_APP||blob===OWNED_DEFENSE_APP||blob===CURRENT_POSITION_APP||blob===CURRENT_FLEX_APP||blob===FLEX_COMPARE_APP||blob===DST_FORM_APP||blob===SKILL_FORM_APP||blob===OUTSIDE_APP||blob===QB_FORM_APP||(blob===POSITION_APP||blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
+export const isValidationBlob=blob=>blob===PROFILE_APP||blob===NEWS5_APP||blob===HARD_ROCK_APP||blob===KICKER_DIRECT_APP||blob===OWNED_DEFENSE_APP||blob===CURRENT_POSITION_APP||blob===CURRENT_FLEX_APP||blob===FLEX_COMPARE_APP||blob===DST_FORM_APP||blob===SKILL_FORM_APP||blob===OUTSIDE_APP||blob===QB_FORM_APP||(blob===POSITION_APP||blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
 export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
   const actualApp=normalizedBlob(read('app.js'));
-  const news5Parent=actualApp===NEWS5_APP?'4d5e69d96d8ea81a5361c9f70aef5332579c4a7a':null;
+  const profileParent=actualApp===PROFILE_APP?'7c08bbc0b5672cf6465abfdf94dfe335ef2bc38f':null;
+  const news5Parent=profileParent||actualApp===NEWS5_APP?'4d5e69d96d8ea81a5361c9f70aef5332579c4a7a':null;
   const weatherParent=news5Parent||actualApp===HARD_ROCK_APP?'986b07e8928f56cdaf806f079deb9f1d4c8b4f1d':null;
   const kickerDirectParent=weatherParent||actualApp===KICKER_DIRECT_APP?'c6a5aaa5ad69f4c6b4ba50a1a180e55020187bf2':null;
   const defenseParent=kickerDirectParent||actualApp===OWNED_DEFENSE_APP?'15185060c8a89463d4d675fd4765ad30ff5c40bc':null;
@@ -452,10 +454,21 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                                                       const delta={'app.js':NEWS5_APP};
                                                       for(const [file,pin] of Object.entries(delta)){
                                                         assert.equal(ref(root,news5Parent+':'+file),route.runtimeBlobs[file]);
-                                                        assert.equal(ref(root,(ref(root,'HEAD')===news5Parent?'':'HEAD')+':'+file),pin);
+                                                        assert.equal(ref(root,(profileParent??(ref(root,'HEAD')===news5Parent?'':'HEAD'))+':'+file),pin);
                                                       }
                                                       route.news5={parent:news5Parent,delta};
                                                       Object.assign(route.runtimeBlobs,delta);
+                                                    if(profileParent){
+                                                      assert.equal(ref(root,profileParent+'^{tree}'),'2cfa3a14aa24595b77219fd68adacb3e94c8e5b3');
+                                                      git(root,'merge-base','--is-ancestor',profileParent,'HEAD');
+                                                      const delta={"app.js":"a7892bdcebb7f8af14c42153bcb969d262d3e72a","_worker.js":"b3bd1049f01f402969c047e19103632ce74cc788"};
+                                                      for(const [file,pin] of Object.entries(delta)){
+                                                        assert.equal(ref(root,profileParent+':'+file),route.runtimeBlobs[file]);
+                                                        assert.equal(ref(root,(ref(root,'HEAD')===profileParent?'':'HEAD')+':'+file),pin);
+                                                      }
+                                                      route.profileRanks={parent:profileParent,delta};
+                                                      Object.assign(route.runtimeBlobs,delta);
+                                                    }
                                                     }
                                                   }
                                                 }
