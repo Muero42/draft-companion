@@ -908,7 +908,7 @@ function seasonDirectCompareHtml(rows,season){
   const extra=outside?'<optgroup label="Nicht im Ligakader"><option selected value="'+outside.p.id+'">'+esc(outside.p.name+' (ohne Kader)')+'</option></optgroup>':'';
   const selectedWeek=plan.week;
   const model=seasonDirectCompare(seasonDisplayContext(season),usable.concat(ownK).find(x=>String(x.p.id)===picks[0]),outside||usable.find(x=>String(x.p.id)===picks[1]),selectedWeek);
-  return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><p data-plan-label>'+esc(seasonPlanLabel(plan))+'</p><label>Planungswoche für Vergleich, Waiver und Trade<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><small>Nach Wechsel „Entscheidungen berechnen“ wählen.</small><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+extra+'</select></label></div><label>Spieler 2 außerhalb der Ligakader suchen<input type="search" data-outside-search placeholder="Name, z. B. Rattler" autocomplete="off"><small role="status"></small></label><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div><label>FantasyPros · laufende Woche<select data-profile-side><option value="a">Spieler 1</option><option value="b">Spieler 2</option></select></label><button type="button" class="secondary" data-profile-load>Einzelränge prüfen</button><div role="status" data-profile-result></div><button type="button" class="secondary" data-usage-load>Einsätze der Vorwochen laden</button><div role="status" data-usage-result></div><button type="button" class="secondary" data-std-load hidden>QB-Positionsränge (STD) laden</button><div role="status" data-std-result></div></details>';
+  return '<details class="notice" data-season-direct-compare'+(saved.open?' open':'')+'><summary><b>Zwei Spieler vergleichen</b></summary><p data-plan-label>'+esc(seasonPlanLabel(plan))+'</p><label>Planungswoche für Vergleich, Waiver und Trade<select data-compare-week>'+weeks.map(n=>'<option'+(n===selectedWeek?' selected':'')+' value="'+n+'">Woche '+n+'</option>').join('')+'</select></label><small>Nach Wechsel „Entscheidungen berechnen“ wählen.</small><div class="two"><label>Spieler 1<select data-compare-a>'+opts(0)+'</select></label><label>Spieler 2<select data-compare-b>'+opts(1)+extra+'</select></label></div><label>Spieler 2 außerhalb der Ligakader suchen<input type="search" data-outside-search placeholder="Name, z. B. Rattler" autocomplete="off"><small role="status"></small></label><div role="status" data-compare-output>'+seasonDirectCompareResultHtml(model)+'</div><label>FantasyPros · laufende Woche<select data-profile-side><option value="a">Spieler 1</option><option value="b">Spieler 2</option></select></label><button type="button" class="secondary" data-profile-load>Einzelränge prüfen</button><div role="status" data-profile-result></div><button type="button" class="secondary" data-flex-ranks hidden>FLEX-Ränge vergleichen</button><div role="status" data-flex-rank-result></div><button type="button" class="secondary" data-usage-load>Einsätze der Vorwochen laden</button><div role="status" data-usage-result></div><button type="button" class="secondary" data-std-load hidden>QB-Positionsränge (STD) laden</button><div role="status" data-std-result></div></details>';
 }
 function seasonDirectCompareResultHtml(model){
   if(model.kicker)return '<p><b>'+esc(model.title)+'</b></p><div>'+esc(model.kicker)+' ist nicht im Ligakader. Erwerbbarkeit in Sleeper pr\u00fcfen.</div>'+
@@ -977,11 +977,72 @@ async function compareProfile(root,c,week){
   finally{button.disabled=false}
 }
 
+async function compareFlexRanks(root,c,a,b,week){
+  const btn=root.querySelector('[data-flex-ranks]'),out=btn.nextElementSibling;
+  if(btn.disabled)return;
+  const token=out.flexToken={},active=()=>root.isConnected&&c===lastDraftContext&&out.flexToken===token;
+  const missing='FLEX-Ränge nicht verfügbar. Beide Spieler und ihre Spiele müssen für die laufende Woche bestätigt sein.';
+  function context(){
+    const d=seasonDisplayContext(c.season),s=c.season;
+    const pair=[a,b].map((id,i)=>c.seasonRows.find(x=>x.p.id===id)||(i&&compareOutsidePool(c,week).find(x=>x.p.id===id)));
+    if(!d.live||!d.valid||s.current_nfl_week!==week||week!==d.context.week||a===b||!seasonRosterAuthority(c.seasonRows,s,s.roster_id)||
+      !pair.every(x=>x&&['RB','WR','TE'].includes(x.p.pos))||!publicPairIdentity(...pair,week,c)||
+      !s.league.roster_positions.some(slot=>['FLEX','WRRB_FLEX'].includes(slot)&&pair.every(x=>seasonSlotEligible(slot,x.p.pos))))return;
+    let until=Math.min(d.snapshot.expiresAt,s.player_directory.fetchedAt+21600000);
+    if(!(until>d.now)||pair.some(({p})=>Object.values(c.players).filter(x=>x?.position===p.pos&&
+      x.full_name===p.name&&seasonDstTeam(x.team)===seasonDstTeam(p.team)).length!==1))return;
+    const players=pair.map(({p})=>{
+      const team=seasonDstTeam(p.team),game=d.api.contextForTeam(d.snapshot,team,d.now);
+      if(game.status!=='VERIFIED'||game.gameState!=='PREGAME'||game.flexScheduled!==true||game.locked!==false)return null;
+      until=Math.min(until,game.expiresAt,Date.parse(game.kickoffAt));
+      return {name:p.name,pos:p.pos,team,home:game.home,opponent:game.opponent,kickoff:game.kickoffAt};
+    });
+    if(players.every(Boolean)&&until>d.now)return {players,until,season:String(d.context.season)};
+  }
+  btn.disabled=true;
+  try{
+    out.textContent=missing;
+    const start=context();
+    if(!start)return;
+    const {season,players}=start;
+    const query=new URLSearchParams({season,week,a:players[0].name,b:players[1].name});
+    out.textContent='FLEX-Ränge werden geprüft …';
+    const res=await fetch('/api/flex-ranks?'+query,{cache:'no-store',credentials:'omit',redirect:'error'});
+    const data=res.ok?await res.json():null,end=context();
+    if(!active())return;
+    if(!end||end.season!==season||JSON.stringify(end.players)!==JSON.stringify(players)||data?.season!==season||
+      data.week!==String(week)||!Number.isSafeInteger(data.observedAt)||Math.abs(Date.now()-data.observedAt)>300000){
+      out.textContent=missing;return;
+    }
+    const lines=data.sources.map(({expert,date,rows})=>{
+      const ranks=players.map(p=>{
+        const hits=rows.filter(x=>x.name===p.name),r=hits[0];
+        const valid=hits.length===1&&r.pos===p.pos&&seasonDstTeam(r.team)===p.team&&r.home===p.home&&
+          seasonDstTeam(r.opponent)===p.opponent&&Number.isSafeInteger(r.rank)&&r.rank>0;
+        return p.name+' '+(valid?'#'+r.rank:'nicht verfügbar');
+      });
+      return '<p><b>'+esc(expert)+'</b>'+esc(date?' · '+date:'')+'<br>'+ranks.map(esc).join('<br>')+'</p>';
+    });
+    out.innerHTML='<b>FantasyPros · FLEX Half-PPR · W'+week+'</b>'+lines.join('')+'Keine Einsatzbestätigung, Gewichtung oder Startempfehlung.';
+    setTimeout(()=>{if(active())out.textContent=missing},Math.max(0,Math.min(end.until-Date.now(),300000)));
+  }catch{if(active())out.textContent=missing}
+  finally{btn.disabled=false}
+}
+
 async function seasonDirectCompareHandle(event){
   if(event.target.matches?.('[data-outside-search]'))return;
   const root=event.target.closest?.('[data-season-direct-compare]'),c=lastDraftContext;
   if(!root||!c?.seasonRows)return;
   const a=root.querySelector('[data-compare-a]').value,b=root.querySelector('[data-compare-b]').value,week=Number(root.querySelector('[data-compare-week]').value);
+  if(event.type==='click'&&event.target.matches?.('[data-flex-ranks]'))return compareFlexRanks(root,c,a,b,week);
+  const rankButton=root.querySelector('[data-flex-ranks]');
+  if(rankButton&&(event.type==='change'||event.type==='toggle')){
+    rankButton.hidden=week!==seasonEvidenceContext(c.season).week||a===b||![a,b].every(id=>['RB','WR','TE'].includes(c.players?.[id]?.position));
+    if(event.type==='change'&&!event.target.matches?.('[data-profile-side]')){
+      rankButton.nextElementSibling.flexToken=null;
+      rankButton.nextElementSibling.textContent='';
+    }
+  }
   if(event.type==='click'&&event.target.matches?.('[data-profile-load]'))return compareProfile(root,c,week);
   if(event.type==='change'){
     const result=root.querySelector('[data-profile-result]');

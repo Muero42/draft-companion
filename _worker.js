@@ -14,6 +14,7 @@ export default {
     if(url.pathname==='/api/expert-ranking') return handleExpertRanking(request,url);
     if(url.pathname==='/api/boone-trade-values') return handleBooneTradeValues(request,url);
     if(url.pathname==='/api/public-position')return handlePublicPosition(request,url);
+    if(url.pathname==='/api/flex-ranks')return handleFlexRanks(request,url);
     if(url.pathname==='/api/profile-ranks')return handleProfileRanks(request,url);
     if(url.pathname==='/api/weekly-public-evidence')return handleWeeklyPublicEvidence(request,url);
     if(url.pathname==='/api/usage-scoreboard')return handleUsageScoreboard(request,url);
@@ -111,6 +112,62 @@ async function handlePublicPosition(request,url){
 }
 
 // Exact directory triples. The public table has no expert IDs.
+const flexRankExperts=[
+  ['dalton-del-don',285,'Dalton Del Don','The Deep Shot'],
+  ['pat-fitzmaurice',22,'Pat Fitzmaurice','FantasyPros'],
+  ['ryan-weisse',3585,'Ryan Weisse','Club Fantasy FFL']
+];
+function publishedFlex(html,route,id,expert,site,season,week,names){
+  const check=ok=>{if(!ok)throw Error('Unverified FLEX')};
+  const one=(re,text=html)=>{const hits=[...text.matchAll(re)];check(hits.length===1);return hits[0][1]};
+  check(one(/experts\.php\?expert=(\d+)/g)===String(id)&&one(/<h1>(.*?)<\/h1>/g)===expert+' - '+site);
+  check(one(/<meta name="description" content="([^"]+)"/g)==='View Half PPR rankings from '+expert+' ('+site+') with a week '+week+' outlook.');
+  const base=route+'year='+season+'&week='+week+'&position=FLX';
+  const options=[...html.matchAll(/<option value="([^"]+)" selected="selected">([^<]+)<\/option>/g)];
+  check(options.length===2&&options[0][1]===base+'&type=weekly&scoring=HALF'&&options[0][2]==='Half PPR Scoring'&&
+    options[1][1]===base+'&scoring=HALF'&&options[1][2]==='Week '+week);
+  const heading=one(/<h2>(.*?)<\/h2>/g),prefix=season+' FLEX Half Point PPR Rankings - ';
+  const date=heading.slice(prefix.length),stamp=Date.parse(date+' 00:00:00 GMT');
+  check(heading.startsWith(prefix)&&/^[A-Z][a-z]{2} [1-9]\d?, \d{4}$/.test(date)&&Number.isFinite(stamp)&&
+    new Date(stamp).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})===date&&
+    stamp>=Date.UTC(+season,7,1)&&stamp<Date.UTC(+season+1,1,1)&&stamp<=Date.now());
+  const table=one(/<table\b[^>]* id="data"[^>]*>([\s\S]*?)<\/table>/g);
+  check([...table.matchAll(/<th\b[^>]*>(.*?)<\/th>/g)].map(m=>m[1]).join('|')==='Rank|Player|Pos|Team|Opp|ECR&#153;|vs. ECR');
+  const body=one(/<tbody>([\s\S]*?)<\/tbody>/g,table),seen=new Set(),rows=[];
+  const rest=body.replace(/<tr([^>]*)>([\s\S]*?)<\/tr>/g,(_,attr,tr)=>{
+    if(attr===' class="tier-row" data-static-row'&&/^<td>Tier \d+<\/td><td class="tier-filler" colspan="6">&nbsp;<\/td>$/.test(tr.trim()))return '';
+    const cells=[];
+    check(!attr&&!tr.replace(/<td(?: class="(?:center|player-label)")?>(.*?)<\/td>/g,(_,v)=>{cells.push(v.trim());return ''}).trim());
+    const [rank,link,pos,team,matchup]=cells;
+    const player=link?.match(/^<a class="fp-player-link fp-id-([1-9]\d*)" fp-player-name="([^"<>]+)" href="\/nfl\/players\/[\w.-]+\.php">\2<\/a>$/);
+    const game=matchup?.match(/^(at|vs\.)\s+([A-Z]{2,3})$/);
+    check(cells.length===7&&rank===String(seen.size+1)&&player&&!seen.has(player[1])&&/^(RB|WR|TE)$/.test(pos)&&/^[A-Z]{2,3}$/.test(team)&&game);
+    seen.add(player[1]);
+    if(names.includes(player[2]))rows.push({name:player[2],pos,team,home:game[1]==='vs.',opponent:game[2],rank:Number(rank)});
+    return '';
+  });
+  check(!rest.trim()&&seen.size>0);
+  return {expert,date,rows};
+}
+async function handleFlexRanks(request,url){
+  if(request.method!=='GET')return json({error:'GET only'},405);
+  const q=url.searchParams,season=q.get('season'),week=q.get('week'),names=[q.get('a'),q.get('b')];
+  if(q.size!==4||!/^20\d\d$/.test(season)||!/^([1-9]|1[0-8])$/.test(week)||names[0]===names[1]||
+    names.some(n=>!n||n.length>70||!/^[\p{L} .'-]+$/u.test(n)))return json({error:'Invalid FLEX pair'},400);
+  const sources=await Promise.all(flexRankExperts.map(async([slug,id,expert,site])=>{
+    const route='/nfl/rankings/'+slug+'.php?';
+    const target='https://www.fantasypros.com'+route+'position=FLX&scoring=HALF&type=weekly&week='+week+'&year='+season;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+    try{
+      const res=await fetch(target,{redirect:'manual',signal:controller.signal,headers:{accept:'text/html'}});
+      if(res.status!==200||res.redirected||res.url!==target)throw Error('FLEX source');
+      return publishedFlex(await boundedText(res,1500000),route,id,expert,site,season,week,names);
+    }catch{return {expert,date:null,rows:[]}}
+    finally{clearTimeout(timer)}
+  }));
+  return json({season,week,sources,observedAt:Date.now()});
+}
+
 const profileExperts=[
   ['Dalton Del Don','The Deep Shot','https://www.thedeepshot.com/'],
   ['Ryan Weisse','Club Fantasy FFL','https://clubfantasyffl.com/'],
