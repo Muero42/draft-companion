@@ -1027,6 +1027,17 @@ if(released){
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }
+              if(released.rbHistory){
+                must(gitBlobSha('tools/fixtures/wr-opponents-ci-seal.json')==='7c6a564618dac4b7619ca94df8ce57f21bb208c5','WR seal drift');
+                const rb=JSON.parse(text('tools/fixtures/rb-opponents-ci-seal.json'));
+                must(rb.parent===released.rbHistory.parent&&JSON.stringify(rb.delta)===JSON.stringify(released.rbHistory.delta),'RB history anchor mismatch');
+                must(gitBlobSha('tools/rb-opponents-mobile.mjs')==='471ad411c409b8348b700364f0b09fd3e32ebadc','RB history replay drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
+                  const pin=rb.controls[file];
+                  must(overlay[file].current===pin.previous,'RB history predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
               // Only the synthetic inputs change. Preserve the original test pins.
               must(seal.integrity['tools/season-rc4223-persistence-lock-regression.mjs']==='52227a1e35ad3c88e50433fb11d7d4683f7a5533'&&!Object.hasOwn(overlay,'tools/season-rc4223-persistence-lock-regression.mjs'),'identity fixture predecessor drift');
               overlay['tools/season-rc4223-persistence-lock-regression.mjs']={previous:seal.integrity['tools/season-rc4223-persistence-lock-regression.mjs'],current:'89bed0d8a6b854e1969a603ea6e5d589d8126c08'};
