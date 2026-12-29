@@ -11,11 +11,13 @@ assert.ok(a.includes("if(els.autoRefresh?.checked)"),'Season startup must tolera
 assert.ok(a.includes("['TE',els.tePanel]])if(el)el.onchange"),'Season startup must tolerate removed Draft position-panel DOM');
 await import('./season-automatic-refresh-contract.mjs');
 const rosterBoot=a.indexOf('const rosterResult=await bootstrapSeasonWorkspace();');
-const watcherBoot=a.indexOf('void syncWatcherFeed();',rosterBoot);
+const watcherBoot=a.indexOf('watcherReady=true;\n    if(!document.hidden)void syncWatcherFeed();',rosterBoot);
 assert.ok(rosterBoot>=0&&watcherBoot>rosterBoot,'roster must receive startup network priority before ranking/watcher work');
 assert.ok(a.includes('SEASON_RANKING_AUTO_MS=3*60*60*1000'),'3h ranking freshness policy missing');
-assert.ok(a.includes("setInterval(pollVisibleWatcher,15*60*1000)"),'watcher cadence missing');
-assert.match(a,/function pollVisibleWatcher\(\)\{\s*if\(document.hidden\|\|watcherFeedFlight\|\|Date.now\(\)<watcherNextAttempt\)return;[^}]*void syncWatcherFeed\(\);/);
+assert.ok(a.includes("const WATCHER_POLL_MS=5*60*1000;"),'watcher cadence missing');
+assert.ok(a.includes('if(!watcherReady||document.hidden||watcherFeedFlight)return;'));
+assert.ok(a.includes('if(watcherReady&&!document.hidden)watcherPollTimer=setTimeout(pollVisibleWatcher,WATCHER_POLL_MS);'));
+assert.match(a,/function pollVisibleWatcher\(\)\{[\s\S]*?void syncWatcherFeed\(\);\n\}/);
 for(const t of ["'Season-Identität',6000","'Sleeper Kader',7000",'setTimeout(()=>controller.abort(),15000)'])assert(a.includes(t),'timeout missing '+t);
 assert(a.includes("e?.name==='AbortError'")&&a.includes('clearTimeout(timer)'),'abort cleanup missing');
 const ss=a.indexOf('function sanitizeResearchEvents('),se=a.indexOf('\nfunction loadResearchEvents',ss);assert(ss>=0&&se>ss);

@@ -351,7 +351,7 @@ if(released){
             must(overlay[file].current===next.files[file].previous,'news predecessor mismatch: '+file);
             overlay[file]={...overlay[file],current:next.files[file].current};
           }
-          must(gitBlobSha('tools/season-interaction-e2e-gate.mjs')==='25789e798f0eaa896ac000639f6c5e1338b0bd41','news gate drift');
+          must((released?.news5?overlay['tools/season-interaction-e2e-gate.mjs'].current:gitBlobSha('tools/season-interaction-e2e-gate.mjs'))==='25789e798f0eaa896ac000639f6c5e1338b0bd41','news gate drift');
           must(gitBlobSha('tools/local-news/verify.mjs')==='be7d83e0e76925078f5a733249fc717a2b939462','news verifier drift');
           const testBindingFile='tools/fixtures/news-browser-test-control-seal.json';
           const originalGuard=overlay['tools/pitti_guardrail_check.mjs'].current;
@@ -946,6 +946,18 @@ if(released){
                 for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs']){
                   const pin=weather.controls[file];
                   must(overlay[file].current===pin.previous,'weather predecessor drift: '+file);
+                  overlay[file]={...overlay[file],current:pin.current};
+                }
+              }
+              if(released.news5){
+                must(gitBlobSha('tools/fixtures/hard-rock-ci-seal.json')==='12a7763fe90369a491bfd6f010c4ad76e2104fba','weather seal drift');
+                const news=JSON.parse(text('tools/fixtures/news5-ci-seal.json'));
+                must(news.parent===released.news5.parent&&JSON.stringify(news.delta)===JSON.stringify(released.news5.delta),'news anchor mismatch');
+                must(gitBlobSha('tools/news5-mobile.mjs')==='a4920a657b7bb15d449fd067a4f9fb4901d879a0','news replay drift');
+                must(gitBlobSha('tools/season-interaction-e2e-gate.mjs')==='bb53be2d2a243dd80aaef1ffdae51f4b4f8c855c','poll gate drift');
+                for(const file of ['tools/companion-preview-runtime-receipt.mjs','tools/pitti_guardrail_check.mjs','tools/season-interaction-e2e-gate.mjs']){
+                  const pin=news.controls[file];
+                  must(overlay[file].current===pin.previous,'news predecessor drift: '+file);
                   overlay[file]={...overlay[file],current:pin.current};
                 }
               }
