@@ -723,35 +723,48 @@ async function publicPositionClick(event){
 }
 
 // Reconcile individual production against the same game's team row before reporting a WR total.
-function recentWrHistory(season,week,defense,g,stats,directory,now){
+function recentWrHistory(season,week,defense,g,stats,directory,now,rbMode=false){
   if(!g||g.label)return g?.label||'Spiel unklar';
   const offense=g.opponent,missing=offense+' · Daten unvollständig';
   if(!Array.isArray(stats))return missing;
-  const keys=['rec_tgt','rec','rec_yd','rec_td','pass_att'];
+  const keys=rbMode?['rush_att','rush_yd','rush_td','rec_tgt','rec','rec_yd','rec_td']:['rec_tgt','rec','rec_yd','rec_td','pass_att'];
   const teamId='TEAM_'+offense,team=stats.find(r=>r?.player_id===teamId);
   if(!team?.game_id||team.player?.position!=='TEAM')return missing;
   const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(Date.parse(g.date));
   const involved=stats.filter(r=>r?.team===offense&&keys.some(k=>r.stats?.[k]!=null));
-  const wr=[],qb=[],ids=new Set();
+  const wr=[],rb=[],qb=[],ids=new Set();
   for(const r of involved){
     const id=r.player_id,p=id===teamId?r.player:directory[id],v=r.stats;
     if(!p||p.team!==offense||r.player?.team!==offense||r.player.position!==p.position||
       r.game_id!==team.game_id||r.date!==date||r.opponent!==defense||r.week!==week||
       r.season!==String(season)||r.season_type!=='regular'||r.sport!=='nfl'||r.category!=='stat'||
       r.company!=='sportradar'||v.gp!==1||!Number.isSafeInteger(r.updated_at)||r.updated_at<Date.parse(g.date)||r.updated_at>now||
-      ids.has(id)||keys.some(k=>v[k]!=null&&(!Number.isSafeInteger(v[k])||(k!=='rec_yd'&&v[k]<0)))||
-      v.rec>v.rec_tgt||v.rec_td>v.rec)return missing;
+      ids.has(id)||keys.some(k=>v[k]!=null&&(!Number.isSafeInteger(v[k])||(k!=='rec_yd'&&k!=='rush_yd'&&v[k]<0)))||
+      v.rec>v.rec_tgt||v.rec_td>v.rec||(rbMode&&v.rush_td>v.rush_att))return missing;
     ids.add(id);
     if(id===teamId)continue;
     if(!/^\d+$/.test(id)||p.player_id!==id||!p.position||!p.first_name||!p.last_name||
       r.player.first_name!==p.first_name||r.player.last_name!==p.last_name)return missing;
+    if(rbMode&&p.position==='RB')rb.push({name:p.last_name,stats:v});
     if(p.position==='WR'&&v.rec_tgt>0)wr.push({name:p.last_name,stats:v});
     if(p.position==='QB'&&v.pass_att>0)qb.push(p.last_name+' '+v.pass_att);
   }
-  if(!ids.has(teamId)||!wr.length||stats.filter(r=>ids.has(r?.player_id)).length!==ids.size)return missing;
+  if(!ids.has(teamId)||!(rbMode?rb:wr).length||stats.filter(r=>ids.has(r?.player_id)).length!==ids.size)return missing;
   // Sparse fields are usable only if the reported team total independently balances.
   const people=involved.filter(r=>r!==team);
   const sum=(rows,k)=>rows.reduce((n,r)=>r.stats[k]==null?n:n+r.stats[k],0);
+  if(rbMode){
+    // Reconcile all positions first. Only backs contribute to the displayed split.
+    const balanced=k=>team.stats[k]!=null&&sum(people,k)===team.stats[k];
+    const value=k=>balanced(k)&&rb.some(r=>r.stats[k]!=null)?sum(rb,k):'?';
+    const active=rb.filter(({stats:v})=>v.rush_att>0||v.rec_tgt>0||v.rec>0);
+    if(!active.length)return missing;
+    const yards=(k,plays)=>people.some(r=>r.stats[plays]>0&&r.stats[k]==null)?'?':value(k);
+    const volume=active.map(({name,stats:v})=>name+' '+(v.rush_att??'?')+'/'+(v.rec??'?')).join(', ');
+    return offense+' · '+value('rush_att')+' Läufe · '+yards('rush_yd','rush_att')+' yd · '+value('rush_td')+' TD\n'+
+      value('rec_tgt')+' Ziele · '+value('rec')+' Fänge · '+yards('rec_yd','rec')+' yd · '+value('rec_td')+' TD\n'+
+      'RB: '+(balanced('rush_att')&&balanced('rec_tgt')&&balanced('rec')?volume:'?');
+  }
   const totals=keys.map(k=>team.stats[k]!=null&&sum(people,k)===team.stats[k]?sum(wr,k):null);
   const [targets,catches,yards,td,passes]=totals;
   const reportedTd=wr.some(r=>r.stats.rec_td!=null)?td:null;
@@ -781,7 +794,7 @@ function recentUsageWeek(season,week,players,schedule,stats,now,history){
     }
     check(games.size===32);
   }catch{return players.map(()=>unavailable);}
-  if(history)for(const t of history.teams)history.lines.push(recentWrHistory(season,week,t,games.get(t),stats,history.directory,now));
+  if(history)for(const t of history.teams)history.lines.push(recentWrHistory(season,week,t,games.get(t),stats,history.directory,now,history.rbMode));
   if(Array.isArray(stats))for(const r of stats){
     if(players.some(p=>p.player_id===r?.player_id))rows.set(r.player_id,rows.has(r.player_id)?null:r);
   }
@@ -873,7 +886,8 @@ async function recentUsageShow(root,c,a,b,week,load){
   if(!context){box.textContent=week===1?'Keine Vorwoche.':'Zwei Spieler mit eindeutigen Teamdaten wählen.';return;}
   const {season,players}=context;
   let teams=[];
-  if(players.every(p=>p.position==='WR')){
+  const rbMode=players.every(p=>p.position==='RB');
+  if(rbMode||players.every(p=>p.position==='WR')){
     const display=seasonDisplayContext(c.season);
     if(display.live&&display.valid&&display.context.week===week){
       const games=defenseGames(display,players.map(p=>({p})),week,display.snapshot,true);
@@ -891,7 +905,7 @@ async function recentUsageShow(root,c,a,b,week,load){
         recentUsageSource('/api/usage-scoreboard?season='+season+'&week='+w),
         recentUsageSource('https://api.sleeper.app/stats/nfl/'+season+'/'+w+'?season_type=regular')
       ]);
-      const history={teams,directory:c.players,lines:[]};
+      const history={teams,rbMode,directory:c.players,lines:[]};
       return {w,lines:recentUsageWeek(season,w,players,schedule,stats,Date.now(),history),opponents:history.lines};
     }));
     entry.pending=false;
@@ -908,7 +922,7 @@ async function recentUsageShow(root,c,a,b,week,load){
     (players.some(p=>p.position==='QB')?'Pass = komplett/Versuche · ? = unbekannt\n':'')+
     (players[0].position==='DEF'?'D/ST \u00b7 \u2013 = unbekannt\n':players.some(p=>p.position!=='QB')?'Läufe/Ziele · offensive Snaps · RZ = Red Zone · – = unbekannt\n':'')+
     players.map((p,i)=>p.full_name+'\n'+entry.results.map(r=>'W'+r.w+' · '+r.lines[i]).join('\n')).join('\n');
-  if(teams.length)box.textContent+='\n\nGegner · zugelassene WR-Passfänge\nWR = Ziele, QB = Passversuche, ? = unbekannt\n'+
+  if(teams.length)box.textContent+=(rbMode?'\n\nGegner · zugelassene RB-Produktion\nRB = Läufe/Fänge, ? = unbekannt\n':'\n\nGegner · zugelassene WR-Passfänge\nWR = Ziele, QB = Passversuche, ? = unbekannt\n')+
     teams.map((t,i)=>t+' gegen:\n'+entry.results.map(r=>'W'+r.w+' · '+(r.opponents[i]??'Quelle fehlt')).join('\n')).join('\n');
 }
 
