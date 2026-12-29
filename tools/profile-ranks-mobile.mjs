@@ -12,7 +12,7 @@ const files={},raw={}
 for(const x of read(proof+'capture.json','2D3F59C01173AFF8F900043F9593F82E0B0D33C525AD9F22B21B3EC833CBAB60'))if(['league.json','rosters.json','directory.json','schedule.json'].includes(x.file))files[x.file]=read(proof+x.file,x.sha256)
 const league=files['league.json'],rosters=files['rosters.json'],directory=files['directory.json'],schedule=files['schedule.json']
 assert.equal(league.league_id,a.leagueId);assert.equal(league.settings.leg,16);assert.equal(a.rosterId,4);assert.equal(rosters.find(x=>x.roster_id===4).owner_id,a.userId)
-const origin='http://127.0.0.1:39125',now=Date.parse('2026-12-29T09:00Z')
+const origin='http://127.0.0.1:39125',now=Date.parse('2026-12-29T10:06Z')
 const {default:worker}=await import('../_worker.js')
 const run=(path,method='GET')=>worker.fetch(new Request(origin+path,{method}),{})
 
@@ -21,6 +21,23 @@ read(dir+'W17-player-rank-comparison.json','68847338AF0D9FFC394B4DDEBA2F53E5B662
 const players=read('../PITTI-W17-CloudEvidence-20261229T0431Z/directory.json','c588b42778fa07d9df706a2731ccbbeb0fe11d9474a374cb8938f80f0d3f4f71')
 const pages=new Map(read(dir+'capture.json','8B0B4857F346761EEDFE5B1FDE228B68C3EFFC31591F557CC4B0CF3D5722C797')
   .map(r=>[r.url,{...r,body:read(dir+r.name+'.html',r.bodySha256)}]))
+const kd='../PITTI-W17-PlayerRank-Additional-20261229T0930Z/',dd='../PITTI-W17-DefenseProfiles-20261229T1004Z/',cd='../PITTI-W17-ExpertCoverage-20261229T1000Z/'
+const cov=read(cd+'coverage17.json','720D52B8C7D396DF391A2ACC70C047C6CF4B56D066472E3E54439805E5B222C2')
+const src=cov.sources.find(x=>x.file==='dalton-del-don-DST.html')
+const links=read(cd+src.file,src.sha256).toString()
+const ds=read(dd+'capture.json','5342AC2229954F538C85C4AF72DB484A29EE2D4281EB866FB7705F13C714CCE6')
+const ks=read(kd+'capture-corrected.json','9AC4B94E3A1A74A4F3ECD47BB242770D60CFCB5DB8D8C85888C298C9D375DB88').filter(x=>['jason-sanders','tyler-bass','jason-myers','tyler-loop'].includes(x.name))
+for(const r of [...ds,...ks]){
+ assert.equal(r.result,'200 '+r.url)
+ pages.set(r.url,{...r,body:read((ds.includes(r)?dd:kd)+r.name+'.html',r.bodySha256)})
+}
+const teams=cov.direct.filter(x=>x.file===src.file)
+assert.equal(teams.length,32)
+const workerSource=fs.readFileSync('_worker.js','utf8')
+for(const t of teams){
+ const slug=links.match(new RegExp('href="/nfl/teams/([a-z-]+-defense)[.]php">'+t.name+'</a>'))[1]
+ assert(workerSource.includes(t.team+": ['"+t.name+"','"+slug+"']"))
+}
 let callsFP=0,transform=x=>x
 globalThis.fetch=async(url,options)=>{
   callsFP++
@@ -40,6 +57,17 @@ for(const [old,value] of [['fp-player-name="Trevor','fp-player-name="Other'],['Q
   transform=x=>x.replaceAll(old,value)
   assert.equal((await run(old.startsWith('Half')?endpoint.replace('QB','WR')+'Christian+Watson':query)).status,502)
 }
+transform=x=>x
+const defense=endpoint.replace('QB','DST')+'San+Francisco+49ers&team=SF'
+const beforeBad=callsFP
+assert.equal((await run(defense.replace('team=SF','team=NO'))).status,400)
+assert.equal(callsFP,beforeBad)
+assert.equal((await run(defense.replace('17','16'))).status,502)
+for(const [name,team] of [['Buffalo+Bills','BUF'],['Cleveland+Browns','CLE']]){
+ assert.equal((await run(endpoint.replace('QB','DST')+name+'&team='+team)).status,200)
+}
+transform=x=>x.replace("scoring:'STD'","scoring:'HALF'")
+assert.equal((await run(endpoint.replace('QB','K')+'Jason+Sanders')).status,502)
 transform=x=>x
 callsFP=0
 // Simulated current week and transport clock. No publication times inferred.
@@ -102,6 +130,37 @@ for(const [id,ranks] of [['7523',[6,5,10]],['13269',[9,11,14]],['8167',[6,8,5]],
  }
  assert(await result.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.getBoundingClientRect().right<=390))
 }
+
+const side=c.locator('[data-profile-side]'),first=c.locator('[data-compare-a]'),second=c.locator('[data-compare-b]')
+async function verifySpecial(id,ranks){
+ const before=callsFP
+ await btn.click()
+ await page.waitForFunction(()=>!document.querySelector('[data-profile-load]').disabled)
+ const text=await result.innerText(),p=players.players[id],pos=p.position==='DEF'?'DST':'K'
+ console.log(text)
+ assert.equal(callsFP,before+1)
+ assert(text.includes(p.first_name+' '+p.last_name)&&text.includes('Positionsränge (STD), keine Ligawertung oder Projektion'))
+ for(const [i,name] of ['Dalton Del Don','Ryan Weisse','Pat Fitzmaurice'].entries())assert(text.includes(name+' '+pos+' #'+ranks[i]+' ·'))
+ assert(await result.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.getBoundingClientRect().right<=390))
+}
+const beforeSpecial=callsFP
+await first.selectOption('5119')
+await c.locator('[data-outside-search]').fill('Bass')
+await second.selectOption('7042')
+assert.equal(callsFP,beforeSpecial)
+await verifySpecial('5119',[20,12,5])
+await side.selectOption('b')
+await verifySpecial('7042',[2,1,3])
+await first.selectOption('SF')
+await second.selectOption('NO')
+await verifySpecial('NO',[9,9,3])
+await side.selectOption('a')
+await verifySpecial('SF',[2,4,2])
+transform=x=>x.replace('PHI @ <b>SF</b>','MIN @ <b>SF</b>')
+await btn.click()
+await page.waitForFunction(()=>!document.querySelector('[data-profile-load]').disabled)
+assert.match(await result.innerText(),/nicht verfügbar/)
+assert.equal(callsFP,beforeSpecial+5)
 assert.deepEqual(errors,[])
 console.log('390px offline profile ranks PASS')
 }finally{await browser.close()}

@@ -930,13 +930,17 @@ async function compareProfile(root,c,week){
   if(button.disabled)return;
   const selection=()=>root.querySelector(root.querySelector('[data-profile-side]').value==='b'?'[data-compare-b]':'[data-compare-a]').value;
   const id=selection(),p=c.players?.[id],season=c.season;
+  const dst=p?.position==='DEF',special=dst||p?.position==='K',position=dst?'DST':p?.position;
+  const name=dst?p.first_name+' '+p.last_name:p?.full_name;
   const unavailable='Einzelränge nicht verfügbar. Aktuelle Woche, Spieler und Spiel müssen bestätigt sein.';
   const context=()=>{
     const d=seasonDisplayContext(season),row=c.seasonRows.find(x=>x.p.id===id)||compareOutsidePool(c,week).find(x=>x.p.id===id);
     if(!id||!d.valid||!d.live||d.context.week!==week||season.current_nfl_week!==week||
-      !['ACTIVE','OUTSIDE'].includes(row?.seasonStatus)||!p||p.player_id!==id||!/^\d+$/.test(id)||
-      !['QB','RB','WR','TE'].includes(p.position)||row.p.pos!==p.position||row.p.team!==p.team||row.p.name!==p.full_name||
-      p.full_name!==p.first_name+' '+p.last_name||!(season.player_directory?.fetchedAt+21600000>d.now)||
+      !['ACTIVE','OUTSIDE'].includes(row?.seasonStatus)||!p||p.player_id!==id||(!dst&&!/^\d+$/.test(id))||
+      !['QB','RB','WR','TE','K','DEF'].includes(p.position)||row.p.pos!==p.position||row.p.team!==p.team||row.p.name!==name||
+      (dst&&(!rosterDefense(row,season)||!seasonRosterAuthority(c.seasonRows,season,season.roster_id)||
+        p.team!==id||(p.full_name!=null&&p.full_name!==name)))||
+      (!dst&&p.full_name!==p.first_name+' '+p.last_name)||!(season.player_directory?.fetchedAt+21600000>d.now)||
       Object.values(c.players).filter(x=>x?.position===p.position&&x.team===p.team&&x.full_name===p.full_name).length!==1)return;
     const g=d.api.contextForTeam(d.snapshot,seasonDstTeam(p.team),d.now);
     if(g.status!=='VERIFIED'||g.flexScheduled!==true||g.locked!==false||g.gameState!=='PREGAME'||!(g.expiresAt>d.now))return;
@@ -955,18 +959,18 @@ async function compareProfile(root,c,week){
     const initial=context();
     if(!initial)return;
     out.textContent='FantasyPros wird geprüft …';
-    const q=new URLSearchParams({name:p.full_name,position:p.position,season:initial.year,week});
+    const q=new URLSearchParams({name,position,...(dst?{team:id}:{}),season:initial.year,week});
     const res=await fetch('/api/profile-ranks?'+q,{cache:'no-store',credentials:'omit',redirect:'error'});
     if(!active())return;
     const data=res.ok?await res.json():null,check=context();
     if(!active())return;
-    if(!data||!check||data.season!==String(check.year)||data.week!==String(week)||data.name!==p.full_name||data.position!==p.position||
+    if(!data||!check||data.season!==String(check.year)||data.week!==String(week)||data.name!==name||data.position!==position||
       data.teams.replace(/\b[A-Z]{2,3}\b/g,seasonDstTeam)!==check.teams||data.time!==check.time||
       !Number.isSafeInteger(data.observedAt)||Math.abs(Date.now()-data.observedAt)>300000||!data.ranks.length){
       out.textContent=unavailable;return;
     }
-    out.textContent='FantasyPros · '+p.full_name+' · W'+week+' · '+(p.position==='QB'?'QB positionsbezogen':'Half PPR')+
-      ' · Belegte Einzelränge der PITTI-Auswahl: '+data.ranks.map(x=>x.expert+' '+p.position+' #'+x.rank).join(' · ')+
+    out.textContent='FantasyPros · '+name+' · W'+week+' · '+(special?'Positionsränge (STD), keine Ligawertung oder Projektion':position==='QB'?'QB positionsbezogen':'Half PPR')+
+      ' · Belegte Einzelränge der PITTI-Auswahl: '+data.ranks.map(x=>x.expert+' '+position+' #'+x.rank).join(' · ')+
       ' · Quelle beobachtet am '+new Date(data.observedAt).toLocaleString('de-DE')+'. Keine Gewichtung.';
     setTimeout(()=>{if(active())out.textContent=unavailable},Math.max(0,Math.min(check.until-Date.now(),300000)));
   }catch{if(active())out.textContent=unavailable}
