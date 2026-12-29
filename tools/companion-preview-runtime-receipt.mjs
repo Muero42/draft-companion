@@ -78,6 +78,8 @@ const public266Delta={
   'weekly-evidence-v2.js':'c7ade172628d76f8db8d48961f30fa1e1aa93257'
 };
 export const ROSTER265_HEAD='c64d8abcde448fa1db6693b1c6c47056d71cb24e';
+const KICKOFF_SYNC_APP='53eb9c1de29ce3ffda5e47cac00acb69214f5500';
+const KICKOFF_APP='46d1cb42d72d65c6b31d79429c0af8bdda4836a1';
 const FLEX_RANK_APP='cd9c5d1a584a7e7b51881f7377f8fd1a279dcbf1';
 const KDST_APP='2f3de5b1bca3bc551ea8d7bb8cdac9d7a6ac2ec0';
 const PROFILE_APP='a7892bdcebb7f8af14c42153bcb969d262d3e72a';
@@ -149,10 +151,12 @@ export const NEWS_HEAD='a687a0e614e8762e43affb8329b9e310d569c316';
 const NEWS_APP='b683cd3881d707b614f5dd944747ad8a5623efea';
 export const STATUS_HEAD='86985dcaa538a68a91399f88bfa4483e658fee94';
 const STATUS_APP='94e9453076943212ade2d974637ec3b3f84a2a8c';
-export const isValidationBlob=blob=>blob===FLEX_RANK_APP||blob===KDST_APP||blob===PROFILE_APP||blob===NEWS5_APP||blob===HARD_ROCK_APP||blob===KICKER_DIRECT_APP||blob===OWNED_DEFENSE_APP||blob===CURRENT_POSITION_APP||blob===CURRENT_FLEX_APP||blob===FLEX_COMPARE_APP||blob===DST_FORM_APP||blob===SKILL_FORM_APP||blob===OUTSIDE_APP||blob===QB_FORM_APP||(blob===POSITION_APP||blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
+export const isValidationBlob=blob=>blob===KICKOFF_SYNC_APP||blob===KICKOFF_APP||blob===FLEX_RANK_APP||blob===KDST_APP||blob===PROFILE_APP||blob===NEWS5_APP||blob===HARD_ROCK_APP||blob===KICKER_DIRECT_APP||blob===OWNED_DEFENSE_APP||blob===CURRENT_POSITION_APP||blob===CURRENT_FLEX_APP||blob===FLEX_COMPARE_APP||blob===DST_FORM_APP||blob===SKILL_FORM_APP||blob===OUTSIDE_APP||blob===QB_FORM_APP||(blob===POSITION_APP||blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
 export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
   const actualApp=normalizedBlob(read('app.js'));
-  const flexRankParent=actualApp===FLEX_RANK_APP?'23cf149d6a6dfb2d0668b0848e78297041ab1d72':null;
+  const syncParent=actualApp===KICKOFF_SYNC_APP?'b966093d0ed2600327212f2517bd3fcf1f9701e5':null;
+  const kickoffParent=syncParent||actualApp===KICKOFF_APP?'a4508b195eb4d73c31f28111b23d855a0b37eae3':null;
+  const flexRankParent=kickoffParent||actualApp===FLEX_RANK_APP?'23cf149d6a6dfb2d0668b0848e78297041ab1d72':null;
   const kdstParent=flexRankParent||actualApp===KDST_APP?'87e1d47306395e32a8674b150148bbbaae5b69de':null;
   const profileParent=kdstParent||actualApp===PROFILE_APP?'7c08bbc0b5672cf6465abfdf94dfe335ef2bc38f':null;
   const news5Parent=profileParent||actualApp===NEWS5_APP?'4d5e69d96d8ea81a5361c9f70aef5332579c4a7a':null;
@@ -488,10 +492,30 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                                                           const delta={"app.js":"cd9c5d1a584a7e7b51881f7377f8fd1a279dcbf1","_worker.js":"ba9da0ff35e1631671f6b62338953cc5acb639cc"};
                                                           for(const [file,pin] of Object.entries(delta)){
                                                             assert.equal(ref(root,flexRankParent+':'+file),route.runtimeBlobs[file]);
-                                                            assert.equal(ref(root,(ref(root,'HEAD')===flexRankParent?'':'HEAD')+':'+file),pin);
+                                                            assert.equal(ref(root,(kickoffParent??(ref(root,'HEAD')===flexRankParent?'':'HEAD'))+':'+file),pin);
                                                           }
                                                           route.flexRanks={parent:flexRankParent,delta,previousReplay:ref(root,flexRankParent+':tools/profile-ranks-mobile.mjs')};
                                                           Object.assign(route.runtimeBlobs,delta);
+                                                          if(kickoffParent){
+                                                            assert.equal(ref(root,kickoffParent+'^{tree}'),'4a86649873507da40d7d4848d0080a591a526f69');
+                                                            git(root,'merge-base','--is-ancestor',kickoffParent,'HEAD');
+                                                            const delta={"app.js":"46d1cb42d72d65c6b31d79429c0af8bdda4836a1"};
+                                                            for(const [file,pin] of Object.entries(delta)){
+                                                              assert.equal(ref(root,kickoffParent+':'+file),route.runtimeBlobs[file]);
+                                                              assert.equal(ref(root,(syncParent??(ref(root,'HEAD')===kickoffParent?'':'HEAD'))+':'+file),pin);
+                                                            }
+                                                            route.rosterKickoff={parent:kickoffParent,delta};
+                                                            Object.assign(route.runtimeBlobs,delta);
+                                                            if(syncParent){
+                                                              assert.equal(ref(root,syncParent+'^{tree}'),'9671c628064a68d24f44af7346ab33e184f6bada');
+                                                              git(root,'merge-base','--is-ancestor',syncParent,'HEAD');
+                                                              const delta={"app.js":"53eb9c1de29ce3ffda5e47cac00acb69214f5500"};
+                                                              assert.equal(ref(root,syncParent+':app.js'),route.runtimeBlobs['app.js']);
+                                                              assert.equal(ref(root,(ref(root,'HEAD')===syncParent?'':'HEAD')+':app.js'),KICKOFF_SYNC_APP);
+                                                              route.kickoffSync={parent:syncParent,delta,previousReplay:ref(root,syncParent+':tools/roster-kickoff-mobile.mjs')};
+                                                              Object.assign(route.runtimeBlobs,delta);
+                                                            }
+                                                          }
                                                         }
                                                       }
                                                     }

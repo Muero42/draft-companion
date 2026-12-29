@@ -394,6 +394,11 @@ function syncAvailabilityNotes(){
   const {season,seasonRows}=lastDraftContext||{};
   if(!season||!seasonRows)return;
   const display=seasonDisplayContext(season);
+  // A late schedule must update the existing cards without resetting the open comparison.
+  for(const el of els.rosterList.querySelectorAll('[data-kickoff-player]')){
+    const row=seasonRows.find(x=>String(x.p.id)===el.dataset.kickoffPlayer);
+    el.textContent=row?seasonRosterDisplayModel(row,display).kickoffLabel:'Anstoß unbekannt';
+  }
   for(const el of els.rosterList.querySelectorAll('[data-availability-player]')){
     const row=seasonRows.find(x=>String(x.p.id)===el.dataset.availabilityPlayer);
     el.textContent=row?seasonRosterDisplayModel(row,display).availabilityNote:'';
@@ -1208,7 +1213,18 @@ function seasonRosterDisplayModel(row,context){
   let delta=null;if(actual.status==='VERIFIED'&&actual.gameState==='FINAL'&&projection!==null){const value=actual.value-projection,tolerance=Math.max(2,Math.abs(projection)*.2);delta={value,grade:value>tolerance?'POSITIVE':value< -tolerance?'NEGATIVE':'NEUTRAL',tolerance};}
   const uncertainStatus=/^(questionable|doubtful|probable)$/i.test(injury);
   const availabilityNote=uncertainStatus&&(projection!==null||rankText)&&typeof seasonAvailabilityNote==='function'?seasonAvailabilityNote(row,context,game):'';
-  return{availabilityNote,uncertainStatus,id:String(p.id),name:p.name,position:p.pos,team:p.team,opponent:game?.opponent||null,home:game?.home,score,projection,rank:rankText,rankSource,badges,signals:signals.slice(0,3),delta,locked:game?.locked===true,actual,provenance:{projection:points,rank:rankEvidence,game,matchup,role},missingProspective:!game?.locked&&score==='—'&&!badges.some(b=>b.kind==='risk')};
+  let kickoffLabel='Anstoß unbekannt';
+  if(context.live&&context.valid&&game?.expiresAt>context.now&&game.team===seasonDstTeam(p.team)){
+    const time=Date.parse(game.kickoffAt),past=time<=context.now;
+    if(game.status==='BYE')kickoffLabel='Spielfrei';
+    else if(game.status==='VERIFIED'&&Number.isFinite(time)&&
+      (past||game.gameState==='PREGAME'&&game.flexScheduled===true)){
+      const when=new Date(time).toLocaleString('de-DE',{timeZone:'Europe/Berlin',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+      const state=!past?'geplant':game.gameState==='FINAL'?'beendet':game.gameState==='LIVE'?'läuft':'Anstoßzeit erreicht';
+      kickoffLabel='W'+context.context.week+' · '+when+' (Berlin) · '+state;
+    }
+  }
+  return{kickoffLabel,availabilityNote,uncertainStatus,id:String(p.id),name:p.name,position:p.pos,team:p.team,opponent:game?.opponent||null,home:game?.home,score,projection,rank:rankText,rankSource,badges,signals:signals.slice(0,3),delta,locked:game?.locked===true,actual,provenance:{projection:points,rank:rankEvidence,game,matchup,role},missingProspective:!game?.locked&&score==='—'&&!badges.some(b=>b.kind==='risk')};
 }
 function seasonRosterCardHtml(model,chip,chipClass){
   const points=model.provenance?.projection;
@@ -1223,7 +1239,7 @@ function seasonRosterCardHtml(model,chip,chipClass){
   const signal=s=>'<div class="roster-signal"><span class="roster-row-label">'+esc(s.label)+'</span><span><strong class="signal-'+esc(s.grade.toLowerCase())+'" aria-label="'+esc(seasonSignalLabel(s.grade))+'">'+esc(s.shortLabel)+'</strong> '+esc(s.detail)+'</span></div>';
   const badges=model.badges.map(b=>'<span class="roster-badge badge-'+b.kind+'">'+esc(b.label)+'</span>').join(''),opponent=model.opponent?model.team+(model.home?' vs ':' @ ')+model.opponent:model.team;
   const delta=model.delta?'<div class="roster-final-delta signal-'+model.delta.grade.toLowerCase()+'">'+(model.delta.value>=0?'+':'')+model.delta.value.toFixed(1)+' ggü. Prognose</div>':'';
-  return'<article class="lineup-row roster-decision-card" aria-label="'+esc(model.name)+'"><span class="pos-chip '+esc(chipClass)+'">'+esc(chip)+'</span><div class="roster-card-content"><div class="roster-card-heading"><b class="roster-player-name">'+esc(model.name)+'</b><b class="roster-points" aria-label="'+(model.locked?'Pre-Game / aktuelle Punkte':'Erwartete Punkte')+'">'+esc(model.score)+'</b></div><div class="roster-card-meta"><span>'+esc(opponent)+'</span>'+(model.rank?'<b>'+esc(model.rankSource+' · '+model.rank)+'</b>':'')+badges+(model.locked&&model.actual.status!=='VERIFIED'?'<span class="roster-pre-game">Pre-Game</span>':'')+'</div>'+projectionNote+(model.uncertainStatus?'<div data-availability-player="'+esc(model.id)+'" class="roster-evidence-warning"'+(model.availabilityNote?'':' hidden')+'>'+esc(model.availabilityNote)+'</div>':'')+'</div>'+delta+model.signals.map(signal).join('')+(model.missingProspective?'<div class="roster-evidence-warning">Punkte / aktueller Spielkontext fehlen</div>':'')+'</article>';
+  return'<article class="lineup-row roster-decision-card" aria-label="'+esc(model.name)+'"><span class="pos-chip '+esc(chipClass)+'">'+esc(chip)+'</span><div class="roster-card-content"><div class="roster-card-heading"><b class="roster-player-name">'+esc(model.name)+'</b><b class="roster-points" aria-label="'+(model.locked?'Pre-Game / aktuelle Punkte':'Erwartete Punkte')+'">'+esc(model.score)+'</b></div><div class="roster-card-meta"><span>'+esc(opponent)+'</span>'+(model.rank?'<b>'+esc(model.rankSource+' · '+model.rank)+'</b>':'')+badges+(model.locked&&model.actual.status!=='VERIFIED'?'<span class="roster-pre-game">Pre-Game</span>':'')+'</div><div class="roster-card-meta roster-kickoff" data-kickoff-player="'+esc(model.id)+'">'+esc(model.kickoffLabel)+'</div>'+projectionNote+(model.uncertainStatus?'<div data-availability-player="'+esc(model.id)+'" class="roster-evidence-warning"'+(model.availabilityNote?'':' hidden')+'>'+esc(model.availabilityNote)+'</div>':'')+'</div>'+delta+model.signals.map(signal).join('')+(model.missingProspective?'<div class="roster-evidence-warning">Punkte / aktueller Spielkontext fehlen</div>':'')+'</article>';
 }
 function seasonRosterDecisionHealth(season,snapshot,now=Date.now()){
   const reasons=[],rows=lastDraftContext?.seasonRows||[],api=globalThis.PittiGameContextV1,actual=store.get(SEASON_ACTUAL_CACHE,null);
