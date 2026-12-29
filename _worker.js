@@ -14,6 +14,7 @@ export default {
     if(url.pathname==='/api/expert-ranking') return handleExpertRanking(request,url);
     if(url.pathname==='/api/boone-trade-values') return handleBooneTradeValues(request,url);
     if(url.pathname==='/api/public-position')return handlePublicPosition(request,url);
+    if(url.pathname==='/api/profile-ranks')return handleProfileRanks(request,url);
     if(url.pathname==='/api/weekly-public-evidence')return handleWeeklyPublicEvidence(request,url);
     if(url.pathname==='/api/usage-scoreboard')return handleUsageScoreboard(request,url);
     if(url.pathname==='/api/nfl-week-context') return handleNflWeekContext(request,url);
@@ -107,6 +108,56 @@ async function handlePublicPosition(request,url){
       p.players.length!==p.count||p.count>64)throw Error();
     return json({lane:'PUBLIC_POSITION_STD',sourceUrl,verifiedAt:Date.now(),payload:p});
   }catch{return json({error:'POSITION_UNAVAILABLE'},502);}
+}
+
+// Exact directory triples. The public table has no expert IDs.
+const profileExperts=[
+  ['Dalton Del Don','The Deep Shot','https://www.thedeepshot.com/'],
+  ['Ryan Weisse','Club Fantasy FFL','https://clubfantasyffl.com/'],
+  ['Pat Fitzmaurice','FantasyPros','https://www.fantasypros.com/'],
+  ['Justin Boone','Yahoo! Sports','https://sports.yahoo.com/fantasy/'],
+  ['Sean Koerner','The Action Network','https://www.actionnetwork.com'],
+  ['Kev Wheeler','Wheel Route FF','https://www.wheelrouteff.com/']
+];
+async function handleProfileRanks(request,url){
+  if(request.method!=='GET')return json({error:'GET only'},405);
+  const q=url.searchParams,name=q.get('name'),position=q.get('position'),season=q.get('season'),week=q.get('week');
+  if(q.size!==4||!name||name.length>70||!/^[A-Za-z][A-Za-z.'-]+(?: [A-Za-z][A-Za-z.'-]+)+$/.test(name)||
+    !/^(QB|RB|WR|TE)$/.test(position)||!/^20\d\d$/.test(season)||!/^([1-9]|1[0-8])$/.test(week))return json({error:'Invalid profile'},400);
+  const slug=name.toLowerCase().replace(/[.']/g,'').replaceAll(' ','-');
+  const sourceUrl='https://www.fantasypros.com/nfl/rankings/'+slug+'.php';
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try{
+    const check=x=>{if(!x)throw Error('profile')};
+    const response=await fetch(sourceUrl,{redirect:'manual',signal:controller.signal,headers:{accept:'text/html'}});
+    check(response.status===200&&!response.redirected&&response.url===sourceUrl);
+    const html=await boundedText(response,1500000);
+    const one=re=>{const hits=[...html.matchAll(re)];check(hits.length===1);return hits[0]};
+    check(one(/<link rel="canonical" href="([^"]+)"/g)[1]===sourceUrl);
+    const [,fpId,label]=one(/fp-player-id="([1-9]\d*)" fp-player-name="([^"]+)" fp-player-sport="NFL"/g);
+    const [,pos,club]=one(/<h2 class="player-bio-header_bio-team-position">([A-Z]+) - ([^<]+)(?:<span class="pc_skittles-[a-z-]+ injuryStatus">[^<>]+<\/span>\s*)?<\/h2>/g);
+    check(label===name&&pos===position&&one(/<title>([^<]+)<\/title>/g)[1]===name+' Fantasy Football'+
+      (pos==='QB'?'':' Half PPR')+' Rankings | '+club.trim()+' | FantasyPros');
+    if(pos!=='QB')check(one(/<select aria-label="Change the displayed scoring"[^>]*>([\s\S]*?)<\/select>/g)[1]
+      .includes('value="'+slug+'.php" selected="selected" >Half PPR</option>'));
+    const nfl=JSON.parse(one(/FP\.navigationSettings = ([^\n]+);/g)[1]).sportSettings.NFL;
+    check(nfl.seasonMode==='inseason'&&nfl.hasSeasonStarted===true&&nfl.hasSeasonEnded===false&&nfl.seasonWeek===Number(week));
+    const [,outlook,teams,time]=one(/Week (\d+) Outlook\s*<\/h3>\s*<div class="player-bio-header_outlook-next-game">\s*<div class="player-bio-header_outlook-next-game-teams">([^]*?)<\/div>\s*<div>([^<]+)<\/div>/g);
+    const [,period,table]=one(/<table class="table table-bordered expert-ranks sort-table">\s*<caption class="hidden-aria">Expert Ranks \(Week (\d+)\)<\/caption>([\s\S]*?)<\/table>/g);
+    const header='<thead><tr><th>Expert Name</th><th>Site Affiliation</th><th>RANK</th><th>vs. ECR</th><th>'+season+' Accuracy</th></tr></thead>';
+    check(period===week&&outlook===week&&table.trim().startsWith(header));
+    const body=table.trim().slice(header.length).trim();
+    const rows=[...body.matchAll(/<tr class=""><td><a href="([^"]*)">([^<>]+)<\/a><\/td><td><span>([^<>]+)<\/span><\/td><td>(?:(QB|RB|WR|TE) #([1-9]\d{0,2})|NR)<\/td><td>[^<>]*<\/td><td>(?:#[1-9]\d*|-)<\/td><\/tr>/g)];
+    check(rows.length&&'<tbody>'+rows.map(r=>r[0]).join('')+'</tbody>'===body);
+    const seen=new Set(),ranks=[];
+    for(const [,href,expert,site,p,rank] of rows){
+      check(!seen.has(expert)&&(!p||p===pos));
+      seen.add(expert);
+      if(rank&&profileExperts.some(([n,s,u])=>expert===n&&site===s&&href===u))ranks.push({expert,rank:Number(rank)});
+    }
+    return json({name,position,fpId,season,week,teams,time,ranks,observedAt:Date.now(),sourceUrl});
+  }catch{return json({error:'PROFILE_UNAVAILABLE'},502)}
+  finally{clearTimeout(timer)}
 }
 
 async function handleWeeklyPublicEvidence(request,url){
