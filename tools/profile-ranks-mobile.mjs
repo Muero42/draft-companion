@@ -12,7 +12,7 @@ const files={},raw={}
 for(const x of read(proof+'capture.json','2D3F59C01173AFF8F900043F9593F82E0B0D33C525AD9F22B21B3EC833CBAB60'))if(['league.json','rosters.json','directory.json','schedule.json'].includes(x.file))files[x.file]=read(proof+x.file,x.sha256)
 const league=files['league.json'],rosters=files['rosters.json'],directory=files['directory.json'],schedule=files['schedule.json']
 assert.equal(league.league_id,a.leagueId);assert.equal(league.settings.leg,16);assert.equal(a.rosterId,4);assert.equal(rosters.find(x=>x.roster_id===4).owner_id,a.userId)
-const origin='http://127.0.0.1:39125',now=Date.parse('2026-12-29T10:06Z')
+const origin='http://127.0.0.1:39125',now=Date.parse('2026-12-29T10:30Z')
 const {default:worker}=await import('../_worker.js')
 const run=(path,method='GET')=>worker.fetch(new Request(origin+path,{method}),{})
 
@@ -38,9 +38,16 @@ for(const t of teams){
  const slug=links.match(new RegExp('href="/nfl/teams/([a-z-]+-defense)[.]php">'+t.name+'</a>'))[1]
  assert(workerSource.includes(t.team+": ['"+t.name+"','"+slug+"']"))
 }
+const flexDir='../PITTI-W17-Flex-20261229T1028Z/'
+const reference=read(flexDir+'flex17.json','DA496EF657558D2207807B5CC1C2AC50EE7FAD313582D115AF6D2E54601083F7')
+const fixture=read(flexDir+'capture.json','AD55680359C7C38AB6263BA51E86B5FF4BDAA0F1404BC04C2F609D2142C611BA').slice(0,3)
+for(const r of fixture)pages.set(r.url,{...r,body:read(flexDir+r.file,r.sha256)})
+const flexURLs=[]
+let browserFlex=0
 let callsFP=0,transform=x=>x
 globalThis.fetch=async(url,options)=>{
   callsFP++
+  if(url.includes('position=FLX'))flexURLs.push(url)
   assert.equal(options.redirect,'manual')
   const r=pages.get(url)
   assert(r)
@@ -85,7 +92,8 @@ await page.route('**/*',async r=>{
  const u=new URL(r.request().url()),p=u.pathname,f=p==='/'?'index.html':p.slice(1)
  if(r.request().method()!=='GET'){errors.push('unexpected write');return r.abort()}
 
- if(u.origin===origin&&p==='/api/profile-ranks'){
+ if(u.origin===origin&&['/api/profile-ranks','/api/flex-ranks'].includes(p)){
+   if(p==='/api/flex-ranks')browserFlex++
    const clock=Date.now
    let reply
    try{Date.now=()=>now;reply=await run(p+u.search)}finally{Date.now=clock}
@@ -161,6 +169,47 @@ await btn.click()
 await page.waitForFunction(()=>!document.querySelector('[data-profile-load]').disabled)
 assert.match(await result.innerText(),/nicht verfügbar/)
 assert.equal(callsFP,beforeSpecial+5)
+const flexButton=c.locator('[data-flex-ranks]'),flexResult=c.locator('[data-flex-rank-result]')
+assert.equal(browserFlex,0)
+assert.equal(flexURLs.length,0)
+assert(await flexButton.isHidden())
+async function clickFlex(){
+ const before=browserFlex,fp=callsFP
+ await flexButton.click()
+ await page.waitForFunction(()=>!document.querySelector('[data-flex-ranks]').disabled)
+ assert.equal(browserFlex,before+1)
+ assert.equal(callsFP,fp+3)
+ assert.deepEqual(flexURLs.splice(0).sort(),fixture.map(x=>x.url).sort())
+ return flexResult.innerText()
+}
+transform=x=>x
+for(const [a,b] of [['9753','8167'],['12527','12501'],['9753','5844'],['12527','6786']]){
+ const before=callsFP
+ await first.selectOption(a)
+ await second.selectOption(b)
+ assert.equal(await flexResult.innerText(),'')
+ assert.equal(callsFP,before)
+ const text=await clickFlex()
+ console.log(text)
+ assert.match(text,/FLEX Half-PPR/)
+ assert.doesNotMatch(text,/Erickson/)
+ for(const [i,expert] of reference.columns.slice(0,3).entries()){
+   const line=await flexResult.locator('p').nth(i).innerText()
+   assert(line.includes(expert))
+   for(const id of [a,b]){
+     const ref=reference.summary.find(x=>x.sleeperId===id)
+     const rank=ref.ranks[i]
+     assert(line.split('\n').includes(ref.name+' '+(rank?'#'+rank:'nicht verfügbar')),line)
+   }
+ }
+ assert(await flexResult.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.getBoundingClientRect().right<=390))
+}
+await second.selectOption('12501')
+for(const [old,bad] of [['Week 17</option>','Week 16</option>'],['2026 FLEX','2025 FLEX'],['Half PPR Scoring','PPR Scoring'],['Ashton Jeanty','Other Player'],[' at  ARI',' at  MIN'],['>Rank</th>','>ECR</th>']]){
+ transform=x=>x.replaceAll(old,bad)
+ const text=await clickFlex()
+ assert(!text.includes('Ashton Jeanty #')&&text.includes('nicht verfügbar'),old+' '+text)
+}
 assert.deepEqual(errors,[])
 console.log('390px offline profile ranks PASS')
 }finally{await browser.close()}
