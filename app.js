@@ -394,17 +394,17 @@ function syncAvailabilityNotes(){
   const {season,seasonRows}=lastDraftContext||{};
   if(!season||!seasonRows)return;
   const display=seasonDisplayContext(season);
-  if(typeof syncRosterRawNotes==='function')syncRosterRawNotes(display);
-  // A late schedule must update the existing cards without resetting the open comparison.
+  // Replace only cards. A kickoff-only patch can leave the previous week's final score and opponent.
+  const byId=new Map(seasonRows.map(row=>[String(row.p.id),row]));
   for(const el of els.rosterList.querySelectorAll('[data-kickoff-player]')){
-    const row=seasonRows.find(x=>String(x.p.id)===el.dataset.kickoffPlayer);
-    el.textContent=row?seasonRosterDisplayModel(row,display).kickoffLabel:'Anstoß unbekannt';
+    const card=el.closest('article.roster-decision-card'),chip=card?.querySelector('.pos-chip');
+    const row=byId.get(el.dataset.kickoffPlayer);
+    if(!card)continue;
+    if(!row||!chip){card.remove();continue;}
+    const model=seasonRosterDisplayModel(row,display);
+    card.outerHTML=seasonRosterCardHtml(model,chip.textContent,chip.classList[1]);
   }
-  for(const el of els.rosterList.querySelectorAll('[data-availability-player]')){
-    const row=seasonRows.find(x=>String(x.p.id)===el.dataset.availabilityPlayer);
-    el.textContent=row?seasonRosterDisplayModel(row,display).availabilityNote:'';
-    el.hidden=!el.textContent;
-  }
+  if(typeof syncRosterRawNotes==='function')syncRosterRawNotes(display);
 }
 const currentFlexPublic=new WeakMap();
 function currentFlexRead(c,week){
@@ -7747,7 +7747,11 @@ async function refreshSeasonRankings({force=false,auto=false,trigger='startup'}=
     // Preserve old snapshot bytes on failure, but immediately stop consuming them.
     const priorWeek=Number(lastDraftContext?.season?.current_nfl_week??lastDraftContext?.season?.transaction_round??lastDraftContext?.season?.league?.settings?.leg);
     if(lastDraftContext?.season)lastDraftContext.season.current_nfl_week=week;
-    if(Number.isInteger(priorWeek)&&priorWeek!==week)queueSeasonRerender(false,'weekly');
+    if(Number.isInteger(priorWeek)&&priorWeek!==week){
+      // Retire the old cards immediately, even if the new schedule stalls or fails.
+      if(typeof syncAvailabilityNotes==='function')syncAvailabilityNotes();
+      queueSeasonRerender(false,'weekly');
+    }
     const gamePromise=refreshSeasonGameContext({season,week});
     if(typeof syncAvailabilityNotes==='function')gamePromise.then(syncAvailabilityNotes).catch(()=>{});
     const sameContext=Number(previous?.season)===season&&Number(previous?.week)===week;

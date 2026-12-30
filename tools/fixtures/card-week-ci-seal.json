@@ -1,0 +1,16 @@
+{
+  "parent": "c2aaa42bc10f6fbdc2aeb21942b3060cf9bd06b8",
+  "delta": {
+    "app.js": "2cfaeb957f7b7203c6166f707c9abdd067093acf"
+  },
+  "controls": {
+    "tools/companion-preview-runtime-receipt.mjs": {
+      "previous": "47af2cc35f370713fc261b5392cc0ac48e5932b8",
+      "current": "cac8f13f0612d02bfe47bbd8f53143e7a4579ba4"
+    },
+    "tools/pitti_guardrail_check.mjs": {
+      "previous": "97ef50997ec54e11c59ae1130c18cdd950145093",
+      "current": "08b40d4034e9fbfd01927f0d21226352b7720cef"
+    }
+  }
+}
