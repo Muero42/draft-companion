@@ -78,6 +78,7 @@ const public266Delta={
   'weekly-evidence-v2.js':'c7ade172628d76f8db8d48961f30fa1e1aa93257'
 };
 export const ROSTER265_HEAD='c64d8abcde448fa1db6693b1c6c47056d71cb24e';
+const FALLBACK_DISPLAY_APP='ccd1618da7a73ccb90067845e56f15c89647ddb4';
 const QB_HISTORY_APP='3435a46fca4ca2e692d69f5e7030e91ef83f03d3';
 const RB_HISTORY_APP='495acf3ddeb7fc5c49ff2ce00dfe1ed59c867ed6';
 const WR_HISTORY_APP='b292a799aaf44f052a9c9f7861c150c485724f27';
@@ -154,10 +155,11 @@ export const NEWS_HEAD='a687a0e614e8762e43affb8329b9e310d569c316';
 const NEWS_APP='b683cd3881d707b614f5dd944747ad8a5623efea';
 export const STATUS_HEAD='86985dcaa538a68a91399f88bfa4483e658fee94';
 const STATUS_APP='94e9453076943212ade2d974637ec3b3f84a2a8c';
-export const isValidationBlob=blob=>blob===QB_HISTORY_APP||blob===RB_HISTORY_APP||blob===WR_HISTORY_APP||blob===KICKOFF_SYNC_APP||blob===KICKOFF_APP||blob===FLEX_RANK_APP||blob===KDST_APP||blob===PROFILE_APP||blob===NEWS5_APP||blob===HARD_ROCK_APP||blob===KICKER_DIRECT_APP||blob===OWNED_DEFENSE_APP||blob===CURRENT_POSITION_APP||blob===CURRENT_FLEX_APP||blob===FLEX_COMPARE_APP||blob===DST_FORM_APP||blob===SKILL_FORM_APP||blob===OUTSIDE_APP||blob===QB_FORM_APP||(blob===POSITION_APP||blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
+export const isValidationBlob=blob=>blob===FALLBACK_DISPLAY_APP||blob===QB_HISTORY_APP||blob===RB_HISTORY_APP||blob===WR_HISTORY_APP||blob===KICKOFF_SYNC_APP||blob===KICKOFF_APP||blob===FLEX_RANK_APP||blob===KDST_APP||blob===PROFILE_APP||blob===NEWS5_APP||blob===HARD_ROCK_APP||blob===KICKER_DIRECT_APP||blob===OWNED_DEFENSE_APP||blob===CURRENT_POSITION_APP||blob===CURRENT_FLEX_APP||blob===FLEX_COMPARE_APP||blob===DST_FORM_APP||blob===SKILL_FORM_APP||blob===OUTSIDE_APP||blob===QB_FORM_APP||(blob===POSITION_APP||blob===SCOREBOARD_APP||blob===USAGE_APP||blob===SPECIAL_APP||blob===ROSTER265_APP)||blob===FOUR264_APP||blob===DST264_APP||blob===CONTEXT263_APP||blob===SCHEDULE262_APP||blob===DROP261_APP||blob===RANK260_APP||blob===PLAN258_APP||blob===SOURCE257_APP||blob===WINDSCOPE256_APP||blob===BYE255_APP||blob===RESUME254_APP||blob===WAIVER253_APP||blob===NEWSWEEK252_APP||blob===NEWSNAME252_APP||blob===RECOVERY251_APP||blob===BYE250_APP||blob===PWA248_APP||blob===RB247_APP||blob===LINEUP_APP||blob===DST_KICKER_APP||blob===PAIR_APP||blob===STARTUP_APP||blob===PLAYOFF_APP||blob===NEWS_APP||blob===STATUS_APP||blob===CI_APP||isPreviewBlob(blob);
 export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(root+'/'+file),receipt}={}){
   const actualApp=normalizedBlob(read('app.js'));
-  const qbHistoryParent=actualApp===QB_HISTORY_APP?'bb92b39d5673c0e3c18a3f9b85876636bfb56a47':null;
+  const fallbackParent=actualApp===FALLBACK_DISPLAY_APP?'249686b8fb1398c2933c8d6e0e23d6381f803d7c':null;
+  const qbHistoryParent=fallbackParent||actualApp===QB_HISTORY_APP?'bb92b39d5673c0e3c18a3f9b85876636bfb56a47':null;
   const rbParent=qbHistoryParent||actualApp===RB_HISTORY_APP?'aa478634ba4fec57fa5e76a54256ee637e525121':null;
   const wrParent=rbParent||actualApp===WR_HISTORY_APP?'36795b4c39f576e69e783d227d856b83f9f0f8ec':null;
   const syncParent=wrParent||actualApp===KICKOFF_SYNC_APP?'b966093d0ed2600327212f2517bd3fcf1f9701e5':null;
@@ -538,9 +540,17 @@ export function verifyValidationRuntime({root='.',read=file=>fs.readFileSync(roo
                                                                     assert.equal(ref(root,qbHistoryParent+'^{tree}'),'97b46d6e0d97228fdac99f102c8a251cdab2a530');
                                                                     git(root,'merge-base','--is-ancestor',qbHistoryParent,'HEAD');
                                                                     assert.equal(ref(root,qbHistoryParent+':app.js'),RB_HISTORY_APP);
-                                                                    assert.equal(ref(root,(ref(root,'HEAD')===qbHistoryParent?'':'HEAD')+':app.js'),QB_HISTORY_APP);
+                                                                    assert.equal(ref(root,(fallbackParent??(ref(root,'HEAD')===qbHistoryParent?'':'HEAD'))+':app.js'),QB_HISTORY_APP);
                                                                     route.qbHistory={parent:qbHistoryParent,delta:{'app.js':QB_HISTORY_APP}};
                                                                     Object.assign(route.runtimeBlobs,route.qbHistory.delta);
+                                                                    if(fallbackParent){
+                                                                      assert.equal(ref(root,fallbackParent+'^{tree}'),'60b25f415935ce2b2d8bc6b71eb08193fba11c37');
+                                                                      git(root,'merge-base','--is-ancestor',fallbackParent,'HEAD');
+                                                                      assert.equal(ref(root,fallbackParent+':app.js'),QB_HISTORY_APP);
+                                                                      assert.equal(ref(root,(ref(root,'HEAD')===fallbackParent?'':'HEAD')+':app.js'),FALLBACK_DISPLAY_APP);
+                                                                      route.fallbackDisplay={parent:fallbackParent,delta:{'app.js':FALLBACK_DISPLAY_APP}};
+                                                                      Object.assign(route.runtimeBlobs,route.fallbackDisplay.delta);
+                                                                    }
                                                                   }
                                                                 }
                                                               }

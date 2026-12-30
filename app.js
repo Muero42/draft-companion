@@ -394,6 +394,7 @@ function syncAvailabilityNotes(){
   const {season,seasonRows}=lastDraftContext||{};
   if(!season||!seasonRows)return;
   const display=seasonDisplayContext(season);
+  if(typeof syncRosterRawNotes==='function')syncRosterRawNotes(display);
   // A late schedule must update the existing cards without resetting the open comparison.
   for(const el of els.rosterList.querySelectorAll('[data-kickoff-player]')){
     const row=seasonRows.find(x=>String(x.p.id)===el.dataset.kickoffPlayer);
@@ -623,7 +624,8 @@ function seasonDirectCompare(display,a,b,week){
   const gap=Math.abs(pa.value-pb.value),same=(gap<1),first=pa.value>=pb.value?a:b,second=first===a?b:a;
   const rank1=metric(first,'weekly_rank'),rank2=metric(second,'weekly_rank');
   const rankComparable=rank1.status==='VERIFIED'&&rank2.status==='VERIFIED'&&rank1.sourceId&&rank1.sourceId===rank2.sourceId;
-  const reasons=[a.p.name+' '+decimal(pa.value)+' · '+b.p.name+' '+decimal(pb.value)+' Half-PPR-Punkte.',
+  const provider=pa.sourceId==='sleeper_rotowire'?'Sleeper/RotoWire (vorläufig)':pa.sourceId==='fantasypros'?'FantasyPros':'Quelle offen';
+  const reasons=[a.p.name+' '+decimal(pa.value)+' · '+b.p.name+' '+decimal(pb.value)+' Half-PPR-Punkte · '+provider,
     rankComparable?'Wochenranking: '+first.p.name+' #'+rank1.value+' · '+second.p.name+' #'+rank2.value+'.':'Spielkontext beider Spieler geprüft; kein vergleichbares Wochenranking.'];
   if(typeof seasonAvailabilityNote==='function'){
     const notes=[a,b].map((row,i)=>seasonAvailabilityNote(row,display,state[i].game));
@@ -1311,6 +1313,44 @@ function seasonRosterDisplayModel(row,context){
   }
   return{kickoffLabel,availabilityNote,uncertainStatus,id:String(p.id),name:p.name,position:p.pos,team:p.team,opponent:game?.opponent||null,home:game?.home,score,projection,rank:rankText,rankSource,badges,signals:signals.slice(0,3),delta,locked:game?.locked===true,actual,provenance:{projection:points,rank:rankEvidence,game,matchup,role},missingProspective:!game?.locked&&score==='—'&&!badges.some(b=>b.kind==='risk')};
 }
+// Weekly acquisition can finish after the roster shell. Update only its missing-data note.
+function seasonRawRosterNote(row,records,context,now){
+  const p=row.p;
+  if(row.seasonStatus!=='ACTIVE'||!['QB','RB','WR','TE'].includes(p.pos)||context.scoring!=='HALF_PPR')return null;
+  const candidates=records.filter(r=>r?.metric==='projected_points'&&r.playerId===p.id);
+  if(candidates.length!==1)return null;
+  const r=seasonEvidenceValue(candidates,p.id,'projected_points',context,now);
+  if(r.status!=='VERIFIED'||r.sourceId!=='sleeper_rotowire'||r.sleeperId!==p.id||
+    r.position!==p.pos||!p.team||seasonDstTeam(r.team)!==seasonDstTeam(p.team)||
+    r.unit!=='HALF_PPR_POINTS'||r.mappingMethod!=='EXACT_SLEEPER_ID_POSITION_TEAM'||
+    r.sourceUrl!=='https://api.sleeper.app/projections/nfl/'+context.season+'/'+context.week+'?season_type=regular'||
+    r.provenance?.field!=='stats.pts_half_ppr'||!PittiWeeklyEvidenceV2.weeklyRecordChronology(r,context,now))return null;
+  return r;
+}
+function syncRosterRawNotes(display){
+  const notes=els.rosterList?.querySelectorAll?.('[data-raw-roster]');
+  if(!notes?.length)return;
+  const c=lastDraftContext,season=c?.season,now=display?.now??Date.now(),context=seasonEvidenceContext(season);
+  const api=globalThis.PittiWeeklyEvidenceV2,weekly=store.get(api?.CACHE_KEY,null);
+  const ready=api?.validateSnapshot?.(weekly,context,now)?.ok===true&&seasonLiveAuthority(season,now)&&
+    season.current_nfl_week===context.week&&seasonRosterAuthority(c.seasonRows,season,season.my_roster?.roster_id);
+  if(ready&&!display)display=seasonDisplayContext(season,now);
+  for(const note of notes){
+    clearTimeout(note.rawExpiry);
+    note.textContent='Punkte / aktueller Spielkontext fehlen';
+    if(!ready||!display?.valid)continue;
+    const row=c.seasonRows.find(x=>x.p.id===note.dataset.rawRoster);
+    if(!row||note.closest('article')?.getAttribute('aria-label')!==row.p.name)continue;
+    const r=seasonRawRosterNote(row,weekly.records,context,now);
+    if(!r)continue;
+    const until=Math.min(currentFlexUntil(display,[row]),r.expiresAt,season.generated_at+300000,
+      weekly.lastSuccessAt+PittiWeeklyEvidenceV2.MAX_AGE_MS);
+    if(!(until>now))continue;
+    note.textContent='W'+context.week+' · '+r.value.toLocaleString('de-DE',{maximumFractionDigits:2})+
+      ' Half-PPR-Punkte · Sleeper/RotoWire (vorläufig) · Entscheidung offen';
+    note.rawExpiry=setTimeout(()=>{note.textContent='Punkte / aktueller Spielkontext fehlen';},until-now);
+  }
+}
 function seasonRosterCardHtml(model,chip,chipClass){
   const points=model.provenance?.projection;
   let projectionNote='';
@@ -1324,7 +1364,7 @@ function seasonRosterCardHtml(model,chip,chipClass){
   const signal=s=>'<div class="roster-signal"><span class="roster-row-label">'+esc(s.label)+'</span><span><strong class="signal-'+esc(s.grade.toLowerCase())+'" aria-label="'+esc(seasonSignalLabel(s.grade))+'">'+esc(s.shortLabel)+'</strong> '+esc(s.detail)+'</span></div>';
   const badges=model.badges.map(b=>'<span class="roster-badge badge-'+b.kind+'">'+esc(b.label)+'</span>').join(''),opponent=model.opponent?model.team+(model.home?' vs ':' @ ')+model.opponent:model.team;
   const delta=model.delta?'<div class="roster-final-delta signal-'+model.delta.grade.toLowerCase()+'">'+(model.delta.value>=0?'+':'')+model.delta.value.toFixed(1)+' ggü. Prognose</div>':'';
-  return'<article class="lineup-row roster-decision-card" aria-label="'+esc(model.name)+'"><span class="pos-chip '+esc(chipClass)+'">'+esc(chip)+'</span><div class="roster-card-content"><div class="roster-card-heading"><b class="roster-player-name">'+esc(model.name)+'</b><b class="roster-points" aria-label="'+(model.locked?'Pre-Game / aktuelle Punkte':'Erwartete Punkte')+'">'+esc(model.score)+'</b></div><div class="roster-card-meta"><span>'+esc(opponent)+'</span>'+(model.rank?'<b>'+esc(model.rankSource+' · '+model.rank)+'</b>':'')+badges+(model.locked&&model.actual.status!=='VERIFIED'?'<span class="roster-pre-game">Pre-Game</span>':'')+'</div><div class="roster-card-meta roster-kickoff" data-kickoff-player="'+esc(model.id)+'">'+esc(model.kickoffLabel)+'</div>'+projectionNote+(model.uncertainStatus?'<div data-availability-player="'+esc(model.id)+'" class="roster-evidence-warning"'+(model.availabilityNote?'':' hidden')+'>'+esc(model.availabilityNote)+'</div>':'')+'</div>'+delta+model.signals.map(signal).join('')+(model.missingProspective?'<div class="roster-evidence-warning">Punkte / aktueller Spielkontext fehlen</div>':'')+'</article>';
+  return'<article class="lineup-row roster-decision-card" aria-label="'+esc(model.name)+'"><span class="pos-chip '+esc(chipClass)+'">'+esc(chip)+'</span><div class="roster-card-content"><div class="roster-card-heading"><b class="roster-player-name">'+esc(model.name)+'</b><b class="roster-points" aria-label="'+(model.locked?'Pre-Game / aktuelle Punkte':'Erwartete Punkte')+'">'+esc(model.score)+'</b></div><div class="roster-card-meta"><span>'+esc(opponent)+'</span>'+(model.rank?'<b>'+esc(model.rankSource+' · '+model.rank)+'</b>':'')+badges+(model.locked&&model.actual.status!=='VERIFIED'?'<span class="roster-pre-game">Pre-Game</span>':'')+'</div><div class="roster-card-meta roster-kickoff" data-kickoff-player="'+esc(model.id)+'">'+esc(model.kickoffLabel)+'</div>'+projectionNote+(model.uncertainStatus?'<div data-availability-player="'+esc(model.id)+'" class="roster-evidence-warning"'+(model.availabilityNote?'':' hidden')+'>'+esc(model.availabilityNote)+'</div>':'')+'</div>'+delta+model.signals.map(signal).join('')+(model.missingProspective?'<div class="roster-evidence-warning" data-raw-roster="'+esc(model.id)+'">Punkte / aktueller Spielkontext fehlen</div>':'')+'</article>';
 }
 function seasonRosterDecisionHealth(season,snapshot,now=Date.now()){
   const reasons=[],rows=lastDraftContext?.seasonRows||[],api=globalThis.PittiGameContextV1,actual=store.get(SEASON_ACTUAL_CACHE,null);
@@ -7634,6 +7674,7 @@ function renderSeasonRankingFreshness(note=''){
     els.seasonRankingStatus.className='notice '+(!t?'bad':age>SEASON_RANKING_AUTO_MS||!coverage.complete?'warn':'ok');
     els.seasonRankingStatus.textContent=`${base} · ${coverage.label}.`;
   }
+  if(typeof syncRosterRawNotes==='function')syncRosterRawNotes();
   renderSeasonDataCompactHeader();
 }
 let seasonGameContextFlight=null;
